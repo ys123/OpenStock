@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, IBM_Plex_Mono, IBM_Plex_Sans_Arabic } from "next/font/google";
-import { Analytics } from "@vercel/analytics/next";
 import {Toaster} from "@/components/ui/sonner";
-import OntoLaunchCard from "@/components/OntoLaunchCard";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -27,7 +25,9 @@ const plexMono = IBM_Plex_Mono({
 
 export const metadata: Metadata = {
   title: "OpenStock",
-  description: "OpenStock is an open-source alternative to expensive market platforms. Track nine markets, keep watchlists, and explore detailed company insights — built openly, for everyone, forever free.",
+  description: "Private self-hosted OpenStock instance.",
+  // Private instance: keep it out of search engines
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
@@ -42,8 +42,6 @@ export default function RootLayout({
             >
                 {children}
                 <Toaster/>
-                <OntoLaunchCard />
-                <Analytics />
             </body>
         </html>
     );

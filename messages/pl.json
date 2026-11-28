@@ -367,18 +367,7 @@
     "watchlist": "Lista obserwowanych",
     "watching": "Obserwowane",
     "watchingEmpty": "Oznacz akcję gwiazdką, żeby ją tu przypiąć.",
-    "resources": {
-      "help": "Pomoc",
-      "apiDocs": "Dokumentacja API",
-      "about": "O nas",
-      "terms": "Regulamin"
-    },
-    "support": "Wesprzyj OpenStock",
-    "sponsor": "Sponsor",
-    "sponsorSlotsOpen": "Otwarte są miejsca dla sponsorów",
-    "sponsorPitch": "Zaprezentuj swoją firmę każdemu użytkownikowi OpenStock.",
-    "signOut": "Wyloguj się",
-    "sponsorSlotsLeft": "{count, plural, one {Zostało # miejsce dla sponsora} few {Zostały # miejsca dla sponsorów} many {Zostało # miejsc dla sponsorów} other {Zostało # miejsca dla sponsorów}}"
+    "signOut": "Wyloguj się"
   },
   "TabBar": {
     "pages": {
@@ -407,18 +396,6 @@
     "addTitle": "Dodaj {symbol} do listy {list}",
     "add": "Dodaj",
     "adding": "Dodawanie"
-  },
-  "UpdateBanner": {
-    "new": "Nowość",
-    "seeWhatsNew": "Zobacz, co nowego",
-    "fullChangelog": "Przeczytaj pełny dziennik zmian"
-  },
-  "DonatePopup": {
-    "kicker": "Szukamy sponsorów",
-    "title": "Pomóż utrzymać OpenStock za darmo",
-    "description": "Twoje wsparcie dla OpenStock i Open Dev Society pomogło nam się rozwinąć, a teraz osiągamy limity darmowego planu Vercel. Zostań sponsorem już od 5 dolarów miesięcznie, przekaż jednorazową darowiznę albo porozmawiaj z nami o partnerstwie.",
-    "becomeSponsor": "Zostań sponsorem",
-    "maybeLater": "Może później"
   },
   "OpenDevSocietyBranding": {
     "initiativeBy": "Inicjatywa"

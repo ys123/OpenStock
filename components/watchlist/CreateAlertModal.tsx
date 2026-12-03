@@ -173,7 +173,7 @@ export default function CreateAlertModal({ symbol, currentPrice, currency = 'USD
                         </form>
                     </>
                 ) : (
-                    // Alerts are an OpenStock Cloud feature; the free hourly site points people to it
+                    // Alerts are paused: nothing checks prices in this version
                     <div>
                         <p className="kicker text-brand-ink">OpenStock Cloud</p>
                         <DialogTitle className="mt-1 text-xl font-bold tracking-tight">{t('cloudTitle')}</DialogTitle>

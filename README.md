@@ -1,19 +1,5 @@
 
 
-<p align="center"><sub><a href="#sponsors">SPONSORED BY</a></sub></p>
-
-<p align="center">
-  <a href="https://proxy-seller.com/?partner=0PC6QUN0HW8FI0"><img src="public/assets/images/proxy-seller-banner.png" alt="Proxy-Seller: 220+ GEOs, $0.70/GB, 15% off with promo code RAVI" width="420"></a>
-</p>
-
-<p align="center">
-  <a href="https://www.swiftproxy.net/?ref=OpenStock"><picture><source media="(prefers-color-scheme: dark)" srcset="public/assets/images/swiftproxy-logo.png"><img src="public/assets/images/swiftproxy-banner.png" alt="Swiftproxy: 90M+ residential IPs across 220+ locations, 10% off with code PROXY90" width="300"></picture></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/diip3sh/orbit"><picture><source media="(prefers-color-scheme: dark)" srcset="public/assets/icons/orbit.png"><img src="public/assets/icons/orbit-black.png" alt="" height="20"></picture></a> <a href="https://github.com/diip3sh/orbit"><b>Orbit</b></a>. Free, open-source macOS screen recorder, screenshot tool and video editor: auto-zoom, smooth cursor, backgrounds, web recordings and AI agent recording.
-</p>
-
 <p align="center">
  <a href="https://www.star-history.com/open-dev-society/openstock">
   <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Open-Dev-Society/OpenStock&type=rank&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=Open-Dev-Society/OpenStock&type=rank" /><img alt="Star History Rank" src="https://api.star-history.com/badge?repo=Open-Dev-Society/OpenStock&type=rank" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=Open-Dev-Society/OpenStock&type=trending&theme=dark" /><source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=Open-Dev-Society/OpenStock&type=trending" /><img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=Open-Dev-Society/OpenStock&type=trending" /></picture>
@@ -30,11 +16,11 @@
 </p>
 <div align="center">
   <br />
-  <a href="https://openstock-ods.vercel.app"><img src="./public/assets/images/dashboard.png" alt="OpenStock: the landing page with the market hours dial, index pulse and live charts" /></a>
+  <a href="https://openstock-ods.vercel.app"><img src="./public/assets/images/dashboard.png" alt="OpenStock: the dashboard with the market hours dial, index pulse and live charts" /></a>
   <br />
   <br />
 
-  **[Open OpenStock](https://openstock-ods.vercel.app)** · [Changelog](https://openstock-ods.vercel.app/changelog) · [Self-host it](#self-hosting) · [Sponsor](#sponsors) · [Discord](https://discord.gg/JkJ8kfxgxB)
+  **[Open OpenStock](https://openstock-ods.vercel.app)** · [Self-host it](#self-hosting) · [Discord](https://discord.gg/JkJ8kfxgxB)
 
   <br />
 
@@ -55,8 +41,6 @@
 # OpenStock
 
 **Markets, minus the paywall.** OpenStock is a free, open-source alternative to expensive market platforms: track prices, watch the whole market and dig into company insights. Use it at [openstock-ods.vercel.app](https://openstock-ods.vercel.app), or run your own copy with every feature.
-
-> ❤️ **13,000+ people use OpenStock for free.** Help keep it that way: [sponsor from $5 a month](https://github.com/sponsors/ravixalgorithm/sponsorships?frequency=recurring&amount=5), or read [how OpenStock is funded](#sponsors).
 
 > [!NOTE]
 > OpenStock is community-built and not a brokerage. Market data may be delayed depending on the provider and your setup. Nothing here is financial advice.
@@ -79,7 +63,6 @@
 14. 📜 [License](#license)
 15. 🌱 [Open Dev Society manifesto](#manifesto)
 16. 🙏 [Acknowledgements](#acknowledgements)
-17. ❤️ [Sponsor OpenStock](#sponsors)
 
 ## 🔋 Features <a name="features"></a>
 
@@ -103,14 +86,8 @@
 - Rate-limited sign-in, sign-up and password reset; resetting your password signs out your other devices.
 
 **Languages and devices**
-- The app, sign-in pages and the password reset email in English, Polish and Arabic (laid out right to left), from your browser's language or the Language menu in the sidebar. The public site is in English.
+- The app, sign-in pages and the password reset email in English, Polish and Arabic (laid out right to left), from your browser's language or the Language menu in the sidebar.
 - Fits phones and tablets from 320px wide.
-
-**Public pages**
-- A TradingView chart and the latest SEC filings for every S&P 500 and Nasdaq-100 company at `/s/<ticker>`, and plain comparison guides at `/compare`, with no account needed.
-
-**Community**
-- A [changelog](https://openstock-ods.vercel.app/changelog) that credits everyone who contributed, a [Wall of love](https://openstock-ods.vercel.app/love), and an update banner in the app.
 
 ## ⏱️ How fresh is the data <a name="data-freshness"></a>
 
@@ -119,7 +96,6 @@ Charts come from TradingView: live for most markets, end of day for some. Quotes
 | | Quotes | Price alerts | Cost |
 |---|---|---|---|
 | **Community**: [openstock-ods.vercel.app](https://openstock-ods.vercel.app) | Every hour, shared by everyone | No | Free |
-| **OpenStock Cloud** (coming soon) | Every 15 seconds | By email | $5 a month |
 | **Self-hosted** | Every hour, or every 15 seconds with `NEXT_PUBLIC_OPENSTOCK_DATA_MODE=realtime` and your own Finnhub keys | By email, in realtime mode | Free |
 
 Saudi and Polish prices come from Yahoo Finance, delayed, on every deployment, because TradingView embeds block Tadawul and show Warsaw only end of day.
@@ -238,21 +214,19 @@ Import the repository, and set the variables above for Production. [`vercel.json
 
 ```
 app/
-  (marketing)/    public pages: landing, about, help, api-docs, sponsor, love, changelog, terms, /s/[ticker], /compare
   (auth)/         sign-in, sign-up, forgot-password, reset-password
   (root)/         the signed-in app: dashboard, watchlist, stocks/[symbol], profile
   api/            auth/[...all] (Better Auth), quotes (live prices)
-components/       shell/ (sidebar, tabs), stocks/, watchlist/, landing/, marketing/, sponsors/, forms/, ui/ (shadcn)
+components/       shell/ (sidebar, tabs), stocks/, watchlist/, profile/, forms/, ui/ (shadcn)
 database/         MongoDB connection and models (watchlist, named lists, alert)
 lib/
   actions/        server actions: auth, profile, watchlist, named lists, alerts, Finnhub, Yahoo, sentiment, scored news
   better-auth/    auth setup (connects to MongoDB on first use, so builds need no database)
   nodemailer/     the password reset email
   markets.ts      the dashboard's markets            market-data.ts   cached vs realtime
-  changelog.ts    releases and contributor credits   sponsors.ts      sponsors and tiers
   rate-limit.ts   MongoDB-backed limits for auth and live quotes
 i18n/, messages/  next-intl setup and the English, Polish and Arabic strings
-middleware.ts     public marketing, /s and /compare pages; app pages redirect to sign-in
+middleware.ts     app pages redirect signed-out visitors to sign-in
 scripts/          check-env.mjs, test-db.mjs, and one-off maintenance scripts
 __tests__/        Vitest tests
 ```
@@ -303,15 +277,14 @@ You belong here. Whether you're a student, a self-taught dev or a seasoned engin
 3. Keep the pull request focused: a test for new logic, a screenshot for UI changes.
 4. Before you open it, run `npm test`, `npx tsc --noEmit` and `npm run lint`.
 
-Every merged pull request, and every issue that leads to a fix, is credited on the [changelog](https://openstock-ods.vercel.app/changelog) and below. Be kind, guide beginners, no gatekeeping: that's the Open Dev Society way. Participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
+Every merged pull request, and every issue that leads to a fix, is credited below. Be kind, guide beginners, no gatekeeping: that's the Open Dev Society way. Participation is covered by the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## 🏆 Contributors <a name="contributors"></a>
 
-OpenStock is built by everyone below: the people who wrote the code and the people whose issues led to a fix. Every release, and who made it happen, is on the [changelog](https://openstock-ods.vercel.app/changelog#contributors).
+OpenStock is built by everyone below: the people who wrote the code and the people whose issues led to a fix.
 
 [@ravixalgorithm](https://github.com/ravixalgorithm) founded and maintains OpenStock, and built it from the ground up: authentication, UI design, API and AI integration, and deployment.
 
-<!-- Generated from the credits in lib/changelog.ts: update both together. -->
 <table>
   <tr>
     <td align="center" width="16%"><a href="https://github.com/ravixalgorithm"><img src="https://github.com/ravixalgorithm.png?size=96" width="56" height="56" alt="ravixalgorithm"/><br/><sub><b>ravixalgorithm</b></sub></a><br/><sub>Maintainer · 54 PRs</sub></td>
@@ -402,7 +375,7 @@ We believe there’s a better way.
 
 - **Our belief:** technology should belong to everyone. Knowledge should be open, free and accessible. Communities should welcome newcomers with trust, not gatekeeping.
 - **Our mission:** build free, open-source projects that make a real difference: tools professionals and students can use without barriers, knowledge platforms where learning is free forever, communities where every beginner is guided, not judged, and resources that run on trust, not profit.
-- **Our promise:** we will never lock knowledge. We will never charge for access. We will never trade trust for money. We run on transparency, donations and the strength of our community.
+- **Our promise:** we will never lock knowledge. We will never charge for access. We will never trade trust for money.
 - **Our call:** if you’ve ever felt you didn’t belong, struggled to find free resources, or wanted to build something meaningful, you belong here.
 
 Because the future belongs to those who build it openly.
@@ -417,30 +390,3 @@ Because the future belongs to those who build it openly.
 - [Adrian Hajdin (JavaScript Mastery)](https://github.com/adrianhajdin), whose [Stock Market App tutorial](https://www.youtube.com/watch?v=gu4pafNCXng) was where OpenStock started
 
 Built openly, for everyone, forever free. © Open Dev Society.
-
-## ❤️ Sponsor OpenStock <a name="sponsors"></a>
-
-OpenStock is free, open source and used by **13,000+ registered people**. Keeping it that way costs money every month: hosting, the database, market data keys, AI and email, and the hours that go into reviewing pull requests and shipping fixes.
-
-**How OpenStock is funded**
-
-- **OpenStock Cloud will pay for hosting.** Cloud ($5 a month, coming soon) adds live quotes and email price alerts. Its subscribers will cover the servers, database and market data the hosted app needs, so the free site stays online without depending on donations.
-- **Sponsors keep the community moving.** Sponsorships pay for the time behind OpenStock: reviewing community pull requests, fixing bugs and shipping features at the pace 13,000+ people expect, with the core free for everyone. Self-hosting stays free, with every feature.
-
-**Pick a tier.** Each link opens GitHub Sponsors with the amount already selected. Cancel any time.
-
-| Tier | Monthly | What you get |
-|---|---|---|
-| [Backer](https://github.com/sponsors/ravixalgorithm/sponsorships?frequency=recurring&amount=5) | $5 | Your name in this README |
-| [Supporter](https://github.com/sponsors/ravixalgorithm/sponsorships?frequency=recurring&amount=25) | $25 | Name and avatar on the sponsor wall and the sponsor page |
-| [Company](https://github.com/sponsors/ravixalgorithm/sponsorships?frequency=recurring&amount=100) | $100 | Your logo in the footer of every public page, in this README and on the sponsor page |
-| [Partner](https://github.com/sponsors/ravixalgorithm/sponsorships?frequency=recurring&amount=500) | $500 | One of three sponsor slots in the app sidebar, seen by 13,000+ registered users, plus your logo on the landing page |
-
-Rather give once? [Make a one-time gift](https://github.com/sponsors/ravixalgorithm/sponsorships?frequency=one-time). Want an invoice or a custom partnership? [Talk with us](mailto:opendevsociety@gmail.com?subject=Sponsoring%20OpenStock). Everything, including where the money goes, is on the [sponsor page](https://openstock-ods.vercel.app/sponsor).
-
-Sponsorships are paid through GitHub Sponsors to [@ravixalgorithm](https://github.com/ravixalgorithm) (Ravi Pratap Singh, founder of Open Dev Society).
-
-Can't sponsor right now? Pick a [good first issue](https://github.com/Open-Dev-Society/OpenStock/issues?q=is%3Aopen+label%3A%22good+first+issue%22), star the repo, or share OpenStock with someone who pays too much for a terminal.
-
-**Current sponsors** are shown at the [top of this README](#readme): [Proxy-Seller](https://proxy-seller.com/?partner=0PC6QUN0HW8FI0) · [Swiftproxy](https://www.swiftproxy.net/?ref=OpenStock) · [Orbit](https://github.com/diip3sh/orbit)
-**Previously backed by:** [Atlas Cloud](https://www.atlascloud.ai) · [Siray.ai](https://www.siray.ai/) (2026) · [RapidProxy](https://www.rapidproxy.io) (2026)

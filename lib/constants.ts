@@ -1,10 +1,5 @@
 import type { Locale } from '@/i18n/config';
 
-// The original project this fork is based on (AGPL-3.0 attribution)
-export const UPSTREAM_REPO_URL = 'https://github.com/Open-Dev-Society/OpenStock';
-// Where this modified version's source is published (AGPL-3.0 §13)
-export const SOURCE_URL = 'https://github.com/ys123/OpenStock';
-
 // Sign-up form select options
 export const INVESTMENT_GOALS = [
     { value: 'Growth', label: 'Growth' },

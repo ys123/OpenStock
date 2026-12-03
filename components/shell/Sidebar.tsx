@@ -9,7 +9,6 @@ import { openSearch } from "@/components/SearchCommand";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { signOut } from "@/lib/actions/auth.actions";
 import { cn } from "@/lib/utils";
-import { SOURCE_URL, UPSTREAM_REPO_URL } from "@/lib/constants";
 
 type SidebarProps = {
     user: User;
@@ -72,12 +71,6 @@ const Sidebar = ({ user, watchlist }: SidebarProps) => {
 
             <div className="mt-auto flex flex-col gap-0.5">
                 <LanguageSwitcher />
-                {/* AGPL-3.0 §5(d)/§13: interactive users are told the licence and where the modified source is */}
-                <p className="px-2.5 pt-1 text-[11.5px] leading-snug text-faint">
-                    Based on <a href={UPSTREAM_REPO_URL} target="_blank" rel="noreferrer" className="underline hover:text-muted-foreground">OpenStock</a>
-                    {' · '}AGPL-3.0{' · '}
-                    <a href={SOURCE_URL} target="_blank" rel="noreferrer" className="underline hover:text-muted-foreground">Source</a>
-                </p>
             </div>
 
             <div className="flex items-center gap-2.5 border-t border-line pt-3 px-1">

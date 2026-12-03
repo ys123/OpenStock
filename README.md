@@ -46,7 +46,6 @@
     <img src="https://img.shields.io/badge/-shadcn/ui-black?style=for-the-badge&logoColor=white&logo=shadcnui&color=000000"/>
     <img src="https://img.shields.io/badge/-Better%20Auth-black?style=for-the-badge&logoColor=white&logo=betterauth&color=000000"/>
     <img src="https://img.shields.io/badge/-MongoDB-black?style=for-the-badge&logoColor=white&logo=mongodb&color=00A35C"/>
-    <img src="https://img.shields.io/badge/-Inngest-black?style=for-the-badge&logoColor=white&logo=inngest&color=000000"/>
     <img src="https://img.shields.io/badge/-TradingView-black?style=for-the-badge&logoColor=white&logo=tradingview&color=2962FF"/>
     <img src="https://img.shields.io/badge/-Finnhub-black?style=for-the-badge&logoColor=white&color=30B27A"/>
     <img src="https://img.shields.io/badge/-Docker-black?style=for-the-badge&logoColor=white&logo=docker&color=2496ED"/>
@@ -97,15 +96,14 @@
 
 **Watchlist and alerts**
 - A starred watchlist of up to 50 stocks, plus up to 10 named lists of 50, saved to your account. File a stock into a list from any watchlist row or straight from search.
-- Price alerts above or below a target, or when the price crosses its 20, 50, 100 or 200-day moving average, checked every 5 minutes and emailed to you (in realtime mode).
-- A weekly, AI-written news digest by email every Monday.
+- Price alerts above or below a target, or when the price crosses its 20, 50, 100 or 200-day moving average. Paused in this version: nothing checks prices, so saved alerts are kept but never fire, and new ones can't be set.
 
 **Accounts**
 - Email and password, plus Google and GitHub sign-in when configured; password reset and a profile page.
 - Rate-limited sign-in, sign-up and password reset; resetting your password signs out your other devices.
 
 **Languages and devices**
-- The app, sign-in pages and emails in English, Polish and Arabic (laid out right to left), from your browser's language or the Language menu in the sidebar. The public site is in English.
+- The app, sign-in pages and the password reset email in English, Polish and Arabic (laid out right to left), from your browser's language or the Language menu in the sidebar. The public site is in English.
 - Fits phones and tablets from 320px wide.
 
 **Public pages**
@@ -133,9 +131,7 @@ Saudi and Polish prices come from Yahoo Finance, delayed, on every deployment, b
 | App | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui and Radix, next-intl (English, Polish, Arabic) |
 | Accounts and data | Better Auth, MongoDB with Mongoose |
 | Market data | Finnhub, TradingView widgets, Yahoo Finance (Saudi and Polish quotes), Adanos (sentiment), AlphAI (scored news) |
-| Background jobs | Inngest |
-| Email | Nodemailer (Gmail), Kit for the newsletter |
-| AI | Gemini, MiniMax or Siray |
+| Email | Nodemailer (Gmail), for password reset only |
 | Hosting | Vercel; a Docker image on GitHub Container Registry for self-hosting; Cloudflare Workers through vinext (experimental) |
 
 ## 🤸 Quick start <a name="quick-start"></a>
@@ -152,8 +148,6 @@ npm run test:db              # checks the MongoDB connection
 npm run dev                  # http://localhost:3000
 ```
 
-Welcome emails, price alerts and the weekly digest run as [Inngest](https://www.inngest.com) jobs. Locally, start Inngest's dev server alongside the app: `npx inngest-cli@latest dev`.
-
 For production: `npm run build && npm start`.
 
 ## 🔐 Environment variables <a name="environment-variables"></a>
@@ -167,12 +161,9 @@ Every variable is listed with comments in [`.env.example`](.env.example). The on
 | `BETTER_AUTH_URL` | Yes | The app's public URL, used for auth callbacks and links in emails |
 | `FINNHUB_API_KEY` | Yes | Market data. Or put several free keys, comma-separated, in `FINNHUB_API_KEYS`: they're rotated, and each adds 60 requests a minute |
 | `NEXT_PUBLIC_OPENSTOCK_DATA_MODE` | No | `cached` (hourly, the default) or `realtime` (every 15 seconds, with price alerts). Fixed when the app is built: rebuild after changing it |
-| `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY` | In production | Background jobs: welcome emails, price alerts and the weekly digest |
-| `NODEMAILER_EMAIL`, `NODEMAILER_PASSWORD` | No | Sending email through Gmail, with an app password. Without them, emails are skipped |
-| `GEMINI_API_KEY` (or MiniMax or Siray) | No | AI-written welcome emails and the news digest |
+| `NODEMAILER_EMAIL`, `NODEMAILER_PASSWORD` | No | Password reset emails through Gmail, with an app password. Without them, "Forgot password" is turned off |
 | `ADANOS_API_KEY` | No | The sentiment card on stock pages |
 | `ALPHAI_API_KEY` | No | The scored news card on stock pages |
-| `KIT_API_KEY`, `KIT_API_SECRET`, `KIT_WELCOME_FORM_ID` | No | The weekly digest newsletter in Kit |
 | `GOOGLE_CLIENT_ID` / `_SECRET`, `GITHUB_CLIENT_ID` / `_SECRET` | No | Social sign-in. Callbacks: `<BETTER_AUTH_URL>/api/auth/callback/google` and `/github` |
 
 `NEXT_PUBLIC_FINNHUB_API_KEY` still works as a name for the Finnhub key. No key is ever sent to the browser.
@@ -221,30 +212,27 @@ OpenStock ships a [`railway.json`](railway.json) that builds the `Dockerfile`, c
    BETTER_AUTH_SECRET=${{secret(32)}}
    BETTER_AUTH_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}
    FINNHUB_API_KEY=your_finnhub_key
-   GEMINI_API_KEY=your_gemini_api_key
-   INNGEST_SIGNING_KEY=your_inngest_signing_key
-   INNGEST_EVENT_KEY=your_inngest_event_key
    NODEMAILER_EMAIL=youraddress@gmail.com
    NODEMAILER_PASSWORD=your_gmail_app_password
    ```
 4. Under **Settings → Networking**, generate a public domain and redeploy.
 
-For background jobs, add your Railway domain as an app in the [Inngest dashboard](https://app.inngest.com), pointing to `https://<your-domain>/api/inngest`. To turn on realtime mode, also set `NEXT_PUBLIC_OPENSTOCK_DATA_MODE=realtime`; Railway passes it to the build.
+To turn on realtime mode, also set `NEXT_PUBLIC_OPENSTOCK_DATA_MODE=realtime`; Railway passes it to the build.
 
 ### Cloudflare Workers (experimental)
 
 OpenStock can also run on [Cloudflare Workers](https://developers.cloudflare.com/workers/) through [vinext](https://github.com/cloudflare/vinext). The hosted site still runs on Vercel; Workers is for self-hosters who want it.
 
-1. Set the runtime variables as Worker secrets (`npx wrangler secret put MONGODB_URI`, and the same for `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `FINNHUB_API_KEY`, the email, Inngest and AI keys). `BETTER_AUTH_URL` is your Worker's URL. `NEXT_PUBLIC_*` values are read at build time, so set them before building.
+1. Set the runtime variables as Worker secrets (`npx wrangler secret put MONGODB_URI`, and the same for `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `FINNHUB_API_KEY` and the email keys). `BETTER_AUTH_URL` is your Worker's URL. `NEXT_PUBLIC_*` values are read at build time, so set them before building.
 2. Allow Cloudflare's addresses in your database's network access (on Atlas, `0.0.0.0/0` with a strong password).
-3. Add `https://<your-worker>/api/auth/callback/google` and `.../github` to your OAuth apps if you use social sign-in, and point Inngest at `https://<your-worker>/api/inngest`.
+3. Add `https://<your-worker>/api/auth/callback/google` and `.../github` to your OAuth apps if you use social sign-in.
 4. Build and deploy: `npm run build:vinext && npm run deploy:vinext`. `npm run dev:vinext` runs it locally on port 3001.
 
 Each request on Workers opens its own MongoDB connection and closes it when the response is done; Node, Docker and Vercel keep one shared connection.
 
 ### Vercel
 
-Import the repository, set the variables above for Production, and connect Inngest (its Vercel integration sets both keys). [`vercel.json`](vercel.json) pins functions to Mumbai (`bom1`), next to the hosted database; change it to the region nearest yours.
+Import the repository, and set the variables above for Production. [`vercel.json`](vercel.json) pins functions to Mumbai (`bom1`), next to the hosted database; change it to the region nearest yours.
 
 ## 🧱 Project structure <a name="project-structure"></a>
 
@@ -253,14 +241,13 @@ app/
   (marketing)/    public pages: landing, about, help, api-docs, sponsor, love, changelog, terms, /s/[ticker], /compare
   (auth)/         sign-in, sign-up, forgot-password, reset-password
   (root)/         the signed-in app: dashboard, watchlist, stocks/[symbol], profile
-  api/            auth/[...all] (Better Auth), inngest (background jobs), quotes (live prices)
+  api/            auth/[...all] (Better Auth), quotes (live prices)
 components/       shell/ (sidebar, tabs), stocks/, watchlist/, landing/, marketing/, sponsors/, forms/, ui/ (shadcn)
 database/         MongoDB connection and models (watchlist, named lists, alert)
 lib/
   actions/        server actions: auth, profile, watchlist, named lists, alerts, Finnhub, Yahoo, sentiment, scored news
   better-auth/    auth setup (connects to MongoDB on first use, so builds need no database)
-  inngest/        background jobs and AI prompts
-  nodemailer/     email sending and templates
+  nodemailer/     the password reset email
   markets.ts      the dashboard's markets            market-data.ts   cached vs realtime
   changelog.ts    releases and contributor credits   sponsors.ts      sponsors and tiers
   rate-limit.ts   MongoDB-backed limits for auth and live quotes
@@ -278,15 +265,7 @@ __tests__/        Vitest tests
 - **Adanos** (optional): the sentiment card.
 - **AlphAI** (optional): the scored news card.
 - **Better Auth with MongoDB**: accounts and sessions. Pages and server actions check the session on the server; the middleware only redirects signed-out visitors.
-- **Inngest** runs the background jobs:
-
-  | Job | When |
-  |---|---|
-  | AI-personalised welcome email | On sign-up |
-  | Price alert check | Every 5 minutes, in realtime mode |
-  | Weekly news digest (a Kit broadcast) | Mondays at 09:00 UTC |
-
-- **Email**: Nodemailer (Gmail) sends welcome, alert and password-reset emails; Kit sends the weekly digest.
+- **Email**: Nodemailer (Gmail) sends only the password reset email. There are no background jobs: no welcome email, no digest, and price alerts are paused.
 
 ## 🌍 Market support <a name="market-support"></a>
 
@@ -434,7 +413,7 @@ Because the future belongs to those who build it openly.
 - [Adanos](https://adanos.org) for sentiment data
 - [AlphAI](https://alphai.io) for scored financial news
 - shadcn/ui, Radix UI, Tailwind CSS and the Next.js community
-- [Inngest](https://www.inngest.com) for dependable background jobs, and [Better Auth](https://www.better-auth.com) for simple, secure authentication
+- [Better Auth](https://www.better-auth.com) for simple, secure authentication
 - [Adrian Hajdin (JavaScript Mastery)](https://github.com/adrianhajdin), whose [Stock Market App tutorial](https://www.youtube.com/watch?v=gu4pafNCXng) was where OpenStock started
 
 Built openly, for everyone, forever free. © Open Dev Society.

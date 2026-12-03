@@ -298,26 +298,6 @@
     "marketNews": "أخبار السوق"
   },
   "Emails": {
-    "common": {
-      "logoAlt": "شعار OpenStock",
-      "unsubscribe": "إلغاء الاشتراك",
-      "visitOpenstock": "زر OpenStock"
-    },
-    "welcome": {
-      "subject": "أهلًا بك في OpenStock، أدواتك مفتوحة المصدر لسوق الأسهم!",
-      "text": "شكرًا لانضمامك إلى OpenStock، مبادرة من Open Dev Society",
-      "title": "أهلًا بك في OpenStock",
-      "dashboardAlt": "معاينة لوحة OpenStock",
-      "heading": "أهلًا بك {name}",
-      "fallbackIntro": "شكرًا لانضمامك إلى OpenStock. أصبحت لديك الأدوات لمتابعة الأسواق واتخاذ قرارات أذكى.",
-      "featuresLabel": "إليك ما يمكنك فعله الآن:",
-      "featureWatchlist": "أنشئ قائمة متابعة لتتابع أسهمك المفضلة",
-      "featureSearch": "ابحث عن أي سهم بـ ⌘K وافتحه في تبويب",
-      "featureDashboard": "استكشف لوحة الأسواق لترى الاتجاهات وآخر أخبار السوق",
-      "closing": "سنبقيك على اطلاع بالتحديثات والرؤى والتنبيهات في وقتها، لتركّز على اتخاذ القرار الصحيح.",
-      "cta": "اذهب إلى لوحة الأسواق",
-      "initiative": "مبادرة من Open Dev Society"
-    },
     "resetPassword": {
       "subject": "أعد تعيين كلمة مرور OpenStock",
       "heading": "أعد تعيين كلمة المرور",
@@ -327,37 +307,6 @@
       "cta": "استعادة كلمة المرور",
       "ignore": "إن لم تطلب ذلك، يمكنك تجاهل هذه الرسالة بأمان.",
       "text": "أعد تعيين كلمة المرور: {url}"
-    },
-    "stockAlert": {
-      "subjectAbove": "🔔 تنبيه سعر: {symbol} فوق ⁦{target}⁩",
-      "subjectBelow": "🔔 تنبيه سعر: {symbol} تحت ⁦{target}⁩",
-      "textAbove": "{symbol} الآن عند ⁦{price}⁩، فوق هدفك ⁦{target}⁩.",
-      "textBelow": "{symbol} الآن عند ⁦{price}⁩، تحت هدفك ⁦{target}⁩.",
-      "titleAbove": "تنبيه سعر: {symbol} بلغ الهدف الأعلى",
-      "titleBelow": "تنبيه سعر: {symbol} بلغ الهدف الأدنى",
-      "headingAbove": "📈 تجاوز السعر الهدف",
-      "headingBelow": "📉 نزل السعر تحت الهدف",
-      "currentPrice": "السعر الحالي",
-      "details": "تفاصيل التنبيه",
-      "targetPriceLabel": "السعر المستهدف:",
-      "triggerLabel": "سبب التنبيه:",
-      "triggerAbove": "تجاوز السعر حدك الأعلى ⁦{target}⁩",
-      "triggerBelow": "نزل السعر تحت حدك الأدنى ⁦{target}⁩",
-      "calloutTitleAbove": "فرصة!",
-      "calloutBodyAbove": "بلغ {symbol} سعرك المستهدف! قد يكون وقتًا مناسبًا لمراجعة مركزك والتفكير في جني الأرباح أو تعديل خطتك.",
-      "calloutTitleBelow": "انخفض السعر",
-      "calloutBodyBelow": "نزل {symbol} تحت سعرك المستهدف. قد يكون وقتًا مناسبًا للشراء.",
-      "cta": "افتح لوحة الأسواق",
-      "footer": "تصلك هذه الرسالة لأنك مشترك في تحديثات أخبار OpenStock.",
-      "subjectSmaAbove": "🔔 تنبيه سعر: {symbol} قطع متوسطه المتحرك SMA {period} صعودًا",
-      "subjectSmaBelow": "🔔 تنبيه سعر: {symbol} قطع متوسطه المتحرك SMA {period} هبوطًا",
-      "textSmaAbove": "سعر {symbol} الآن ⁦{price}⁩، فوق متوسطه المتحرك البسيط SMA {period} البالغ ⁦{target}⁩.",
-      "textSmaBelow": "سعر {symbol} الآن ⁦{price}⁩، تحت متوسطه المتحرك البسيط SMA {period} البالغ ⁦{target}⁩.",
-      "titleSmaAbove": "تنبيه سعر: {symbol} قطع SMA {period} صعودًا",
-      "titleSmaBelow": "تنبيه سعر: {symbol} قطع SMA {period} هبوطًا",
-      "triggerSmaAbove": "قطع السعر المتوسط المتحرك البسيط SMA {period} صعودًا (⁦{target}⁩)",
-      "triggerSmaBelow": "قطع السعر المتوسط المتحرك البسيط SMA {period} هبوطًا (⁦{target}⁩)",
-      "smaLabel": "SMA {period}:"
     }
   },
   "Sidebar": {

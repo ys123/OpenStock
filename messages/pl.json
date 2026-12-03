@@ -298,26 +298,6 @@
     "marketNews": "Wiadomości rynkowe"
   },
   "Emails": {
-    "common": {
-      "logoAlt": "Logo OpenStock",
-      "unsubscribe": "Wypisz się",
-      "visitOpenstock": "Odwiedź OpenStock"
-    },
-    "welcome": {
-      "subject": "Witaj w OpenStock – twoim zestawie narzędzi open source do obsługi rynku akcji!",
-      "text": "Dzięki za dołączenie do OpenStock, inicjatywy stowarzyszenia Open Dev Society",
-      "title": "Witaj w OpenStock",
-      "dashboardAlt": "Podgląd pulpitu OpenStock",
-      "heading": "Witaj na pokładzie, {name}",
-      "fallbackIntro": "Dzięki za dołączenie do OpenStock. Masz teraz narzędzia do śledzenia rynków i podejmowania mądrzejszych decyzji.",
-      "featuresLabel": "Oto, co możesz zrobić już teraz:",
-      "featureWatchlist": "Skonfiguruj swoją listę obserwowanych, żeby śledzić ulubione akcje",
-      "featureSearch": "Wyszukaj dowolną akcję za pomocą ⌘K i otwórz ją w nowej karcie",
-      "featureDashboard": "Zajrzyj na pulpit, żeby zobaczyć trendy i najnowsze wiadomości z rynku",
-      "closing": "Będziemy informować cię o nowościach, spostrzeżeniach i alertach — a ty skup się na podejmowaniu dobrych decyzji.",
-      "cta": "Przejdź do pulpitu",
-      "initiative": "Inicjatywa Open Dev Society"
-    },
     "resetPassword": {
       "subject": "Zresetuj hasło do OpenStock",
       "heading": "Zresetuj hasło",
@@ -327,37 +307,6 @@
       "cta": "Zresetuj hasło",
       "ignore": "Jeśli to nie ty prosisz o zmianę hasła, możesz zignorować tę wiadomość.",
       "text": "Zresetuj hasło: {url}"
-    },
-    "stockAlert": {
-      "subjectAbove": "🔔 Alert cenowy: {symbol} powyżej {target}",
-      "subjectBelow": "🔔 Alert cenowy: {symbol} poniżej {target}",
-      "textAbove": "{symbol} kosztuje teraz {price}, powyżej twojego progu {target}.",
-      "textBelow": "{symbol} kosztuje teraz {price}, poniżej twojego progu {target}.",
-      "titleAbove": "Alert cenowy: {symbol} osiągnął górny próg",
-      "titleBelow": "Alert cenowy: {symbol} osiągnął dolny próg",
-      "headingAbove": "📈 Cena przekroczyła próg",
-      "headingBelow": "📉 Cena spadła poniżej progu",
-      "currentPrice": "Aktualna cena",
-      "details": "Szczegóły alertu",
-      "targetPriceLabel": "Cena docelowa:",
-      "triggerLabel": "Wyzwalacz:",
-      "triggerAbove": "Cena przekroczyła twój górny próg {target}",
-      "triggerBelow": "Cena spadła poniżej twojego dolnego progu {target}",
-      "calloutTitleAbove": "Okazja!",
-      "calloutBodyAbove": "{symbol} osiągnął twoją cenę docelową! To może być dobry moment, żeby przejrzeć swoją pozycję i rozważyć realizację zysków albo dostosowanie strategii.",
-      "calloutTitleBelow": "Cena spadła",
-      "calloutBodyBelow": "{symbol} spadł poniżej twojej ceny docelowej. To może być dobry moment na zakup.",
-      "cta": "Zobacz pulpit",
-      "footer": "Dostajesz tę wiadomość, bo masz włączone alerty w OpenStock.",
-      "subjectSmaAbove": "🔔 Alert cenowy: {symbol} przebił w górę średnią {period}-dniową",
-      "subjectSmaBelow": "🔔 Alert cenowy: {symbol} przebił w dół średnią {period}-dniową",
-      "textSmaAbove": "{symbol} kosztuje teraz {price}, powyżej {period}-dniowej prostej średniej kroczącej ({target}).",
-      "textSmaBelow": "{symbol} kosztuje teraz {price}, poniżej {period}-dniowej prostej średniej kroczącej ({target}).",
-      "titleSmaAbove": "Alert cenowy: {symbol} przebił w górę SMA {period}",
-      "titleSmaBelow": "Alert cenowy: {symbol} przebił w dół SMA {period}",
-      "triggerSmaAbove": "Cena przebiła w górę {period}-dniową prostą średnią kroczącą ({target})",
-      "triggerSmaBelow": "Cena przebiła w dół {period}-dniową prostą średnią kroczącą ({target})",
-      "smaLabel": "SMA {period}:"
     }
   },
   "Sidebar": {

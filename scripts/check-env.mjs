@@ -37,17 +37,9 @@ const finnhubKeyNames = ['FINNHUB_API_KEYS', 'FINNHUB_API_KEY', 'NEXT_PUBLIC_FIN
  * These are checked and reported but won't cause failure.
  */
 const optionalVars = {
-    // Inngest (background jobs). Optional locally with `npx inngest-cli dev`; required in production.
-    'INNGEST_SIGNING_KEY': 'Inngest signing key (production; from the Inngest dashboard)',
-    'INNGEST_EVENT_KEY': 'Inngest event key (production: sign-up sends the welcome-email event with it)',
-
-    // Email (Nodemailer via Gmail). Without it the app runs; welcome and news emails are disabled.
-    'NODEMAILER_EMAIL': 'Gmail address for sending emails',
+    // Email (Nodemailer via Gmail). Only used for password reset emails; without it the app runs and reset is disabled.
+    'NODEMAILER_EMAIL': 'Gmail address that sends password reset emails',
     'NODEMAILER_PASSWORD': 'Gmail app password (use App Passwords if 2FA enabled; not your regular password)',
-
-    // AI Providers (for Inngest workflows)
-    'GEMINI_API_KEY': 'Google Gemini API key (for AI-powered welcome emails and news summaries)',
-    'GEMINI_MODEL': 'Gemini model override (default: gemini-2.5-flash-lite)',
 
     // Adanos sentiment insights (optional alternative data source)
     'ADANOS_API_KEY': 'Adanos API key for stock sentiment insights (Reddit, X.com, news, Polymarket)',
@@ -55,17 +47,6 @@ const optionalVars = {
 
     // AlphAI scored news (optional)
     'ALPHAI_API_KEY': 'AlphAI API key for the scored news card on stock pages',
-
-    // MiniMax (optional AI provider fallback)
-    'MINIMAX_API_KEY': 'MiniMax API key (used when AI_PROVIDER=minimax or as fallback)',
-    'MINIMAX_MODEL': 'MiniMax model override (default: MiniMax-M3.1-Flash; alternative: MiniMax-M3)',
-    'MINIMAX_BASE_URL': 'MiniMax API base URL override (default: https://api.minimax.io/v1)',
-    'SIRAY_API_KEY': 'Siray.ai API key (used when AI_PROVIDER=siray or as fallback)',
-
-    // Kit (ConvertKit) for email broadcasts
-    'KIT_API_KEY': 'ConvertKit API key (for news summary broadcasts)',
-    'KIT_API_SECRET': 'ConvertKit API secret (for news summary broadcasts)',
-    'KIT_WELCOME_FORM_ID': 'Kit form new users are subscribed to',
 
     // Market data freshness (fixed at build time: rebuild after changing it)
     'NEXT_PUBLIC_OPENSTOCK_DATA_MODE': '"cached" (default: quotes refresh hourly, shared by everyone) or "realtime" (every 15s, with price alerts)',
@@ -78,9 +59,6 @@ const optionalVars = {
     'GOOGLE_CLIENT_SECRET': 'Google OAuth client secret',
     'GITHUB_CLIENT_ID': 'GitHub OAuth app client ID (callback: <BETTER_AUTH_URL>/api/auth/callback/github)',
     'GITHUB_CLIENT_SECRET': 'GitHub OAuth app client secret',
-
-    // AI Provider selection (defaults to "gemini")
-    'AI_PROVIDER': 'AI provider: "gemini" | "minimax" | "siray" (default: "gemini")',
 };
 
 /**

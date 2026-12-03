@@ -175,13 +175,13 @@ The image build needs no secrets: every variable is read when the container star
 
 ### Prebuilt image
 
-Every push to `main` publishes `ghcr.io/open-dev-society/openstock` for amd64 and arm64, tagged `latest`, `sha-<commit>`, and a version for each release (for example `2026.10.18`). To use it, replace `build:` under `openstock` in `docker-compose.yml` with:
+Every push to `strip-marketing` (or a manual run of the **Docker image (arm64)** workflow) builds a `linux/arm64` image on GitHub's native arm64 runner and publishes `ghcr.io/ys123/openstock`, tagged `latest`, `strip-marketing` and `sha-<commit>`. To use it, replace `build:` (and its `context`/`args`) under `openstock` in `docker-compose.yml` with:
 
 ```yaml
-    image: ghcr.io/open-dev-society/openstock:latest
+    image: ghcr.io/ys123/openstock:latest
 ```
 
-then run `docker compose pull && docker compose up -d`. The prebuilt image runs in cached mode; build it yourself for realtime.
+then run `docker compose pull && docker compose up -d`. The prebuilt image runs in cached mode; build it yourself for realtime. If the package is private, run `docker login ghcr.io -u <github-user>` first, with a personal access token that has `read:packages` as the password.
 
 ### One-click deploys
 

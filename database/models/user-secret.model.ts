@@ -1,7 +1,7 @@
 import { Schema, model, models, type Document, type Model } from 'mongoose';
 import { modelOn, type DbHandle } from '@/database/request-connection';
 
-export const USER_SECRET_PROVIDERS = ['adanos', 'alphai'] as const;
+export const USER_SECRET_PROVIDERS = ['adanos', 'alphai', 'twelvedata', 'alphavantage'] as const;
 export type UserSecretProvider = (typeof USER_SECRET_PROVIDERS)[number];
 
 // One encrypted API key per user and provider. Never holds the key itself: only AES-256-GCM output (base64)

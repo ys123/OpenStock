@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { Gauge, LineChart, Newspaper, TriangleAlert } from 'lucide-react';
+import { Coins, Gauge, LineChart, Newspaper, Sheet, TriangleAlert } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import {
@@ -19,6 +19,8 @@ import {
 const PROVIDERS = {
     adanos: { name: 'Adanos', purposeKey: 'purposeAdanos', icon: Gauge },
     alphai: { name: 'AlphAI', purposeKey: 'purposeAlphai', icon: Newspaper },
+    twelvedata: { name: 'Twelve Data', purposeKey: 'purposeTwelvedata', icon: Sheet },
+    alphavantage: { name: 'Alpha Vantage', purposeKey: 'purposeAlphavantage', icon: Coins },
 } as const;
 
 type Mode = { provider: ApiKeyProviderStatus['provider']; action: 'save' | 'remove' } | null;

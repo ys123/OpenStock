@@ -250,7 +250,9 @@
     "failed": "حدث خطأ ما. حاول مرة أخرى.",
     "insecureWarning": "هذه الصفحة ليست عبر HTTPS، لذا يمرّ المفتاح عبر شبكتك دون تشفير.",
     "needsPassword": "حفظ المفاتيح يتطلب تسجيل الدخول بكلمة مرور.",
-    "noMasterKey": "لا يملك الخادم SECRETS_ENCRYPTION_KEY، لذا لا يمكن حفظ المفاتيح."
+    "noMasterKey": "لا يملك الخادم SECRETS_ENCRYPTION_KEY، لذا لا يمكن حفظ المفاتيح.",
+    "purposeTwelvedata": "عائد التوزيعات والبيانات المالية (خطة Pro)",
+    "purposeAlphavantage": "عائد التوزيعات والبيانات المالية"
   },
   "Dashboard": {
     "title": "السوق",
@@ -391,7 +393,16 @@
     "technicalsTitle": "التحليل الفني",
     "technicalsSub": "المذبذبات والمتوسطات، ساعة",
     "profileTitle": "الملف الشخصي",
-    "profileSub": "ماذا تفعل الشركة"
+    "profileSub": "ماذا تفعل الشركة",
+    "viaSource": "عبر {source}",
+    "financialsTableSub": "قائمة الدخل السنوية · عبر {source}",
+    "fiscalYear": "السنة المالية",
+    "revenue": "الإيرادات",
+    "grossProfit": "إجمالي الربح",
+    "operatingIncome": "الدخل التشغيلي",
+    "netIncome": "صافي الدخل",
+    "netMargin": "هامش صافي الربح",
+    "epsDiluted": "ربحية السهم (المخففة)"
   },
   "StockHeader": {
     "quoteViaYahoo": "سعر متأخر عبر Yahoo Finance",

@@ -1,9 +1,6 @@
 {
   "Common": {
-    "notAvailable": "غير متاح",
-    "close": "إغلاق",
     "cancel": "إلغاء",
-    "save": "حفظ",
     "loading": "جارٍ التحميل"
   },
   "Language": {
@@ -27,14 +24,6 @@
       "finance": "المالية",
       "energy": "الطاقة",
       "consumerGoods": "السلع الاستهلاكية"
-    },
-    "alertType": {
-      "upper": "الحد الأعلى",
-      "lower": "الحد الأدنى"
-    },
-    "condition": {
-      "greater": "أكبر من (>)",
-      "less": "أقل من (<)"
     }
   },
   "Password": {
@@ -195,7 +184,7 @@
     "statPausedAlerts": "تنبيهات متوقفة",
     "statSignInMethods": "طرق الدخول",
     "detailsTitle": "البيانات",
-    "detailsSub": "اسمك وما تُصمم عليه رسالة الترحيب",
+    "detailsSub": "اسمك وتفضيلاتك الاستثمارية",
     "signInMethodsTitle": "طرق الدخول",
     "signInMethodsSub": "الطرق التي تدخل بها حسابك",
     "methodCredential": "البريد وكلمة المرور",

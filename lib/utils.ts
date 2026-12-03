@@ -26,7 +26,7 @@ export function delay(ms: number) {
 }
 
 // Formatted string like "$3.10T", "$900.00B", "$25.00M" or "$999999.99"
-// notAvailable: pass the translated Common.notAvailable from a component
+// notAvailable: the text shown for a missing value
 export function formatMarketCapValue(marketCapUsd: number, notAvailable = 'N/A'): string {
     if (!Number.isFinite(marketCapUsd) || marketCapUsd <= 0) return notAvailable;
 

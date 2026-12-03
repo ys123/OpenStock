@@ -1,9 +1,6 @@
 {
   "Common": {
-    "notAvailable": "N/A",
-    "close": "Close",
     "cancel": "Cancel",
-    "save": "Save",
     "loading": "Loading"
   },
   "Language": {
@@ -27,14 +24,6 @@
       "finance": "Finance",
       "energy": "Energy",
       "consumerGoods": "Consumer Goods"
-    },
-    "alertType": {
-      "upper": "Upper",
-      "lower": "Lower"
-    },
-    "condition": {
-      "greater": "Greater than (>)",
-      "less": "Less than (<)"
     }
   },
   "Password": {
@@ -195,7 +184,7 @@
     "statPausedAlerts": "Paused alerts",
     "statSignInMethods": "Sign-in methods",
     "detailsTitle": "Details",
-    "detailsSub": "Your name and what your welcome email is tailored to",
+    "detailsSub": "Your name and investing preferences",
     "signInMethodsTitle": "Sign-in methods",
     "signInMethodsSub": "Ways you can get into this account",
     "methodCredential": "Email and password",

@@ -54,8 +54,9 @@ OpenStock is a Next.js app with server actions and MongoDB. Every request is han
 <summary><b>🧭 Optional cards: Adanos and AlphAI</b></summary>
 <br/>
 
-*   **Adanos:** the sentiment card (Reddit, X, news, Polymarket). Auth: `ADANOS_API_KEY`.
-*   **AlphAI:** the scored news card. Auth: `ALPHAI_API_KEY`.
+*   **Adanos:** the sentiment card (Reddit, X, news, Polymarket). Auth: the user's key from Profile → API keys, or `ADANOS_API_KEY` in `.env` as the fallback. Sent as `X-API-Key`.
+*   **AlphAI:** the scored news card. Auth: the user's key from Profile → API keys, or `ALPHAI_API_KEY` in `.env` as the fallback. Sent as `Authorization: Bearer`.
+*   Saved keys are encrypted with AES-256-GCM under `SECRETS_ENCRYPTION_KEY` (`lib/secrets/`).
 
 </details>
 
@@ -64,7 +65,7 @@ OpenStock is a Next.js app with server actions and MongoDB. Every request is han
 <br/>
 
 *   **Connection:** Standard URI. Node, Docker and Vercel share one connection; on Cloudflare Workers each request opens its own.
-*   **Collections:** `user`, `session` and `account` (Better Auth), `watchlists`, `watchlistlists` (named lists), `alerts`, `rate_limits`.
+*   **Collections:** `user`, `session` and `account` (Better Auth), `watchlists`, `watchlistlists` (named lists), `alerts`, `rate_limits`, `user_secrets` (encrypted API keys saved in Profile).
 
 </details>
 

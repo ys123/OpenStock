@@ -1,3 +1,5 @@
+export const ALPHAI_NEWS_URL = 'https://api.alphai.io/api/news/';
+
 export type AlphaiSentiment = 'positive' | 'neutral' | 'negative';
 
 export interface AlphaiNewsItem {

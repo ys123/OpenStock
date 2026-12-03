@@ -74,8 +74,8 @@
 - TradingView candles with drawing tools (trend lines, Fibonacci, shapes, text) and fullscreen.
 - Pick indicators once (SMA, EMA, Bollinger Bands, VWAP, RSI, MACD, Stochastic, ATR) and they stay on every chart.
 - Financials, technicals, the company profile and the dividend yield.
-- Sentiment from Reddit, X, news and Polymarket (with an Adanos key).
-- Recent news rated 1 to 10 for relevance, with what each story means for the stock (with an AlphAI key).
+- Sentiment from Reddit, X, news and Polymarket (with an Adanos key, saved in Profile → API keys).
+- Recent news rated 1 to 10 for relevance, with what each story means for the stock (with an AlphAI key, saved in Profile → API keys).
 
 **Watchlist and alerts**
 - A starred watchlist of up to 50 stocks, plus up to 10 named lists of 50, saved to your account. File a stock into a list from any watchlist row or straight from search.
@@ -83,6 +83,7 @@
 
 **Accounts**
 - Email and password, plus Google and GitHub sign-in when configured; password reset and a profile page.
+- Your own Adanos and AlphAI keys in Profile → API keys, stored encrypted (see [API keys](#api-keys)).
 - Rate-limited sign-in, sign-up and password reset; resetting your password signs out your other devices.
 
 **Languages and devices**
@@ -138,11 +139,23 @@ Every variable is listed with comments in [`.env.example`](.env.example). The on
 | `FINNHUB_API_KEY` | Yes | Market data. Or put several free keys, comma-separated, in `FINNHUB_API_KEYS`: they're rotated, and each adds 60 requests a minute |
 | `NEXT_PUBLIC_OPENSTOCK_DATA_MODE` | No | `cached` (hourly, the default) or `realtime` (every 15 seconds). Fixed when the app is built: rebuild after changing it |
 | `NODEMAILER_EMAIL`, `NODEMAILER_PASSWORD` | No | Password reset emails through Gmail, with an app password. Without them, "Forgot password" is turned off |
-| `ADANOS_API_KEY` | No | The sentiment card on stock pages |
-| `ALPHAI_API_KEY` | No | The scored news card on stock pages |
+| `SECRETS_ENCRYPTION_KEY` | No | Encrypts the keys saved in Profile → API keys. 32 random bytes as base64: `openssl rand -base64 32`. Without it, keys can't be saved there |
+| `ADANOS_API_KEY` | No | Server-wide fallback key for the sentiment card, used when a user hasn't saved their own |
+| `ALPHAI_API_KEY` | No | Server-wide fallback key for the scored news card, used when a user hasn't saved their own |
 | `GOOGLE_CLIENT_ID` / `_SECRET`, `GITHUB_CLIENT_ID` / `_SECRET` | No | Social sign-in. Callbacks: `<BETTER_AUTH_URL>/api/auth/callback/google` and `/github` |
 
 `NEXT_PUBLIC_FINNHUB_API_KEY` still works as a name for the Finnhub key. No key is ever sent to the browser.
+
+### API keys <a name="api-keys"></a>
+
+The sentiment card (Adanos) and the scored news card (AlphAI) on stock pages need an API key. Each user enters their own in **Profile → API keys**:
+
+- Saving or removing a key asks for your password. The key is tried once against the provider first: a key it rejects (401/403) isn't saved; if the provider can't be reached or is out of quota, the key is saved anyway and marked as unchecked.
+- Keys are encrypted with AES-256-GCM under `SECRETS_ENCRYPTION_KEY` and stored in the `user_secrets` collection (ciphertext, IV, tag and, for keys of 16+ characters, the last four characters). The key itself is never stored, logged, sent back to the browser or put in a URL.
+- A card uses your own key first, then the server's `ADANOS_API_KEY` / `ALPHAI_API_KEY` from `.env`, and stays hidden when neither is set.
+- Changing `SECRETS_ENCRYPTION_KEY` makes saved keys unreadable; Profile says so and the keys have to be entered again.
+- Finnhub (market data) stays a server key in `.env`; Profile only shows whether it's configured.
+- Over plain HTTP the card still saves keys but warns that they cross your network unencrypted.
 
 ## 🐳 Self-hosting <a name="self-hosting"></a>
 
@@ -218,10 +231,11 @@ app/
   (root)/         the signed-in app: dashboard, watchlist, stocks/[symbol], profile
   api/            auth/[...all] (Better Auth), quotes (live prices)
 components/       shell/ (sidebar, tabs), stocks/, watchlist/, profile/, forms/, ui/ (shadcn)
-database/         MongoDB connection and models (watchlist, named lists, alert)
+database/         MongoDB connection and models (watchlist, named lists, alert, user secret)
 lib/
-  actions/        server actions: auth, profile, watchlist, named lists, alerts, Finnhub, Yahoo, sentiment, scored news
+  actions/        server actions: auth, profile, API keys, watchlist, named lists, alerts, Finnhub, Yahoo, sentiment, scored news
   better-auth/    auth setup (connects to MongoDB on first use, so builds need no database)
+  secrets/        encryption of saved API keys, and picking the key a card uses
   nodemailer/     the password reset email
   markets.ts      the dashboard's markets            market-data.ts   cached vs realtime
   rate-limit.ts   MongoDB-backed limits for auth and live quotes
@@ -236,8 +250,8 @@ __tests__/        Vitest tests
 - **Finnhub**: search, quotes, company profiles and news. Responses are cached and shared (for an hour, or 15 seconds in realtime mode), with timeouts and a key pool, so a slow upstream never hangs a page.
 - **TradingView**: the chart, heatmap, financials, technicals and profile widgets.
 - **Yahoo Finance**: delayed quotes for Saudi Arabia and Poland on the dashboard, stock pages and watchlist.
-- **Adanos** (optional): the sentiment card.
-- **AlphAI** (optional): the scored news card.
+- **Adanos** (optional): the sentiment card, with the user's key from Profile or the server's.
+- **AlphAI** (optional): the scored news card, with the user's key from Profile or the server's.
 - **Better Auth with MongoDB**: accounts and sessions. Pages and server actions check the session on the server; the middleware only redirects signed-out visitors.
 - **Email**: Nodemailer (Gmail) sends only the password reset email. There are no background jobs: no welcome email, no digest, and price alerts are paused.
 

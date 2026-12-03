@@ -250,7 +250,9 @@
     "failed": "Something went wrong. Try again.",
     "insecureWarning": "This page isn't on HTTPS, so the key crosses your network unencrypted.",
     "needsPassword": "Saving keys needs a password sign-in.",
-    "noMasterKey": "The server has no SECRETS_ENCRYPTION_KEY, so keys can't be saved."
+    "noMasterKey": "The server has no SECRETS_ENCRYPTION_KEY, so keys can't be saved.",
+    "purposeTwelvedata": "Dividend yield and financials (Pro plan)",
+    "purposeAlphavantage": "Dividend yield and financials"
   },
   "Dashboard": {
     "title": "Markets",
@@ -391,7 +393,16 @@
     "technicalsTitle": "Technicals",
     "technicalsSub": "Oscillators and moving averages, 1h",
     "profileTitle": "Profile",
-    "profileSub": "What the company does"
+    "profileSub": "What the company does",
+    "viaSource": "via {source}",
+    "financialsTableSub": "Annual income statement · via {source}",
+    "fiscalYear": "Fiscal year",
+    "revenue": "Revenue",
+    "grossProfit": "Gross profit",
+    "operatingIncome": "Operating income",
+    "netIncome": "Net income",
+    "netMargin": "Net margin",
+    "epsDiluted": "EPS (diluted)"
   },
   "StockHeader": {
     "quoteViaYahoo": "delayed quote via Yahoo Finance",

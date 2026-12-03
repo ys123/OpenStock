@@ -142,6 +142,7 @@ Every variable is listed with comments in [`.env.example`](.env.example). The on
 | `SECRETS_ENCRYPTION_KEY` | No | Encrypts the keys saved in Profile → API keys. 32 random bytes as base64: `openssl rand -base64 32`. Without it, keys can't be saved there |
 | `ADANOS_API_KEY` | No | Server-wide fallback key for the sentiment card, used when a user hasn't saved their own |
 | `ALPHAI_API_KEY` | No | Server-wide fallback key for the scored news card, used when a user hasn't saved their own |
+| `TWELVE_DATA_API_KEY`, `ALPHA_VANTAGE_API_KEY` | No | Server-wide fallback keys for the dividend yield and Financials, used when a user hasn't saved their own |
 | `GOOGLE_CLIENT_ID` / `_SECRET`, `GITHUB_CLIENT_ID` / `_SECRET` | No | Social sign-in. Callbacks: `<BETTER_AUTH_URL>/api/auth/callback/google` and `/github` |
 
 `NEXT_PUBLIC_FINNHUB_API_KEY` still works as a name for the Finnhub key. No key is ever sent to the browser.
@@ -151,10 +152,11 @@ Every variable is listed with comments in [`.env.example`](.env.example). The on
 The sentiment card (Adanos) and the scored news card (AlphAI) on stock pages need an API key. Each user enters their own in **Profile → API keys**:
 
 - Saving or removing a key asks for your password. The key is tried once against the provider first: a key it rejects (401/403) isn't saved; if the provider can't be reached or is out of quota, the key is saved anyway and marked as unchecked.
-- Keys are encrypted with AES-256-GCM under `SECRETS_ENCRYPTION_KEY` and stored in the `user_secrets` collection (ciphertext, IV, tag and, for keys of 16+ characters, the last four characters). The key itself is never stored, logged, sent back to the browser or put in a URL.
+- Keys are encrypted with AES-256-GCM under `SECRETS_ENCRYPTION_KEY` and stored in the `user_secrets` collection (ciphertext, IV, tag and, for keys of 16+ characters, the last four characters). The key itself is never stored, logged or sent back to the browser, and is put in a URL only for Alpha Vantage, which accepts it nowhere else (that URL is never logged).
 - A card uses your own key first, then the server's `ADANOS_API_KEY` / `ALPHAI_API_KEY` from `.env`, and stays hidden when neither is set.
 - Changing `SECRETS_ENCRYPTION_KEY` makes saved keys unreadable; Profile says so and the keys have to be entered again.
 - Finnhub (market data) stays a server key in `.env`; Profile only shows whether it's configured.
+- Twelve Data and Alpha Vantage fill in the dividend yield when Finnhub has none (ETFs such as SCHD) and replace TradingView's Financials widget with an annual income statement. Order: Finnhub, then Twelve Data, then Alpha Vantage. Twelve Data's `/statistics` and `/income_statement` need its Pro plan; on a free key it's skipped. Alpha Vantage's free key works (25 requests a day): each symbol is asked once a day, and a dividend yield there is the dividends paid in the last 12 months over today's price.
 - Over plain HTTP the card still saves keys but warns that they cross your network unencrypted.
 
 ## 🐳 Self-hosting <a name="self-hosting"></a>

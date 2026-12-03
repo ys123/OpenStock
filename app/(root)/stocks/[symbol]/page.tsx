@@ -14,7 +14,10 @@ import {
 } from "@/lib/constants";
 import { getStockSentimentInsights } from '@/lib/actions/adanos.actions';
 import { getAlphaiTickerNews } from '@/lib/actions/alphai.actions';
-import { getStockMetrics, getTradingViewExchange } from '@/lib/actions/finnhub.actions';
+import { getTradingViewExchange } from '@/lib/actions/finnhub.actions';
+import { getDividendYield, getFinancials, hasFinancialsSource } from '@/lib/actions/fundamentals.actions';
+import { SOURCE_NAMES } from '@/lib/actions/fundamentals.helpers';
+import FinancialsTable from "@/components/stocks/FinancialsTable";
 import { hasFinnhubCompanyData } from '@/lib/markets';
 import { formatSymbolForTradingView, isChartEmbeddable, qualifyTradingViewSymbol, tradingViewSymbolUrl } from '@/lib/utils';
 import type { Locale } from '@/i18n/config';
@@ -44,12 +47,40 @@ async function AlphaiNews({ symbol }: { symbol: string }) {
 async function DividendYield({ symbol }: { symbol: string }) {
     // Outside the US we can't tell "no dividend" from "no data", so show nothing rather than a misleading dash
     if (!hasFinnhubCompanyData(symbol)) return null;
-    const [dividendYield, t] = await Promise.all([getStockMetrics(symbol), getTranslations('StockPage')]);
+    const [dividendYield, t] = await Promise.all([getDividendYield(symbol), getTranslations('StockPage')]);
     return (
-        <Panel title={t('dividendYieldTitle')}>
+        <Panel
+            title={t('dividendYieldTitle')}
+            sub={dividendYield ? t('viaSource', { source: SOURCE_NAMES[dividendYield.source] }) : undefined}
+        >
             <p className="text-2xl font-semibold text-white">
-                {dividendYield !== null ? `${dividendYield.toFixed(2)}%` : "—"}
+                {dividendYield ? `${dividendYield.value.toFixed(2)}%` : "—"}
             </p>
+        </Panel>
+    );
+}
+
+async function FinancialsWidget({ tvSymbol, locale }: { tvSymbol: string; locale: Locale }) {
+    const t = await getTranslations('StockPage');
+    return (
+        <Panel title={t('financialsTitle')} sub={t('financialsSub')}>
+            <TradingViewWidget
+                scriptUrl={`${scriptUrl}financials.js`}
+                config={COMPANY_FINANCIALS_WIDGET_CONFIG(tvSymbol, locale)}
+                height={500}
+            />
+        </Panel>
+    );
+}
+
+// Our own table from Twelve Data or Alpha Vantage when a key is set and has the data; TradingView's widget otherwise
+async function Financials({ symbol, tvSymbol, locale }: { symbol: string; tvSymbol: string; locale: Locale }) {
+    const financials = await hasFinancialsSource() ? await getFinancials(symbol) : null;
+    if (!financials) return <FinancialsWidget tvSymbol={tvSymbol} locale={locale} />;
+    const t = await getTranslations('StockPage');
+    return (
+        <Panel title={t('financialsTitle')} sub={t('financialsTableSub', { source: SOURCE_NAMES[financials.source] })}>
+            <FinancialsTable financials={financials} />
         </Panel>
     );
 }
@@ -109,13 +140,9 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
                             </div>
                         </Panel>
                     )}
-                    <Panel title={t('financialsTitle')} sub={t('financialsSub')}>
-                        <TradingViewWidget
-                            scriptUrl={`${scriptUrl}financials.js`}
-                            config={COMPANY_FINANCIALS_WIDGET_CONFIG(tvSymbol, locale)}
-                            height={500}
-                        />
-                    </Panel>
+                    <Suspense fallback={<Panel title={t('financialsTitle')} sub={t('financialsSub')}><div style={{ height: 500 }} /></Panel>}>
+                        <Financials symbol={symbol} tvSymbol={tvSymbol} locale={locale} />
+                    </Suspense>
                 </div>
 
                 <div className="flex min-w-0 flex-col gap-3">

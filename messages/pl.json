@@ -250,7 +250,9 @@
     "failed": "Coś poszło nie tak. Spróbuj ponownie.",
     "insecureWarning": "Ta strona nie działa przez HTTPS, więc klucz przechodzi przez sieć bez szyfrowania.",
     "needsPassword": "Zapisywanie kluczy wymaga logowania hasłem.",
-    "noMasterKey": "Serwer nie ma SECRETS_ENCRYPTION_KEY, więc nie można zapisywać kluczy."
+    "noMasterKey": "Serwer nie ma SECRETS_ENCRYPTION_KEY, więc nie można zapisywać kluczy.",
+    "purposeTwelvedata": "Stopa dywidendy i finanse (plan Pro)",
+    "purposeAlphavantage": "Stopa dywidendy i finanse"
   },
   "Dashboard": {
     "title": "Rynki",
@@ -391,7 +393,16 @@
     "technicalsTitle": "Analiza techniczna",
     "technicalsSub": "Oscylatory i średnie kroczące, 1h",
     "profileTitle": "Profil",
-    "profileSub": "Czym zajmuje się firma"
+    "profileSub": "Czym zajmuje się firma",
+    "viaSource": "przez {source}",
+    "financialsTableSub": "Roczny rachunek zysków i strat · przez {source}",
+    "fiscalYear": "Rok obrotowy",
+    "revenue": "Przychody",
+    "grossProfit": "Zysk brutto ze sprzedaży",
+    "operatingIncome": "Zysk operacyjny",
+    "netIncome": "Zysk netto",
+    "netMargin": "Marża netto",
+    "epsDiluted": "EPS (rozwodniony)"
   },
   "StockHeader": {
     "quoteViaYahoo": "opóźnione notowania z serwisu Yahoo Finance",

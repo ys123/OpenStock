@@ -9,10 +9,22 @@ import { getSession } from '@/lib/better-auth/auth';
 import { decryptSecret, secretAad } from '@/lib/secrets/crypto';
 import { getAdanosBaseUrl, SOURCE_CONFIG } from '@/lib/actions/adanos.helpers';
 import { ALPHAI_NEWS_URL } from '@/lib/actions/alphai.helpers';
+import {
+    ALPHA_VANTAGE_URL,
+    TWELVE_DATA_URL,
+    alphaVantageError,
+    twelveDataError,
+    type ProviderError,
+} from '@/lib/actions/fundamentals.helpers';
 
 export type ApiKeyProvider = UserSecretProvider;
 
-const ENV_NAMES: Record<ApiKeyProvider, string> = { adanos: 'ADANOS_API_KEY', alphai: 'ALPHAI_API_KEY' };
+const ENV_NAMES: Record<ApiKeyProvider, string> = {
+    adanos: 'ADANOS_API_KEY',
+    alphai: 'ALPHAI_API_KEY',
+    twelvedata: 'TWELVE_DATA_API_KEY',
+    alphavantage: 'ALPHA_VANTAGE_API_KEY',
+};
 
 // The server-wide fallback key from .env, used when a user has saved none.
 export const envApiKey = (provider: ApiKeyProvider) => process.env[ENV_NAMES[provider]]?.trim() ?? '';
@@ -68,20 +80,38 @@ export type ProbeResult =
 
 const PROBE_TIMEOUT_MS = 5000;
 
-// One cheap request with the given key. The key goes in a header only, never in the URL.
+// Twelve Data and Alpha Vantage answer most errors with HTTP 200 and an error body, so the body decides.
+function probeFromBody(error: ProviderError | null, status: number): ProbeResult {
+    if (!error || error === 'no-data' || error === 'plan') return { result: 'ok', status }; // the key itself was accepted
+    if (error === 'invalid') return { result: 'invalid', status };
+    if (error === 'quota' || error === 'burst') return { result: 'quota', status };
+    return { result: 'unreachable', status };
+}
+
+// One cheap request with the given key. The key goes in a header, except for Alpha Vantage, which only takes it
+// as a query parameter: that URL is built here and in fundamentals.actions.ts only, and never logged.
 export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Promise<ProbeResult> {
     let url: URL;
-    let headers: Record<string, string>;
+    let headers: Record<string, string> = {};
     if (provider === 'adanos') {
         url = new URL(`${getAdanosBaseUrl()}${SOURCE_CONFIG.reddit.path}`);
         url.searchParams.set('tickers', 'AAPL');
         url.searchParams.set('days', '1');
         headers = { 'X-API-Key': apiKey };
-    } else {
+    } else if (provider === 'alphai') {
         url = new URL(ALPHAI_NEWS_URL);
         url.searchParams.set('symbol', 'AAPL');
         url.searchParams.set('page_size', '1');
         headers = { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' };
+    } else if (provider === 'twelvedata') {
+        url = new URL(`${TWELVE_DATA_URL}/quote`);
+        url.searchParams.set('symbol', 'AAPL');
+        headers = { Authorization: `apikey ${apiKey}` };
+    } else {
+        url = new URL(ALPHA_VANTAGE_URL);
+        url.searchParams.set('function', 'GLOBAL_QUOTE');
+        url.searchParams.set('symbol', 'IBM');
+        url.searchParams.set('apikey', apiKey);
     }
     try {
         const response = await fetch(url.toString(), {
@@ -92,6 +122,10 @@ export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Pro
         const { status } = response;
         if (status === 401 || status === 403) return { result: 'invalid', status };
         if (status === 429) return { result: 'quota', status };
+        if (response.ok && (provider === 'twelvedata' || provider === 'alphavantage')) {
+            const body = await response.json().catch(() => null);
+            return probeFromBody(provider === 'twelvedata' ? twelveDataError(body) : alphaVantageError(body), status);
+        }
         // 404 is "no data for this ticker" on Adanos: the key itself was accepted
         if (response.ok || status === 404) return { result: 'ok', status };
         return { result: 'unreachable', status };

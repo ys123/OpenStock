@@ -91,12 +91,12 @@
 
 ## ⏱️ How fresh is the data <a name="data-freshness"></a>
 
-Charts come from TradingView: live for most markets, end of day for some. Quotes, watchlist prices and alerts come from Finnhub:
+Charts come from TradingView: live for most markets, end of day for some. Quotes and watchlist prices come from Finnhub:
 
 | | Quotes | Price alerts | Cost |
 |---|---|---|---|
 | **Community**: [openstock-ods.vercel.app](https://openstock-ods.vercel.app) | Every hour, shared by everyone | No | Free |
-| **Self-hosted** | Every hour, or every 15 seconds with `NEXT_PUBLIC_OPENSTOCK_DATA_MODE=realtime` and your own Finnhub keys | By email, in realtime mode | Free |
+| **Self-hosted** | Every hour, or every 15 seconds with `NEXT_PUBLIC_OPENSTOCK_DATA_MODE=realtime` and your own Finnhub keys | Paused (nothing checks prices) | Free |
 
 Saudi and Polish prices come from Yahoo Finance, delayed, on every deployment, because TradingView embeds block Tadawul and show Warsaw only end of day.
 
@@ -136,7 +136,7 @@ Every variable is listed with comments in [`.env.example`](.env.example). The on
 | `BETTER_AUTH_SECRET` | Yes | Signs sessions. Generate it with `openssl rand -hex 32`. Auth refuses to run in production without it |
 | `BETTER_AUTH_URL` | Yes | The app's public URL, used for auth callbacks and links in emails |
 | `FINNHUB_API_KEY` | Yes | Market data. Or put several free keys, comma-separated, in `FINNHUB_API_KEYS`: they're rotated, and each adds 60 requests a minute |
-| `NEXT_PUBLIC_OPENSTOCK_DATA_MODE` | No | `cached` (hourly, the default) or `realtime` (every 15 seconds, with price alerts). Fixed when the app is built: rebuild after changing it |
+| `NEXT_PUBLIC_OPENSTOCK_DATA_MODE` | No | `cached` (hourly, the default) or `realtime` (every 15 seconds). Fixed when the app is built: rebuild after changing it |
 | `NODEMAILER_EMAIL`, `NODEMAILER_PASSWORD` | No | Password reset emails through Gmail, with an app password. Without them, "Forgot password" is turned off |
 | `ADANOS_API_KEY` | No | The sentiment card on stock pages |
 | `ALPHAI_API_KEY` | No | The scored news card on stock pages |

@@ -10,10 +10,10 @@ import { getDailyCloses, isSmaPeriod, sideOf, sma } from '@/lib/sma';
 import { getQuote } from '@/lib/actions/finnhub.actions';
 
 // A ticker (AAPL, BRK.B) or a Binance pair. Anything else, including markup, is rejected:
-// the symbol ends up in alert emails.
+// the symbol is shown back in the app.
 const SYMBOL_PATTERN = /^(BINANCE:[A-Z0-9]{2,20}|[A-Z0-9][A-Z0-9.-]{0,14})$/;
 const CONDITIONS = ['ABOVE', 'BELOW'];
-// The checker re-prices every active alert's symbol through Finnhub every 5 minutes
+// Nothing checks alerts at the moment (see alertsEnabled); a future checker would re-price each active alert's symbol
 const MAX_ACTIVE_ALERTS = 50;
 
 // Create a new alert. Server actions take untrusted input, so only validated fields are stored.
@@ -26,14 +26,14 @@ export async function createAlert(params: {
     smaPeriod?: number;
 }) {
     const userId = await requireUserId();
-    if (!alertsEnabled) throw new Error('Price alerts are part of OpenStock Cloud');
+    if (!alertsEnabled) throw new Error('Price alert checks are turned off');
     const symbol = String(params.symbol ?? '').trim().toUpperCase();
     const targetPrice = Number(params.targetPrice);
     const condition = params.condition;
 
     if (!SYMBOL_PATTERN.test(symbol)) throw new Error('Invalid symbol');
     if (!CONDITIONS.includes(condition)) throw new Error('Invalid condition');
-    // The alert checker prices symbols through Finnhub, whose free plan covers US stocks and crypto
+    // A checker would price symbols through Finnhub, whose free plan covers US stocks and crypto
     if (!hasFinnhubQuotes(symbol)) throw new Error('Alerts are available for US stocks and crypto');
     const isSma = params.target === 'SMA';
     if (!isSma && (!Number.isFinite(targetPrice) || targetPrice <= 0)) throw new Error('Target price must be a positive number');

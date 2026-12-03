@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BellRing, Trash2 } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -53,9 +52,8 @@ export default function AlertsPanel({ alerts }: { alerts: AlertRow[] }) {
         return (
             <div className="empty-state py-10">
                 <span className="empty-icon"><BellRing className="size-5" /></span>
-                <h3>{t('cloudTitle')}</h3>
-                <p className="max-w-64 text-[13px]">{t('cloudBody')}</p>
-                <Link href="/#data" className="btn btn-ghost mt-2">{t('seeCloud')}</Link>
+                <h3>{t('pausedTitle')}</h3>
+                <p className="max-w-64 text-[13px]">{t('pausedBody')}</p>
             </div>
         );
     }
@@ -74,9 +72,7 @@ export default function AlertsPanel({ alerts }: { alerts: AlertRow[] }) {
         <>
             {!alertsEnabled && (
                 <p className="px-3 pt-3 pb-1 text-[12.5px] text-faint">
-                    {t.rich('movedNotice', {
-                        link: (chunks) => <Link href="/#data" className="text-brand-ink hover:underline">{chunks}</Link>,
-                    })}
+                    {t('pausedNotice')}
                 </p>
             )}
             <ul className="row-list">

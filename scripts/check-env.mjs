@@ -49,7 +49,7 @@ const optionalVars = {
     'ALPHAI_API_KEY': 'AlphAI API key for the scored news card on stock pages',
 
     // Market data freshness (fixed at build time: rebuild after changing it)
-    'NEXT_PUBLIC_OPENSTOCK_DATA_MODE': '"cached" (default: quotes refresh hourly, shared by everyone) or "realtime" (every 15s, with price alerts)',
+    'NEXT_PUBLIC_OPENSTOCK_DATA_MODE': '"cached" (default: quotes refresh hourly, shared by everyone) or "realtime" (every 15s)',
 
     // Docker Compose only
     'MONGO_ROOT_PASSWORD': 'Root password for the Compose MongoDB (use the same one in MONGODB_URI)',

@@ -1,7 +1,9 @@
 'use server';
 
+import { getApiKey } from '@/lib/secrets/api-keys';
 import {
     buildStockSentimentInsights,
+    getAdanosBaseUrl,
     normalizeSourceInsight,
     SOURCE_CONFIG,
     type SentimentSourceInsight,
@@ -13,15 +15,13 @@ import {
 const DEFAULT_LOOKBACK_DAYS = 7;
 const FETCH_TIMEOUT_MS = 5000;
 
-function getAdanosBaseUrl(): string {
-    return (process.env.ADANOS_API_BASE_URL || 'https://api.adanos.org').replace(/\/$/, '');
-}
-
-function getAdanosApiKey(): string {
-    return process.env.ADANOS_API_KEY ?? '';
+// The signed-in user's key from Profile → API keys, else ADANOS_API_KEY. Only ever sent as a header.
+function getAdanosApiKey(): Promise<string> {
+    return getApiKey('adanos');
 }
 
 async function fetchCompareSource(
+    apiKey: string,
     source: SentimentSourceKey,
     symbol: string,
     days: number,
@@ -37,7 +37,7 @@ async function fetchCompareSource(
         try {
             response = await fetch(url.toString(), {
                 headers: {
-                    'X-API-Key': getAdanosApiKey(),
+                    'X-API-Key': apiKey,
                 },
                 signal: abortController.signal,
                 next: { revalidate: 300 },
@@ -69,7 +69,8 @@ export async function getStockSentimentInsights(
     symbol: string,
     days: number = DEFAULT_LOOKBACK_DAYS,
 ): Promise<StockSentimentInsights | null> {
-    if (!getAdanosApiKey() || !symbol?.trim()) {
+    const apiKey = await getAdanosApiKey();
+    if (!apiKey || !symbol?.trim()) {
         return null;
     }
 
@@ -78,7 +79,7 @@ export async function getStockSentimentInsights(
     const sourceKeys = Object.keys(SOURCE_CONFIG) as SentimentSourceKey[];
 
     const sources = await Promise.all(
-        sourceKeys.map((source) => fetchCompareSource(source, normalizedSymbol, lookbackDays)),
+        sourceKeys.map((source) => fetchCompareSource(apiKey, source, normalizedSymbol, lookbackDays)),
     );
 
     return buildStockSentimentInsights(normalizedSymbol, sources);

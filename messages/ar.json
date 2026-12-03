@@ -1,9 +1,6 @@
 {
   "Common": {
-    "notAvailable": "غير متاح",
-    "close": "إغلاق",
     "cancel": "إلغاء",
-    "save": "حفظ",
     "loading": "جارٍ التحميل"
   },
   "Language": {
@@ -27,14 +24,6 @@
       "finance": "المالية",
       "energy": "الطاقة",
       "consumerGoods": "السلع الاستهلاكية"
-    },
-    "alertType": {
-      "upper": "الحد الأعلى",
-      "lower": "الحد الأدنى"
-    },
-    "condition": {
-      "greater": "أكبر من (>)",
-      "less": "أقل من (<)"
     }
   },
   "Password": {
@@ -195,13 +184,15 @@
     "statPausedAlerts": "تنبيهات متوقفة",
     "statSignInMethods": "طرق الدخول",
     "detailsTitle": "البيانات",
-    "detailsSub": "اسمك وما تُصمم عليه رسالة الترحيب",
+    "detailsSub": "اسمك وتفضيلاتك الاستثمارية",
     "signInMethodsTitle": "طرق الدخول",
     "signInMethodsSub": "الطرق التي تدخل بها حسابك",
     "methodCredential": "البريد وكلمة المرور",
     "connected": "متصل",
     "passwordTitle": "كلمة المرور",
-    "passwordSub": "تغييرها يخرج أجهزتك الأخرى"
+    "passwordSub": "تغييرها يخرج أجهزتك الأخرى",
+    "apiKeysTitle": "مفاتيح API",
+    "apiKeysSub": "مفاتيح للبطاقات الاختيارية في صفحات الأسهم. تُحفظ مشفّرة ولا تُعرض مرة أخرى."
   },
   "ProfileForm": {
     "nameLabel": "الاسم",
@@ -225,6 +216,41 @@
     "otherDevicesSignedOut": "تم تسجيل خروج الأجهزة الأخرى.",
     "submit": "تغيير كلمة المرور",
     "submitting": "جارٍ التغيير…"
+  },
+  "ApiKeysCard": {
+    "purposeAdanos": "بطاقة المزاج",
+    "purposeAlphai": "بطاقة الأخبار",
+    "purposeFinnhub": "بيانات السوق",
+    "finnhubNote": "يُضبط في ملف ‎.env على الخادم",
+    "configured": "مضبوط",
+    "statusSaved": "محفوظ · ينتهي بـ {last4}",
+    "statusSavedShort": "محفوظ",
+    "statusServer": "يستخدم مفتاح الخادم",
+    "statusNone": "غير مضبوط",
+    "statusUnreadable": "تتعذّر قراءته. أدخله مرة أخرى.",
+    "add": "إضافة مفتاح",
+    "replace": "استبدال",
+    "test": "اختبار",
+    "remove": "إزالة",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "keyLabel": "مفتاح API",
+    "passwordLabel": "كلمة مرورك",
+    "saved": "تم حفظ المفتاح",
+    "removed": "تمت إزالة المفتاح",
+    "works": "يعمل",
+    "rejected": "رفضه {provider} ({status})",
+    "savedUnchecked": "تعذّر التحقق مع {provider}؛ حُفظ على أي حال",
+    "quota": "يفيد {provider} بأن الحصة استُنفدت ({status})",
+    "unreachable": "تعذّر الوصول إلى {provider}",
+    "wrongPassword": "كلمة المرور غير صحيحة",
+    "tooManyTries": "محاولات كثيرة. انتظر دقيقة.",
+    "badFormat": "المفتاح من 8 إلى 256 حرفًا مرئيًا، دون مسافات.",
+    "noKeyToTest": "لا يوجد مفتاح لاختباره.",
+    "failed": "حدث خطأ ما. حاول مرة أخرى.",
+    "insecureWarning": "هذه الصفحة ليست عبر HTTPS، لذا يمرّ المفتاح عبر شبكتك دون تشفير.",
+    "needsPassword": "حفظ المفاتيح يتطلب تسجيل الدخول بكلمة مرور.",
+    "noMasterKey": "لا يملك الخادم SECRETS_ENCRYPTION_KEY، لذا لا يمكن حفظ المفاتيح."
   },
   "Dashboard": {
     "title": "السوق",
@@ -298,26 +324,6 @@
     "marketNews": "أخبار السوق"
   },
   "Emails": {
-    "common": {
-      "logoAlt": "شعار OpenStock",
-      "unsubscribe": "إلغاء الاشتراك",
-      "visitOpenstock": "زر OpenStock"
-    },
-    "welcome": {
-      "subject": "أهلًا بك في OpenStock، أدواتك مفتوحة المصدر لسوق الأسهم!",
-      "text": "شكرًا لانضمامك إلى OpenStock، مبادرة من Open Dev Society",
-      "title": "أهلًا بك في OpenStock",
-      "dashboardAlt": "معاينة لوحة OpenStock",
-      "heading": "أهلًا بك {name}",
-      "fallbackIntro": "شكرًا لانضمامك إلى OpenStock. أصبحت لديك الأدوات لمتابعة الأسواق واتخاذ قرارات أذكى.",
-      "featuresLabel": "إليك ما يمكنك فعله الآن:",
-      "featureWatchlist": "أنشئ قائمة متابعة لتتابع أسهمك المفضلة",
-      "featureSearch": "ابحث عن أي سهم بـ ⌘K وافتحه في تبويب",
-      "featureDashboard": "استكشف لوحة الأسواق لترى الاتجاهات وآخر أخبار السوق",
-      "closing": "سنبقيك على اطلاع بالتحديثات والرؤى والتنبيهات في وقتها، لتركّز على اتخاذ القرار الصحيح.",
-      "cta": "اذهب إلى لوحة الأسواق",
-      "initiative": "مبادرة من Open Dev Society"
-    },
     "resetPassword": {
       "subject": "أعد تعيين كلمة مرور OpenStock",
       "heading": "أعد تعيين كلمة المرور",
@@ -327,37 +333,6 @@
       "cta": "استعادة كلمة المرور",
       "ignore": "إن لم تطلب ذلك، يمكنك تجاهل هذه الرسالة بأمان.",
       "text": "أعد تعيين كلمة المرور: {url}"
-    },
-    "stockAlert": {
-      "subjectAbove": "🔔 تنبيه سعر: {symbol} فوق ⁦{target}⁩",
-      "subjectBelow": "🔔 تنبيه سعر: {symbol} تحت ⁦{target}⁩",
-      "textAbove": "{symbol} الآن عند ⁦{price}⁩، فوق هدفك ⁦{target}⁩.",
-      "textBelow": "{symbol} الآن عند ⁦{price}⁩، تحت هدفك ⁦{target}⁩.",
-      "titleAbove": "تنبيه سعر: {symbol} بلغ الهدف الأعلى",
-      "titleBelow": "تنبيه سعر: {symbol} بلغ الهدف الأدنى",
-      "headingAbove": "📈 تجاوز السعر الهدف",
-      "headingBelow": "📉 نزل السعر تحت الهدف",
-      "currentPrice": "السعر الحالي",
-      "details": "تفاصيل التنبيه",
-      "targetPriceLabel": "السعر المستهدف:",
-      "triggerLabel": "سبب التنبيه:",
-      "triggerAbove": "تجاوز السعر حدك الأعلى ⁦{target}⁩",
-      "triggerBelow": "نزل السعر تحت حدك الأدنى ⁦{target}⁩",
-      "calloutTitleAbove": "فرصة!",
-      "calloutBodyAbove": "بلغ {symbol} سعرك المستهدف! قد يكون وقتًا مناسبًا لمراجعة مركزك والتفكير في جني الأرباح أو تعديل خطتك.",
-      "calloutTitleBelow": "انخفض السعر",
-      "calloutBodyBelow": "نزل {symbol} تحت سعرك المستهدف. قد يكون وقتًا مناسبًا للشراء.",
-      "cta": "افتح لوحة الأسواق",
-      "footer": "تصلك هذه الرسالة لأنك مشترك في تحديثات أخبار OpenStock.",
-      "subjectSmaAbove": "🔔 تنبيه سعر: {symbol} قطع متوسطه المتحرك SMA {period} صعودًا",
-      "subjectSmaBelow": "🔔 تنبيه سعر: {symbol} قطع متوسطه المتحرك SMA {period} هبوطًا",
-      "textSmaAbove": "سعر {symbol} الآن ⁦{price}⁩، فوق متوسطه المتحرك البسيط SMA {period} البالغ ⁦{target}⁩.",
-      "textSmaBelow": "سعر {symbol} الآن ⁦{price}⁩، تحت متوسطه المتحرك البسيط SMA {period} البالغ ⁦{target}⁩.",
-      "titleSmaAbove": "تنبيه سعر: {symbol} قطع SMA {period} صعودًا",
-      "titleSmaBelow": "تنبيه سعر: {symbol} قطع SMA {period} هبوطًا",
-      "triggerSmaAbove": "قطع السعر المتوسط المتحرك البسيط SMA {period} صعودًا (⁦{target}⁩)",
-      "triggerSmaBelow": "قطع السعر المتوسط المتحرك البسيط SMA {period} هبوطًا (⁦{target}⁩)",
-      "smaLabel": "SMA {period}:"
     }
   },
   "Sidebar": {
@@ -508,7 +483,7 @@
     "newsSubGeneral": "أخبار السوق العامة",
     "alertsTitle": "التنبيهات",
     "alertsSubActive": "{count} نشط · يُفحص كل ٥ دقائق",
-    "alertsSubCloud": "ميزة OpenStock Cloud",
+    "alertsSubPaused": "متوقفة مؤقتًا",
     "listsTitle": "قوائمي",
     "listsSub": "رتّب الأسهم التي تتابعها في قوائم بأسماء"
   },
@@ -529,12 +504,11 @@
     },
     "removed": "أُزيل تنبيه \"{symbol}\"",
     "removeFailed": "تعذر حذف التنبيه",
-    "cloudTitle": "التنبيهات مع السحابة",
-    "cloudBody": "تنبيهات الأسعار بالبريد جزء من OpenStock Cloud، مقابل ٥ دولارات شهرياً وقريباً.",
-    "seeCloud": "شاهد OpenStock Cloud",
+    "pausedTitle": "تنبيهات الأسعار متوقفة مؤقتًا",
+    "pausedBody": "لا شيء يتحقق من الأسعار في هذا الإصدار، لذا لا تنطلق التنبيهات. تبقى التنبيهات المحفوظة هنا.",
     "emptyTitle": "لا تنبيهات بعد",
     "emptyBody": "استخدم الجرس بأي صف، أو \"فعّل تنبيه\" بصفحة السهم. نراسلك عند تحققه.",
-    "movedNotice": "انتقلت التنبيهات إلى <link>OpenStock Cloud</link>، لذا أُوقفت مؤقتًا.",
+    "pausedNotice": "متوقفة مؤقتًا: لا شيء يتحقق من الأسعار في هذا الإصدار.",
     "above": "فوق ⁦{price}⁩",
     "below": "تحت ⁦{price}⁩",
     "until": "حتى {date}",
@@ -558,10 +532,9 @@
     "nowWithDistance": "الآن ⁦{price}⁩ · يبعد ⁦{distance}⁩٪",
     "setting": "جارٍ التعيين…",
     "setAlert": "فعّل تنبيه",
-    "cloudTitle": "تنبيهات الأسعار تأتي مع Cloud",
-    "cloudBody": "يضيف Cloud تنبيهات الأسعار بالبريد والأسعار المباشرة مقابل ٥ دولارات شهرياً، وهو قادم قريباً. أما الاستضافة الذاتية فتتضمن الميزتين اليوم.",
-    "seeCloud": "شاهد OpenStock Cloud",
-    "selfHost": "استضف بنفسك",
+    "pausedTitle": "تنبيهات الأسعار متوقفة مؤقتًا",
+    "pausedBody": "لا شيء يتحقق من الأسعار في هذا الإصدار، لذا لا يمكن إعداد تنبيهات جديدة حاليًا.",
+    "close": "إغلاق",
     "alertOn": "التنبيه على",
     "typePrice": "السعر",
     "typeSma": "المتوسط المتحرك",

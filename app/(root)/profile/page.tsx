@@ -5,10 +5,12 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Panel from "@/components/Panel";
 import ProfileForm from "@/components/profile/ProfileForm";
 import PasswordForm from "@/components/profile/PasswordForm";
+import ApiKeysCard from "@/components/profile/ApiKeysCard";
 import { auth, getSession } from "@/lib/better-auth/auth";
 import { getUserWatchlist } from "@/lib/actions/watchlist.actions";
 import { getUserAlerts } from "@/lib/actions/alert.actions";
 import { alertsEnabled } from "@/lib/market-data";
+import { getApiKeyStatus } from "@/lib/actions/api-keys.actions";
 
 export async function generateMetadata() {
     const t = await getTranslations('ProfilePage');
@@ -28,10 +30,11 @@ export default async function ProfilePage() {
         github: 'GitHub',
     };
 
-    const [accounts, watchlist, alerts] = await Promise.all([
+    const [accounts, watchlist, alerts, apiKeyStatus] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
         getUserWatchlist(),
         getUserAlerts(),
+        getApiKeyStatus(),
     ]);
     const linked = new Set(accounts.map((a: { providerId: string }) => a.providerId));
     const activeAlerts = alerts.filter((a: { triggered?: boolean }) => !a.triggered).length;
@@ -96,6 +99,10 @@ export default async function ProfilePage() {
                             <PasswordForm />
                         </Panel>
                     )}
+
+                    <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')}>
+                        <ApiKeysCard status={apiKeyStatus} />
+                    </Panel>
                 </div>
             </div>
         </>

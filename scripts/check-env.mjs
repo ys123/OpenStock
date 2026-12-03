@@ -37,38 +37,22 @@ const finnhubKeyNames = ['FINNHUB_API_KEYS', 'FINNHUB_API_KEY', 'NEXT_PUBLIC_FIN
  * These are checked and reported but won't cause failure.
  */
 const optionalVars = {
-    // Inngest (background jobs). Optional locally with `npx inngest-cli dev`; required in production.
-    'INNGEST_SIGNING_KEY': 'Inngest signing key (production; from the Inngest dashboard)',
-    'INNGEST_EVENT_KEY': 'Inngest event key (production: sign-up sends the welcome-email event with it)',
-
-    // Email (Nodemailer via Gmail). Without it the app runs; welcome and news emails are disabled.
-    'NODEMAILER_EMAIL': 'Gmail address for sending emails',
+    // Email (Nodemailer via Gmail). Only used for password reset emails; without it the app runs and reset is disabled.
+    'NODEMAILER_EMAIL': 'Gmail address that sends password reset emails',
     'NODEMAILER_PASSWORD': 'Gmail app password (use App Passwords if 2FA enabled; not your regular password)',
 
-    // AI Providers (for Inngest workflows)
-    'GEMINI_API_KEY': 'Google Gemini API key (for AI-powered welcome emails and news summaries)',
-    'GEMINI_MODEL': 'Gemini model override (default: gemini-2.5-flash-lite)',
-
     // Adanos sentiment insights (optional alternative data source)
-    'ADANOS_API_KEY': 'Adanos API key for stock sentiment insights (Reddit, X.com, news, Polymarket)',
+    'ADANOS_API_KEY': 'Server-wide fallback Adanos key for the sentiment card, used when a user has not saved one in Profile → API keys',
     'ADANOS_API_BASE_URL': 'Adanos API base URL override (default: https://api.adanos.org)',
 
     // AlphAI scored news (optional)
-    'ALPHAI_API_KEY': 'AlphAI API key for the scored news card on stock pages',
+    'ALPHAI_API_KEY': 'Server-wide fallback AlphAI key for the scored news card, used when a user has not saved one in Profile → API keys',
 
-    // MiniMax (optional AI provider fallback)
-    'MINIMAX_API_KEY': 'MiniMax API key (used when AI_PROVIDER=minimax or as fallback)',
-    'MINIMAX_MODEL': 'MiniMax model override (default: MiniMax-M3.1-Flash; alternative: MiniMax-M3)',
-    'MINIMAX_BASE_URL': 'MiniMax API base URL override (default: https://api.minimax.io/v1)',
-    'SIRAY_API_KEY': 'Siray.ai API key (used when AI_PROVIDER=siray or as fallback)',
-
-    // Kit (ConvertKit) for email broadcasts
-    'KIT_API_KEY': 'ConvertKit API key (for news summary broadcasts)',
-    'KIT_API_SECRET': 'ConvertKit API secret (for news summary broadcasts)',
-    'KIT_WELCOME_FORM_ID': 'Kit form new users are subscribed to',
+    // Encrypts the API keys users save in Profile (checked separately below)
+    'SECRETS_ENCRYPTION_KEY': 'Master key for saved API keys: 32 random bytes as base64 (generate with: openssl rand -base64 32)',
 
     // Market data freshness (fixed at build time: rebuild after changing it)
-    'NEXT_PUBLIC_OPENSTOCK_DATA_MODE': '"cached" (default: quotes refresh hourly, shared by everyone) or "realtime" (every 15s, with price alerts)',
+    'NEXT_PUBLIC_OPENSTOCK_DATA_MODE': '"cached" (default: quotes refresh hourly, shared by everyone) or "realtime" (every 15s)',
 
     // Docker Compose only
     'MONGO_ROOT_PASSWORD': 'Root password for the Compose MongoDB (use the same one in MONGODB_URI)',
@@ -78,9 +62,6 @@ const optionalVars = {
     'GOOGLE_CLIENT_SECRET': 'Google OAuth client secret',
     'GITHUB_CLIENT_ID': 'GitHub OAuth app client ID (callback: <BETTER_AUTH_URL>/api/auth/callback/github)',
     'GITHUB_CLIENT_SECRET': 'GitHub OAuth app client secret',
-
-    // AI Provider selection (defaults to "gemini")
-    'AI_PROVIDER': 'AI provider: "gemini" | "minimax" | "siray" (default: "gemini")',
 };
 
 /**
@@ -99,6 +80,8 @@ const state = {
     present: [],
     missing: [],
     warnings: [],
+    notices: [],
+    invalid: [],
     optionalPresent: [],
 };
 
@@ -163,6 +146,20 @@ if (finnhubKey) {
     state.missing.push({ key: finnhubKeyNames.join(' or '), description: 'Finnhub API key (free at finnhub.io)', severity: 'critical', hint: 'Get a free key at finnhub.io → Dashboard → API, then set FINNHUB_API_KEY (or several, comma-separated, in FINNHUB_API_KEYS)' });
 }
 
+// 1c. SECRETS_ENCRYPTION_KEY is optional, but when set it must be 32 bytes of base64
+const secretsKey = process.env.SECRETS_ENCRYPTION_KEY?.trim();
+if (!secretsKey) {
+    state.notices.push({
+        key: 'SECRETS_ENCRYPTION_KEY',
+        message: 'Not set: API keys can\'t be saved in Profile (the server-wide ADANOS_API_KEY / ALPHAI_API_KEY still work). Generate one with: openssl rand -base64 32',
+    });
+} else if (!/^[A-Za-z0-9+/]+={0,2}$/.test(secretsKey) || Buffer.from(secretsKey, 'base64').length !== 32) {
+    state.invalid.push({
+        key: 'SECRETS_ENCRYPTION_KEY',
+        message: 'Must be 32 random bytes encoded as base64. Generate one with: openssl rand -base64 32',
+    });
+}
+
 // 2. Check deprecated variables
 for (const [key, description] of Object.entries(deprecatedVars)) {
     const value = process.env[key];
@@ -182,7 +179,8 @@ for (const [key, description] of Object.entries(optionalVars)) {
         state.optionalPresent.push({
             key,
             description,
-            value: maskValue(value.trim()),
+            // The master key is never printed, not even in part
+            value: key === 'SECRETS_ENCRYPTION_KEY' ? '(set, hidden)' : maskValue(value.trim()),
         });
     }
 }
@@ -238,6 +236,26 @@ if (state.warnings.length > 0) {
     });
 }
 
+// Display Invalid Variables
+if (state.invalid.length > 0) {
+    console.log('\n❌ Invalid Variables:');
+    console.log('-'.repeat(70));
+    state.invalid.forEach(({ key, message }) => {
+        console.log(`  ✗ ${key}`);
+        console.log(`    ${message}`);
+    });
+}
+
+// Display Warnings
+if (state.notices.length > 0) {
+    console.log('\n⚠️  Warnings:');
+    console.log('-'.repeat(70));
+    state.notices.forEach(({ key, message }) => {
+        console.log(`  ⚠ ${key}`);
+        console.log(`    ${message}`);
+    });
+}
+
 // Display Present Optional Variables
 console.log('\n📦 Present Optional Variables:');
 console.log('-'.repeat(70));
@@ -263,8 +281,9 @@ const presentRequired = totalRequired - criticalMissing;
 console.log(`Summary: ${presentRequired}/${totalRequired} required variables present`);
 console.log(`Optional variables: ${state.optionalPresent.length}/${Object.keys(optionalVars).length} enabled`);
 
-if (criticalMissing > 0) {
-    console.log(`\n⚠️  ${criticalMissing} critical variable(s) are missing.`);
+if (criticalMissing > 0 || state.invalid.length > 0) {
+    if (criticalMissing > 0) console.log(`\n⚠️  ${criticalMissing} critical variable(s) are missing.`);
+    if (state.invalid.length > 0) console.log(`\n⚠️  ${state.invalid.length} variable(s) are set but invalid.`);
     console.log('\nTo fix:');
     console.log('1. Create a .env file in the project root (copy from .env.example)');
     console.log('2. Add the missing variables listed above');

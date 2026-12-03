@@ -1,4 +1,4 @@
-
+/* eslint-disable @typescript-eslint/no-require-imports -- a plain CommonJS maintenance script run with node */
 const mongoose = require('mongoose');
 require('dotenv').config({ path: '.env' });
 const dns = require('dns');

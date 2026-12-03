@@ -9,6 +9,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "."),
+      // server-only throws when imported outside a React Server Components build; tests import those modules directly
+      "server-only": path.resolve(__dirname, "__tests__/stubs/server-only.ts"),
     },
   },
 });

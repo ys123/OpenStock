@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -104,5 +105,39 @@ describe('scripts/check-env.mjs', () => {
         expect(result.stdout).toContain('BETTER_AUTH_URL');
         expect(result.stdout).toContain('FINNHUB_API_KEYS or FINNHUB_API_KEY or NEXT_PUBLIC_FINNHUB_API_KEY');
         expect(result.status).toBe(1);
+    });
+
+    describe('SECRETS_ENCRYPTION_KEY', () => {
+        const complete = { ...regularRequiredEnv, FINNHUB_API_KEY: 'test-finnhub-key' };
+
+        it('warns, without failing, when it is missing', () => {
+            const result = runChecker({ ...complete, SECRETS_ENCRYPTION_KEY: '' });
+
+            expect(result.stdout).toContain('SECRETS_ENCRYPTION_KEY');
+            expect(result.stdout).toContain("API keys can't be saved in Profile");
+            expect(result.status).toBe(0);
+        });
+
+        it('accepts 32 bytes of base64 and never prints any of it', () => {
+            const key = randomBytes(32).toString('base64');
+            const result = runChecker({ ...complete, SECRETS_ENCRYPTION_KEY: key });
+
+            expect(result.stdout).not.toContain("API keys can't be saved in Profile");
+            expect(result.stdout).not.toContain(key.slice(0, 8));
+            expect(result.stdout).not.toContain(key.slice(-8));
+            expect(result.status).toBe(0);
+        });
+
+        it.each([
+            ['the wrong length', randomBytes(16).toString('base64')],
+            ['not base64', 'not-base64-at-all!!'],
+        ])('fails when it is %s', (_label, value) => {
+            const result = runChecker({ ...complete, SECRETS_ENCRYPTION_KEY: value });
+
+            expect(result.stdout).toContain('Invalid Variables');
+            expect(result.stdout).toContain('SECRETS_ENCRYPTION_KEY');
+            expect(result.stdout).toContain('Summary: 4/4 required variables present');
+            expect(result.status).toBe(1);
+        });
     });
 });

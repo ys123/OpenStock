@@ -1,9 +1,6 @@
 {
   "Common": {
-    "notAvailable": "N/A",
-    "close": "Close",
     "cancel": "Cancel",
-    "save": "Save",
     "loading": "Loading"
   },
   "Language": {
@@ -27,14 +24,6 @@
       "finance": "Finance",
       "energy": "Energy",
       "consumerGoods": "Consumer Goods"
-    },
-    "alertType": {
-      "upper": "Upper",
-      "lower": "Lower"
-    },
-    "condition": {
-      "greater": "Greater than (>)",
-      "less": "Less than (<)"
     }
   },
   "Password": {
@@ -195,13 +184,15 @@
     "statPausedAlerts": "Paused alerts",
     "statSignInMethods": "Sign-in methods",
     "detailsTitle": "Details",
-    "detailsSub": "Your name and what your welcome email is tailored to",
+    "detailsSub": "Your name and investing preferences",
     "signInMethodsTitle": "Sign-in methods",
     "signInMethodsSub": "Ways you can get into this account",
     "methodCredential": "Email and password",
     "connected": "Connected",
     "passwordTitle": "Password",
-    "passwordSub": "Changing it signs out your other devices"
+    "passwordSub": "Changing it signs out your other devices",
+    "apiKeysTitle": "API keys",
+    "apiKeysSub": "Keys for the optional cards on stock pages. Saved encrypted and never shown again."
   },
   "ProfileForm": {
     "nameLabel": "Name",
@@ -225,6 +216,41 @@
     "otherDevicesSignedOut": "Other devices were signed out.",
     "submit": "Change password",
     "submitting": "Changing"
+  },
+  "ApiKeysCard": {
+    "purposeAdanos": "Sentiment card",
+    "purposeAlphai": "News card",
+    "purposeFinnhub": "Market data",
+    "finnhubNote": "Set in the server's .env",
+    "configured": "Configured",
+    "statusSaved": "Saved · ends {last4}",
+    "statusSavedShort": "Saved",
+    "statusServer": "Using the server key",
+    "statusNone": "Not set",
+    "statusUnreadable": "Can't be read. Enter it again.",
+    "add": "Add key",
+    "replace": "Replace",
+    "test": "Test",
+    "remove": "Remove",
+    "save": "Save",
+    "cancel": "Cancel",
+    "keyLabel": "API key",
+    "passwordLabel": "Your password",
+    "saved": "Key saved",
+    "removed": "Key removed",
+    "works": "Works",
+    "rejected": "Rejected by {provider} ({status})",
+    "savedUnchecked": "Couldn't check with {provider}; saved anyway",
+    "quota": "{provider} says the quota is used up ({status})",
+    "unreachable": "Couldn't reach {provider}",
+    "wrongPassword": "Wrong password",
+    "tooManyTries": "Too many tries. Wait a minute.",
+    "badFormat": "A key is 8 to 256 visible characters, with no spaces.",
+    "noKeyToTest": "There's no key to test.",
+    "failed": "Something went wrong. Try again.",
+    "insecureWarning": "This page isn't on HTTPS, so the key crosses your network unencrypted.",
+    "needsPassword": "Saving keys needs a password sign-in.",
+    "noMasterKey": "The server has no SECRETS_ENCRYPTION_KEY, so keys can't be saved."
   },
   "Dashboard": {
     "title": "Markets",
@@ -298,26 +324,6 @@
     "marketNews": "Market News"
   },
   "Emails": {
-    "common": {
-      "logoAlt": "OpenStock Logo",
-      "unsubscribe": "Unsubscribe",
-      "visitOpenstock": "Visit OpenStock"
-    },
-    "welcome": {
-      "subject": "Welcome to Openstock - your open-source stock market toolkit!",
-      "text": "Thanks for joining Openstock, an initiative by open dev society",
-      "title": "Welcome to OpenStock",
-      "dashboardAlt": "OpenStock Dashboard Preview",
-      "heading": "Welcome aboard {name}",
-      "fallbackIntro": "Thanks for joining Openstock. You now have the tools to track markets and make smarter moves.",
-      "featuresLabel": "Here's what you can do right now:",
-      "featureWatchlist": "Set up your watchlist to follow your favorite stocks",
-      "featureSearch": "Search any stock with ⌘K and open it as a tab",
-      "featureDashboard": "Explore the dashboard for trends and the latest market news",
-      "closing": "We'll keep you informed with timely updates, insights, and alerts — so you can focus on making the right calls.",
-      "cta": "Go to Dashboard",
-      "initiative": "Initiative by Open Dev Society"
-    },
     "resetPassword": {
       "subject": "Reset your Openstock password",
       "heading": "Reset your password",
@@ -327,37 +333,6 @@
       "cta": "Reset password",
       "ignore": "If you did not request this, you can safely ignore this email.",
       "text": "Reset your password: {url}"
-    },
-    "stockAlert": {
-      "subjectAbove": "🔔 Price Alert: {symbol} is above {target}",
-      "subjectBelow": "🔔 Price Alert: {symbol} is below {target}",
-      "textAbove": "{symbol} is now {price}, above your target of {target}.",
-      "textBelow": "{symbol} is now {price}, below your target of {target}.",
-      "titleAbove": "Price Alert: {symbol} Hit Upper Target",
-      "titleBelow": "Price Alert: {symbol} Hit Lower Target",
-      "headingAbove": "📈 Price Above Reached",
-      "headingBelow": "📉 Price Below Hit",
-      "currentPrice": "Current Price",
-      "details": "Alert Details",
-      "targetPriceLabel": "Target Price:",
-      "triggerLabel": "Trigger:",
-      "triggerAbove": "Price exceeded your upper threshold of {target}",
-      "triggerBelow": "Price dropped below your lower threshold of {target}",
-      "calloutTitleAbove": "Opportunity Alert!",
-      "calloutBodyAbove": "{symbol} has reached your target price! This could be a good time to review your position and consider taking profits or adjusting your strategy.",
-      "calloutTitleBelow": "Price Dropped",
-      "calloutBodyBelow": "{symbol} dropped below your target price. This might be a good time to buy.",
-      "cta": "View Dashboard",
-      "footer": "You're receiving this because you subscribed to Openstock news updates.",
-      "subjectSmaAbove": "🔔 Price Alert: {symbol} crossed above its {period}-day average",
-      "subjectSmaBelow": "🔔 Price Alert: {symbol} crossed below its {period}-day average",
-      "textSmaAbove": "{symbol} is now {price}, above its {period}-day simple moving average of {target}.",
-      "textSmaBelow": "{symbol} is now {price}, below its {period}-day simple moving average of {target}.",
-      "titleSmaAbove": "Price Alert: {symbol} Crossed Above SMA {period}",
-      "titleSmaBelow": "Price Alert: {symbol} Crossed Below SMA {period}",
-      "triggerSmaAbove": "Price crossed above the {period}-day simple moving average ({target})",
-      "triggerSmaBelow": "Price crossed below the {period}-day simple moving average ({target})",
-      "smaLabel": "SMA {period}:"
     }
   },
   "Sidebar": {
@@ -508,7 +483,7 @@
     "newsSubGeneral": "General market news",
     "alertsTitle": "Alerts",
     "alertsSubActive": "{count} active · checked every 5 minutes",
-    "alertsSubCloud": "An OpenStock Cloud feature",
+    "alertsSubPaused": "Paused",
     "listsTitle": "My lists",
     "listsSub": "Group the stocks you watch into named lists"
   },
@@ -529,12 +504,11 @@
     },
     "removed": "Alert for {symbol} removed",
     "removeFailed": "Couldn’t remove the alert",
-    "cloudTitle": "Alerts come with Cloud",
-    "cloudBody": "Email price alerts are part of OpenStock Cloud, $5 a month and coming soon.",
-    "seeCloud": "See OpenStock Cloud",
+    "pausedTitle": "Price alerts are paused",
+    "pausedBody": "Nothing checks prices in this version, so alerts don't fire. Saved alerts stay here.",
     "emptyTitle": "No alerts yet",
     "emptyBody": "Use the bell on any row, or “Set alert” on a stock page. We email you when it fires.",
-    "movedNotice": "Alerts moved to <link>OpenStock Cloud</link>, so these are paused.",
+    "pausedNotice": "Paused: nothing checks prices in this version.",
     "above": "Above {price}",
     "below": "Below {price}",
     "until": "until {date}",
@@ -558,10 +532,9 @@
     "nowWithDistance": "Now {price} · {distance}% away",
     "setting": "Setting alert",
     "setAlert": "Set alert",
-    "cloudTitle": "Price alerts come with Cloud",
-    "cloudBody": "Cloud adds email price alerts and live quotes for $5 a month. It’s coming soon. Self-hosting includes both today.",
-    "seeCloud": "See OpenStock Cloud",
-    "selfHost": "Self-host",
+    "pausedTitle": "Price alerts are paused",
+    "pausedBody": "Nothing checks prices in this version, so new alerts can't be set for now.",
+    "close": "Close",
     "alertOn": "Alert on",
     "typePrice": "Price",
     "typeSma": "Moving average",

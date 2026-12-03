@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { getApiKey } from '@/lib/secrets/api-keys';
 import {
     getStockSentimentInsights,
 } from '@/lib/actions/adanos.actions';
@@ -8,6 +9,11 @@ import {
     getSourceAlignment,
     normalizeSourceInsight,
 } from '@/lib/actions/adanos.helpers';
+
+// The card asks lib/secrets/api-keys for its key; here that stands in for the user's key or the .env fallback
+vi.mock('@/lib/secrets/api-keys', () => ({
+    getApiKey: vi.fn(async (provider: string) => (provider === 'adanos' ? process.env.ADANOS_API_KEY : process.env.ALPHAI_API_KEY)?.trim() ?? ''),
+}));
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -169,6 +175,24 @@ describe('getStockSentimentInsights', () => {
             availableSources: 2,
         });
         expect(insight?.sources).toHaveLength(2);
+    });
+
+    it('sends the key the key module hands it in X-API-Key and never in the URL', async () => {
+        vi.mocked(getApiKey).mockResolvedValueOnce('user-adanos-key-123');
+        const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response(null, { status: 404 }));
+        await getStockSentimentInsights('AAPL');
+        expect(getApiKey).toHaveBeenCalledWith('adanos');
+        expect(fetchSpy).toHaveBeenCalledTimes(4);
+        for (const [input, init] of fetchSpy.mock.calls) {
+            expect((init?.headers as Record<string, string>)['X-API-Key']).toBe('user-adanos-key-123');
+            expect(String(input)).not.toContain('user-adanos-key-123');
+        }
+    });
+
+    it('makes no request without a key', async () => {
+        const fetchSpy = vi.spyOn(global, 'fetch');
+        await expect(getStockSentimentInsights('AAPL')).resolves.toBeNull();
+        expect(fetchSpy).not.toHaveBeenCalled();
     });
 
     it('returns null when the remote source returns 404 for all sources', async () => {

@@ -1,9 +1,6 @@
 {
   "Common": {
-    "notAvailable": "b.d.",
-    "close": "Zamknij",
     "cancel": "Anuluj",
-    "save": "Zapisz",
     "loading": "Ładowanie…"
   },
   "Language": {
@@ -27,14 +24,6 @@
       "finance": "Finanse",
       "energy": "Energia",
       "consumerGoods": "Towary konsumpcyjne"
-    },
-    "alertType": {
-      "upper": "Górny",
-      "lower": "Dolny"
-    },
-    "condition": {
-      "greater": "Większe niż (>)",
-      "less": "Mniejsze niż (<)"
     }
   },
   "Password": {
@@ -195,13 +184,15 @@
     "statPausedAlerts": "Wstrzymane alerty",
     "statSignInMethods": "Metody logowania",
     "detailsTitle": "Szczegóły",
-    "detailsSub": "Twoje imię i to, pod co dopasowujemy e-mail powitalny",
+    "detailsSub": "Twoje imię i preferencje inwestycyjne",
     "signInMethodsTitle": "Metody logowania",
     "signInMethodsSub": "Jak możesz zalogować się na to konto",
     "methodCredential": "Adres e-mail i hasło",
     "connected": "Połączone",
     "passwordTitle": "Hasło",
-    "passwordSub": "Zmiana hasła wyloguje cię na pozostałych urządzeniach"
+    "passwordSub": "Zmiana hasła wyloguje cię na pozostałych urządzeniach",
+    "apiKeysTitle": "Klucze API",
+    "apiKeysSub": "Klucze do opcjonalnych kart na stronach akcji. Zapisywane w postaci zaszyfrowanej i nigdy więcej nie pokazywane."
   },
   "ProfileForm": {
     "nameLabel": "Imię",
@@ -225,6 +216,41 @@
     "otherDevicesSignedOut": "Pozostałe urządzenia zostały wylogowane.",
     "submit": "Zmień hasło",
     "submitting": "Zmienianie…"
+  },
+  "ApiKeysCard": {
+    "purposeAdanos": "Karta nastrojów",
+    "purposeAlphai": "Karta wiadomości",
+    "purposeFinnhub": "Dane rynkowe",
+    "finnhubNote": "Ustawiany w pliku .env serwera",
+    "configured": "Skonfigurowany",
+    "statusSaved": "Zapisany · kończy się na {last4}",
+    "statusSavedShort": "Zapisany",
+    "statusServer": "Używa klucza serwera",
+    "statusNone": "Nie ustawiono",
+    "statusUnreadable": "Nie można go odczytać. Wpisz go ponownie.",
+    "add": "Dodaj klucz",
+    "replace": "Zmień",
+    "test": "Sprawdź",
+    "remove": "Usuń",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "keyLabel": "Klucz API",
+    "passwordLabel": "Twoje hasło",
+    "saved": "Klucz zapisany",
+    "removed": "Klucz usunięty",
+    "works": "Działa",
+    "rejected": "Odrzucony przez {provider} ({status})",
+    "savedUnchecked": "Nie udało się sprawdzić w {provider}; zapisano mimo to",
+    "quota": "{provider} zgłasza wyczerpany limit ({status})",
+    "unreachable": "Brak połączenia z {provider}",
+    "wrongPassword": "Błędne hasło",
+    "tooManyTries": "Za dużo prób. Odczekaj minutę.",
+    "badFormat": "Klucz ma od 8 do 256 widocznych znaków, bez spacji.",
+    "noKeyToTest": "Brak klucza do sprawdzenia.",
+    "failed": "Coś poszło nie tak. Spróbuj ponownie.",
+    "insecureWarning": "Ta strona nie działa przez HTTPS, więc klucz przechodzi przez sieć bez szyfrowania.",
+    "needsPassword": "Zapisywanie kluczy wymaga logowania hasłem.",
+    "noMasterKey": "Serwer nie ma SECRETS_ENCRYPTION_KEY, więc nie można zapisywać kluczy."
   },
   "Dashboard": {
     "title": "Rynki",
@@ -298,26 +324,6 @@
     "marketNews": "Wiadomości rynkowe"
   },
   "Emails": {
-    "common": {
-      "logoAlt": "Logo OpenStock",
-      "unsubscribe": "Wypisz się",
-      "visitOpenstock": "Odwiedź OpenStock"
-    },
-    "welcome": {
-      "subject": "Witaj w OpenStock – twoim zestawie narzędzi open source do obsługi rynku akcji!",
-      "text": "Dzięki za dołączenie do OpenStock, inicjatywy stowarzyszenia Open Dev Society",
-      "title": "Witaj w OpenStock",
-      "dashboardAlt": "Podgląd pulpitu OpenStock",
-      "heading": "Witaj na pokładzie, {name}",
-      "fallbackIntro": "Dzięki za dołączenie do OpenStock. Masz teraz narzędzia do śledzenia rynków i podejmowania mądrzejszych decyzji.",
-      "featuresLabel": "Oto, co możesz zrobić już teraz:",
-      "featureWatchlist": "Skonfiguruj swoją listę obserwowanych, żeby śledzić ulubione akcje",
-      "featureSearch": "Wyszukaj dowolną akcję za pomocą ⌘K i otwórz ją w nowej karcie",
-      "featureDashboard": "Zajrzyj na pulpit, żeby zobaczyć trendy i najnowsze wiadomości z rynku",
-      "closing": "Będziemy informować cię o nowościach, spostrzeżeniach i alertach — a ty skup się na podejmowaniu dobrych decyzji.",
-      "cta": "Przejdź do pulpitu",
-      "initiative": "Inicjatywa Open Dev Society"
-    },
     "resetPassword": {
       "subject": "Zresetuj hasło do OpenStock",
       "heading": "Zresetuj hasło",
@@ -327,37 +333,6 @@
       "cta": "Zresetuj hasło",
       "ignore": "Jeśli to nie ty prosisz o zmianę hasła, możesz zignorować tę wiadomość.",
       "text": "Zresetuj hasło: {url}"
-    },
-    "stockAlert": {
-      "subjectAbove": "🔔 Alert cenowy: {symbol} powyżej {target}",
-      "subjectBelow": "🔔 Alert cenowy: {symbol} poniżej {target}",
-      "textAbove": "{symbol} kosztuje teraz {price}, powyżej twojego progu {target}.",
-      "textBelow": "{symbol} kosztuje teraz {price}, poniżej twojego progu {target}.",
-      "titleAbove": "Alert cenowy: {symbol} osiągnął górny próg",
-      "titleBelow": "Alert cenowy: {symbol} osiągnął dolny próg",
-      "headingAbove": "📈 Cena przekroczyła próg",
-      "headingBelow": "📉 Cena spadła poniżej progu",
-      "currentPrice": "Aktualna cena",
-      "details": "Szczegóły alertu",
-      "targetPriceLabel": "Cena docelowa:",
-      "triggerLabel": "Wyzwalacz:",
-      "triggerAbove": "Cena przekroczyła twój górny próg {target}",
-      "triggerBelow": "Cena spadła poniżej twojego dolnego progu {target}",
-      "calloutTitleAbove": "Okazja!",
-      "calloutBodyAbove": "{symbol} osiągnął twoją cenę docelową! To może być dobry moment, żeby przejrzeć swoją pozycję i rozważyć realizację zysków albo dostosowanie strategii.",
-      "calloutTitleBelow": "Cena spadła",
-      "calloutBodyBelow": "{symbol} spadł poniżej twojej ceny docelowej. To może być dobry moment na zakup.",
-      "cta": "Zobacz pulpit",
-      "footer": "Dostajesz tę wiadomość, bo masz włączone alerty w OpenStock.",
-      "subjectSmaAbove": "🔔 Alert cenowy: {symbol} przebił w górę średnią {period}-dniową",
-      "subjectSmaBelow": "🔔 Alert cenowy: {symbol} przebił w dół średnią {period}-dniową",
-      "textSmaAbove": "{symbol} kosztuje teraz {price}, powyżej {period}-dniowej prostej średniej kroczącej ({target}).",
-      "textSmaBelow": "{symbol} kosztuje teraz {price}, poniżej {period}-dniowej prostej średniej kroczącej ({target}).",
-      "titleSmaAbove": "Alert cenowy: {symbol} przebił w górę SMA {period}",
-      "titleSmaBelow": "Alert cenowy: {symbol} przebił w dół SMA {period}",
-      "triggerSmaAbove": "Cena przebiła w górę {period}-dniową prostą średnią kroczącą ({target})",
-      "triggerSmaBelow": "Cena przebiła w dół {period}-dniową prostą średnią kroczącą ({target})",
-      "smaLabel": "SMA {period}:"
     }
   },
   "Sidebar": {
@@ -507,7 +482,7 @@
     "newsSubGeneral": "Ogólne wiadomości rynkowe",
     "alertsTitle": "Alerty",
     "alertsSubActive": "Aktywne: {count} · sprawdzane co 5 minut",
-    "alertsSubCloud": "Funkcja OpenStock Cloud",
+    "alertsSubPaused": "Wstrzymane",
     "symbolCount": "{count, plural, one {# symbol} few {# symbole} many {# symboli} other {# symbolu}}",
     "listsTitle": "Moje listy",
     "listsSub": "Pogrupuj obserwowane akcje w nazwane listy"
@@ -529,12 +504,11 @@
     },
     "removed": "Usunięto alert: {symbol}",
     "removeFailed": "Nie udało się usunąć alertu",
-    "cloudTitle": "Alerty są w OpenStock Cloud",
-    "cloudBody": "E-mailowe alerty cenowe są częścią OpenStock Cloud — 5 $ miesięcznie, wkrótce dostępne.",
-    "seeCloud": "Zobacz OpenStock Cloud",
+    "pausedTitle": "Alerty cenowe są wstrzymane",
+    "pausedBody": "W tej wersji nic nie sprawdza cen, więc alerty się nie uruchamiają. Zapisane alerty zostają tutaj.",
     "emptyTitle": "Nie masz jeszcze alertów",
     "emptyBody": "Kliknij dzwonek w dowolnym wierszu albo „Ustaw alert” na stronie akcji. Wyślemy ci e-mail, gdy alert się uruchomi.",
-    "movedNotice": "Alerty przeniosły się do <link>OpenStock Cloud</link>, więc te są wstrzymane.",
+    "pausedNotice": "Wstrzymane: w tej wersji nic nie sprawdza cen.",
     "above": "Powyżej {price}",
     "below": "Poniżej {price}",
     "until": "do {date}",
@@ -556,10 +530,9 @@
     "nowWithDistance": "Teraz {price} · {distance}% różnicy",
     "setting": "Ustawianie alertu…",
     "setAlert": "Ustaw alert",
-    "cloudTitle": "Alerty cenowe są w OpenStock Cloud",
-    "cloudBody": "Cloud daje e-mailowe alerty cenowe i notowania na żywo za 5 $ miesięcznie — już wkrótce. Wersja hostowana samodzielnie ma oba już teraz.",
-    "seeCloud": "Zobacz OpenStock Cloud",
-    "selfHost": "Hostuj samodzielnie",
+    "pausedTitle": "Alerty cenowe są wstrzymane",
+    "pausedBody": "W tej wersji nic nie sprawdza cen, więc na razie nie można ustawiać nowych alertów.",
+    "close": "Zamknij",
     "created": "Ustawiono alert: {symbol} {condition, select, ABOVE {powyżej} other {poniżej}} {price}",
     "alreadyMet": "Cena jest już {condition, select, ABOVE {powyżej} other {poniżej}} tego poziomu — alert uruchomi się przy następnym sprawdzeniu",
     "alertOn": "Alert dla",

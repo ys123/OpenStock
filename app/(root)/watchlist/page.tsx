@@ -91,7 +91,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
                     </Panel>
                 </div>
 
-                <Panel title={t('alertsTitle')} sub={alertsEnabled ? t('alertsSubActive', { count: activeAlerts }) : t('alertsSubCloud')} className="self-start">
+                <Panel title={t('alertsTitle')} sub={alertsEnabled ? t('alertsSubActive', { count: activeAlerts }) : t('alertsSubPaused')} className="self-start">
                     <AlertsPanel alerts={alerts} />
                 </Panel>
             </div>

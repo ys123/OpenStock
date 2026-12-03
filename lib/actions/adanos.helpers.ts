@@ -14,6 +14,10 @@ export type SourceComparePayload = {
     stocks?: BaseCompareRow[];
 };
 
+export function getAdanosBaseUrl(): string {
+    return (process.env.ADANOS_API_BASE_URL || 'https://api.adanos.org').replace(/\/$/, '');
+}
+
 export const SOURCE_CONFIG = {
     reddit: {
         label: 'Reddit',

@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { getApiKey } from '@/lib/secrets/api-keys';
 import { getAlphaiTickerNews } from '@/lib/actions/alphai.actions';
 import { alphaiStockUrl, isAlphaiSymbol, normalizeAlphaiNews } from '@/lib/actions/alphai.helpers';
+
+// The card asks lib/secrets/api-keys for its key; here that stands in for the user's key or the .env fallback
+vi.mock('@/lib/secrets/api-keys', () => ({
+    getApiKey: vi.fn(async (provider: string) => (provider === 'adanos' ? process.env.ADANOS_API_KEY : process.env.ALPHAI_API_KEY)?.trim() ?? ''),
+}));
 
 afterEach(() => {
     vi.restoreAllMocks();
@@ -166,6 +172,33 @@ describe('getAlphaiTickerNews', () => {
         clock.mockReturnValue(now + 10 * 60_000 + 1);
         await getAlphaiTickerNews('META');
         expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('sends the key the key module hands it, as a bearer header and never in the URL', async () => {
+        vi.mocked(getApiKey).mockResolvedValueOnce('user-alphai-key-123');
+        const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response(JSON.stringify(page()), { status: 200 }));
+        await getAlphaiTickerNews('AAPL');
+        expect(getApiKey).toHaveBeenCalledWith('alphai');
+        const [input, init] = fetchSpy.mock.calls[0];
+        expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer user-alphai-key-123');
+        expect(String(input)).not.toContain('user-alphai-key-123');
+    });
+
+    it("keeps the failure wait per key, so one user's bad key doesn't block another's", async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => {});
+        const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue(new Response('{}', { status: 401 }));
+
+        vi.mocked(getApiKey).mockResolvedValueOnce('bad-key-of-user-a');
+        await getAlphaiTickerNews('ORCL');
+        vi.mocked(getApiKey).mockResolvedValueOnce('bad-key-of-user-a');
+        await getAlphaiTickerNews('ORCL');
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+        vi.mocked(getApiKey).mockResolvedValueOnce('good-key-of-user-b');
+        await getAlphaiTickerNews('ORCL');
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+        expect((fetchSpy.mock.calls[1][1]?.headers as Record<string, string>).Authorization).toBe('Bearer good-key-of-user-b');
+        expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('bad-key-of-user-a');
     });
 
     it('returns null when the key is rate limited', async () => {

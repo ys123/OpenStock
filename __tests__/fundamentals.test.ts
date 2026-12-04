@@ -16,6 +16,9 @@ import {
     alphaVantageError,
     alphaVantageFinancials,
     alphaVantageTtmYield,
+    businessQuantError,
+    businessQuantFinancials,
+    businessQuantTtmYield,
     formatCompactMoney,
     netMargin,
     twelveDataDividendYield,
@@ -63,6 +66,42 @@ const AV_INCOME = {
         avYear('2022-12-31', '43004000000'), avYear('2021-12-31', 'None')],
 };
 
+// Recorded from a free Business Quant account on 2026-12-04 (trimmed)
+const BQ_DIVIDENDS = {
+    metadata: {
+        cik: 21344, ticker: 'KO', id_series: null, divyield: 2.2355794148110544, lastdividend: '2026-10-01', nextdividend: '2026-12-15',
+        ttmdividend: 2.1, mode: 'dps', plan_limit: { plan: 'Free', rule: 'latest_365_days', applied: true },
+    },
+    data: [{ dividend: 0.53, ex_date: '2026-12-01', payment_date: '2026-12-15' }],
+};
+const bqLine = (slug: string, values: [string, number][], itemtype = 'lineitem') => ({
+    metadata: { slug: `${slug}-annual`, itemtype },
+    values: values.map(([date, raw]) => ({ date, normalizedDate: date, periodType: 'Annual', reportedValue: { raw, fmt: '' } })),
+});
+const BQ_INCOME = {
+    metadata: { ticker: 'KO', currency: 'USD', statement: 'Income Statement', frequency: 'Annual', plan_limit: { plan: 'Free', rule: 'latest_2_years', applied: true } },
+    data: {
+        'Revenue & cost': { metadata: {}, sections: {
+            'Revenue (Annual)': bqLine('revenue', [['2025-12-31', 47941000000], ['2024-12-31', 47061000000]]),
+            'Gross Profit (Annual)': bqLine('gross-profit', [['2025-12-31', 29544000000], ['2024-12-31', 28737000000]], 'subtotal'),
+        } },
+        'Operating items': { metadata: {}, sections: {
+            'Operating Income (Annual)': bqLine('operating-income', [['2025-12-31', 13762000000], ['2024-12-31', 9992000000]], 'subtotal'),
+        } },
+        'Net income details': { metadata: {}, sections: {
+            'Consolidated Net Income (Annual)': bqLine('consolidated-net-income', [['2025-12-31', 13137000000], ['2024-12-31', 10649000000]]),
+            'Net Income towards Common Stockholders (Annual)': bqLine('net-income-towards-common-stockholders', [['2025-12-31', 13107000000], ['2024-12-31', 10631000000]]),
+        } },
+        'Additional items': { metadata: {}, sections: {
+            'EPS (Basic) (Annual)': bqLine('eps-basic', [['2025-12-31', 3.046014408552173]]),
+            'EPS (Diluted) (Annual)': bqLine('eps-diluted', [['2025-12-31', 3.038952005564572], ['2024-12-31', 2.4608796296296296]]),
+        } },
+    },
+};
+// What the free plan answers for a Pro endpoint: HTTP 200 with VOO's data, whatever was asked
+const BQ_SAMPLE = { metadata: { ticker: 'VOO', preview: { is_sample: true, reason: 'plan_required', sample: 'VOO', requested: 'SCHD' } }, data: [] };
+const BQ_PLAN = { metadata: {}, error: { status: 403, code: 'plan_required', message: 'Requires Max', current_plan: 'Free', required_plans: ['Max'] } };
+
 describe('provider error bodies', () => {
     it('reads Twelve Data errors sent with HTTP 200', () => {
         expect(twelveDataError(TD_STATS)).toBeNull();
@@ -83,7 +122,30 @@ describe('provider error bodies', () => {
     });
 });
 
+describe('Business Quant errors', () => {
+    it('reads error codes, statuses and plan samples', () => {
+        expect(businessQuantError(BQ_DIVIDENDS)).toBeNull();
+        expect(businessQuantError(BQ_INCOME)).toBeNull();
+        expect(businessQuantError(BQ_SAMPLE)).toBe('plan');
+        expect(businessQuantError(BQ_PLAN, 403)).toBe('plan');
+        expect(businessQuantError({ error: { code: 'invalid_api_key', message: 'bad' } }, 401)).toBe('invalid');
+        expect(businessQuantError({ error: { code: 'key_revoked', message: '' } }, 403)).toBe('invalid');
+        expect(businessQuantError({ error: { code: 'rate_limited', message: 'Daily limit reached' } }, 429)).toBe('quota');
+        expect(businessQuantError({ error: { code: 'unknown_identifier', message: '' } }, 404)).toBe('no-data');
+        expect(businessQuantError(null, 502)).toBe('other');
+        expect(businessQuantError({ detail: [] }, 422)).toBe('no-data');
+    });
+});
+
 describe('dividend yield parsing', () => {
+    it("divides Business Quant's TTM dividend by the price, else trusts its percent yield", () => {
+        expect(businessQuantTtmYield(BQ_DIVIDENDS, 70)).toBeCloseTo(3, 6);
+        expect(businessQuantTtmYield(BQ_DIVIDENDS, null)).toBeCloseTo(2.2356, 4);
+        expect(businessQuantTtmYield({ metadata: { ttmdividend: 0, divyield: 0 }, data: [] }, 400)).toBe(0);
+        expect(businessQuantTtmYield({ metadata: { ttmdividend: null, divyield: null } }, null)).toBeNull();
+        expect(businessQuantTtmYield(BQ_PLAN, 50)).toBeNull();
+    });
+
     it('turns Twelve Data fractions into percent, forward first', () => {
         expect(twelveDataDividendYield(TD_STATS)).toBeCloseTo(0.3129, 4);
         expect(twelveDataDividendYield({ statistics: { dividends_and_splits: { forward_annual_dividend_yield: null, trailing_annual_dividend_yield: 0.02 } } })).toBeCloseTo(2);
@@ -108,6 +170,17 @@ describe('financials parsing', () => {
         expect(result.years.map((y) => y.fiscalDate)).toEqual(['2026-09-30', '2025-09-30']);
         expect(result.years[0]).toMatchObject({ revenue: 478834000000, netIncome: 132175000000, eps: 8.98 });
         expect(twelveDataFinancials(TD_PLAN)).toBeNull();
+    });
+
+    it('finds Business Quant lines by slug, net income to common holders and diluted EPS', () => {
+        const result = businessQuantFinancials(BQ_INCOME)!;
+        expect(result.source).toBe('businessquant');
+        expect(result.years.map((y) => y.fiscalDate)).toEqual(['2025-12-31', '2024-12-31']);
+        expect(result.years[0]).toEqual({
+            fiscalDate: '2025-12-31', revenue: 47941000000, grossProfit: 29544000000, operatingIncome: 13762000000, netIncome: 13107000000, eps: 3.038952005564572,
+        });
+        expect(businessQuantFinancials(BQ_PLAN)).toBeNull();
+        expect(businessQuantFinancials({ metadata: {}, data: {} })).toBeNull();
     });
 
     it('parses Alpha Vantage strings, keeps four years and drops empty ones', () => {
@@ -135,7 +208,7 @@ describe('getDividendYield', () => {
 
     beforeEach(async () => {
         await resetFundamentalsCache();
-        h.keys = { twelvedata: '', alphavantage: '' };
+        h.keys = { twelvedata: '', businessquant: '', alphavantage: '' };
         h.finnhubYield = null;
         h.price = 50;
         fetchMock = vi.fn();
@@ -186,6 +259,25 @@ describe('getDividendYield', () => {
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
+    it('uses Business Quant before Alpha Vantage, with the key in a header', async () => {
+        h.keys = { twelvedata: 'td-key-12345', businessquant: 'bq-key-12345', alphavantage: 'av-key-12345' };
+        h.price = 70;
+        fetchMock.mockImplementation(async (url: string) => (url.includes('twelvedata') ? json(TD_PLAN) : json(BQ_DIVIDENDS)));
+        await expect(getDividendYield('ko')).resolves.toMatchObject({ source: 'businessquant' });
+        const [url, init] = fetchMock.mock.calls[1];
+        expect(url).toBe('https://data.businessquant.com/dividends?ticker=KO');
+        expect(init.headers).toEqual({ 'X-API-Key': 'bq-key-12345' });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('moves on to Alpha Vantage when Business Quant refuses the key', async () => {
+        h.keys = { twelvedata: '', businessquant: 'bq-key-12345', alphavantage: 'av-key-12345' };
+        fetchMock.mockImplementation(async (url: string) => (url.includes('businessquant')
+            ? json({ error: { code: 'invalid_api_key', message: 'Invalid API key' } }, 401)
+            : json(AV_DIVIDENDS)));
+        await expect(getDividendYield('KO')).resolves.toMatchObject({ source: 'alphavantage' });
+    });
+
     it('retries soon after an Alpha Vantage burst limit, not a day later', async () => {
         h.keys.alphavantage = 'av-key-12345';
         fetchMock.mockResolvedValueOnce(json(AV_BURST)).mockResolvedValueOnce(json(AV_DIVIDENDS));
@@ -199,9 +291,10 @@ describe('getDividendYield', () => {
 describe('getFinancials', () => {
     beforeEach(async () => {
         await resetFundamentalsCache();
-        h.keys = { twelvedata: '', alphavantage: '' };
+        h.keys = { twelvedata: '', businessquant: '', alphavantage: '' };
         vi.stubGlobal('fetch', vi.fn(async (url: string) => {
             if (url.includes('twelvedata')) return json({ ...TD_PLAN, message: '/income_statement is available exclusively with pro plans' });
+            if (url.includes('businessquant')) return json(BQ_INCOME);
             return json(AV_INCOME);
         }));
     });
@@ -218,5 +311,18 @@ describe('getFinancials', () => {
         const result = await getFinancials('KO');
         expect(result?.source).toBe('alphavantage');
         expect(result?.years[0].revenue).toBe(47941000000);
+    });
+
+    it("takes Business Quant's two free years only when Alpha Vantage has nothing", async () => {
+        h.keys = { twelvedata: '', businessquant: 'bq-key-12345', alphavantage: 'av-key-12345' };
+        await expect(getFinancials('KO')).resolves.toMatchObject({ source: 'alphavantage' });
+        expect(vi.mocked(fetch).mock.calls[0][0]).toBe('https://data.businessquant.com/statements?ticker=KO&statement=IS&frequency=Annual&period=5y');
+
+        await resetFundamentalsCache();
+        h.keys = { twelvedata: '', businessquant: 'bq-key-12345', alphavantage: '' };
+        const result = await getFinancials('KO');
+        expect(result?.source).toBe('businessquant');
+        expect(result?.years).toHaveLength(2);
+        expect(result?.years[0].eps).toBeCloseTo(3.039, 3);
     });
 });

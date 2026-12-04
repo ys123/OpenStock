@@ -73,7 +73,7 @@ async function FinancialsWidget({ tvSymbol, locale }: { tvSymbol: string; locale
     );
 }
 
-// Our own table from Twelve Data or Alpha Vantage when a key is set and has the data; TradingView's widget otherwise
+// Our own table from Twelve Data, Business Quant or Alpha Vantage when a key is set and has the data; TradingView's widget otherwise
 async function Financials({ symbol, tvSymbol, locale }: { symbol: string; tvSymbol: string; locale: Locale }) {
     const financials = await hasFinancialsSource() ? await getFinancials(symbol) : null;
     if (!financials) return <FinancialsWidget tvSymbol={tvSymbol} locale={locale} />;

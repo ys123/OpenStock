@@ -424,6 +424,7 @@
     "needsPassword": "Zapisywanie kluczy wymaga logowania hasłem.",
     "noMasterKey": "Serwer nie ma SECRETS_ENCRYPTION_KEY, więc nie można zapisywać kluczy.",
     "purposeTwelvedata": "Stopa dywidendy i finanse (plan Pro)",
+    "purposeBusinessquant": "Stopa dywidendy (także ETF) i finanse, plan darmowy: 2 lata",
     "purposeAlphavantage": "Stopa dywidendy i finanse"
   },
   "Dashboard": {

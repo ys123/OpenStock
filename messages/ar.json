@@ -466,7 +466,7 @@
     "quotesTitle": "الأسعار",
     "quotesSub": "{market} · القادة حسب المجموعة",
     "storiesTitle": "أهم الأخبار",
-    "storiesSub": "الأحدث أولًا"
+    "storiesSub": "{kind, select, stock {قائمة المتابعة أولًا، ثم عناوين السوق} other {أحدث العناوين}}"
   },
   "MarketSwitcher": {
     "label": "السوق",
@@ -838,5 +838,14 @@
     "retryHint": "أُنشئت «{list}»، اضغط الزر مرة أخرى لإعادة محاولة إضافة {symbol}.",
     "retryAdd": "أعد المحاولة",
     "createAndAdd": "أنشئ وأضف"
+  },
+  "TopStories": {
+    "watchlistGroup": "قائمة المتابعة",
+    "marketGroup": "عناوين السوق",
+    "marketTag": "السوق",
+    "creditScored": "أخبار قائمة المتابعة مقيّمة من 1 إلى 10 بواسطة AlphAI · العناوين من Finnhub",
+    "creditFinnhub": "الأخبار من Finnhub",
+    "emptyTitle": "لا توجد أخبار الآن",
+    "emptyBody": "لم تستجب مصادر الأخبار. حاول مجددًا بعد بضع دقائق."
   }
 }

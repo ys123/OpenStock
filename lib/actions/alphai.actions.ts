@@ -37,7 +37,9 @@ function markFailed(key: string) {
     failedUntil.set(key, Date.now() + FAILURE_TTL_MS);
 }
 
-export async function getAlphaiTickerNews(symbol: string): Promise<AlphaiTickerNews | null> {
+// ttlSeconds: the Overview asks for several watchlist symbols at once, so it passes a longer TTL to stay inside
+// the free plan's 100 requests a day. The cache entry is shared with the stock page (same URL).
+export async function getAlphaiTickerNews(symbol: string, ttlSeconds = NEWS_TTL_SECONDS): Promise<AlphaiTickerNews | null> {
     const apiKey = await getAlphaiApiKey();
     const normalizedSymbol = symbol?.trim().toUpperCase() ?? '';
     if (!apiKey || !isAlphaiSymbol(normalizedSymbol)) {
@@ -62,7 +64,7 @@ export async function getAlphaiTickerNews(symbol: string): Promise<AlphaiTickerN
                 Accept: 'application/json',
             },
             signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-            next: { revalidate: NEWS_TTL_SECONDS },
+            next: { revalidate: ttlSeconds },
         });
 
         if (!response.ok) {

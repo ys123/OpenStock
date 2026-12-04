@@ -466,7 +466,7 @@
     "quotesTitle": "Quotes",
     "quotesSub": "{market} leaders by group",
     "storiesTitle": "Top stories",
-    "storiesSub": "Newest first"
+    "storiesSub": "{kind, select, stock {Your watchlist first, then market headlines} other {Latest headlines}}"
   },
   "MarketSwitcher": {
     "label": "Markets",
@@ -838,5 +838,14 @@
     "retryHint": "“{list}” was created — press the button again to retry adding {symbol}.",
     "retryAdd": "Retry add",
     "createAndAdd": "Create and add"
+  },
+  "TopStories": {
+    "watchlistGroup": "Your watchlist",
+    "marketGroup": "Market headlines",
+    "marketTag": "MKT",
+    "creditScored": "Watchlist news scored 1–10 by AlphAI · headlines via Finnhub",
+    "creditFinnhub": "News via Finnhub",
+    "emptyTitle": "No stories right now",
+    "emptyBody": "The news feeds didn’t answer. Try again in a few minutes."
   }
 }

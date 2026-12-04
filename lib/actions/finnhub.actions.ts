@@ -320,6 +320,33 @@ export async function getWatchlistData(symbols: string[]) {
 }
 
 
+// Raw Finnhub news for the Overview's Top stories. Ten minutes in the shared cache: one request per category
+// (or symbol) every ten minutes however many people open the page.
+const NEWS_TTL_SECONDS = 600;
+
+export async function getFinnhubMarketNews(category: 'general' | 'crypto' | 'forex'): Promise<RawNewsArticle[]> {
+    if (FINNHUB_KEYS.length === 0) return [];
+    try {
+        return (await fetchJSON<RawNewsArticle[]>(`${FINNHUB_BASE_URL}/news?category=${category}`, NEWS_TTL_SECONDS)) ?? [];
+    } catch (e) {
+        logFailure('news', category, e);
+        return [];
+    }
+}
+
+export async function getFinnhubCompanyNews(symbol: string, days = 5): Promise<RawNewsArticle[]> {
+    const sym = symbol?.trim().toUpperCase();
+    if (FINNHUB_KEYS.length === 0 || !sym || !hasFinnhubCompanyData(sym)) return [];
+    const range = getDateRange(days);
+    try {
+        const url = `${FINNHUB_BASE_URL}/company-news?symbol=${encodeURIComponent(sym)}&from=${range.from}&to=${range.to}`;
+        return (await fetchJSON<RawNewsArticle[]>(url, NEWS_TTL_SECONDS)) ?? [];
+    } catch (e) {
+        logFailure('company-news', sym, e);
+        return [];
+    }
+}
+
 export async function getNews(symbols?: string[]): Promise<MarketNewsArticle[]> {
     try {
         const range = getDateRange(5);

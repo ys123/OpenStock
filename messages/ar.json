@@ -199,8 +199,7 @@
   "LedgerPage": {
     "metaTitle": "دفتر الحسابات",
     "holdingsTitle": "المراكز والنقد",
-    "holdingsSub": "تُحسب من كل صفقة وحركة نقدية أدناه، ولا تُخزَّن",
-    "sharesCount": "{qty} سهم",
+    "holdingsSub": "القيمة بآخر سعر، ومتوسط التكلفة، والتوزيعات بعد الضريبة",
     "cash": "النقد",
     "reconcileTitle": "المطابقة مع Schwab",
     "reconcileSub": "آخر كشف: {date}",
@@ -264,7 +263,24 @@
     "asOfDate": "بتاريخ {date}",
     "buy": "شراء",
     "sell": "بيع",
-    "manual": "يدوي"
+    "manual": "يدوي",
+    "value": {
+      "price": "السعر",
+      "marketValue": "القيمة السوقية",
+      "cost": "التكلفة",
+      "avg": "متوسط {price}",
+      "unrealized": "ربح غير محقق",
+      "distributions": "التوزيعات (صافي)",
+      "grossTax": "{gross} − {tax} ضريبة",
+      "total": "الإجمالي",
+      "accountValue": "قيمة الحساب",
+      "deposits": "المبالغ المودعة",
+      "totalGain": "إجمالي الربح",
+      "realized": "محقق (مبيعات)",
+      "withholding": "الضريبة المقتطعة",
+      "noPrice": "لا يوجد سعر حاليًا لـ {symbols}: تُترك القيمة والربح فارغة.",
+      "delayedHint": "آخر إغلاق يومي من Yahoo (لا يوجد سعر مباشر)."
+    }
   },
   "Calculator": {
     "metaTitle": "الحاسبة",

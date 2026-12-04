@@ -199,8 +199,7 @@
   "LedgerPage": {
     "metaTitle": "Księga",
     "holdingsTitle": "Pozycje i gotówka",
-    "holdingsSub": "Wyliczane z każdej transakcji i ruchu gotówki poniżej, nigdy nie zapisywane",
-    "sharesCount": "{qty} akcji",
+    "holdingsSub": "Wartość po ostatniej cenie, średni koszt i dywidendy po podatku",
     "cash": "Gotówka",
     "reconcileTitle": "Porównanie ze Schwab",
     "reconcileSub": "Ostatni wyciąg: {date}",
@@ -264,7 +263,24 @@
     "asOfDate": "na dzień {date}",
     "buy": "Kupno",
     "sell": "Sprzedaż",
-    "manual": "ręcznie"
+    "manual": "ręcznie",
+    "value": {
+      "price": "Cena",
+      "marketValue": "Wartość rynkowa",
+      "cost": "Koszt",
+      "avg": "śr. {price}",
+      "unrealized": "Niezrealizowany zysk",
+      "distributions": "Dywidendy (netto)",
+      "grossTax": "{gross} − {tax} podatku",
+      "total": "Razem",
+      "accountValue": "Wartość konta",
+      "deposits": "Wpłacone środki",
+      "totalGain": "Zysk łącznie",
+      "realized": "Zrealizowany (sprzedaż)",
+      "withholding": "Pobrany podatek",
+      "noPrice": "Brak bieżącej ceny dla {symbols}: wartość i zysk pozostają puste.",
+      "delayedHint": "Ostatnie zamknięcie dzienne z Yahoo (brak notowania na żywo)."
+    }
   },
   "Calculator": {
     "metaTitle": "Kalkulator",

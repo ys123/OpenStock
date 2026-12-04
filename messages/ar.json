@@ -424,6 +424,7 @@
     "needsPassword": "حفظ المفاتيح يتطلب تسجيل الدخول بكلمة مرور.",
     "noMasterKey": "لا يملك الخادم SECRETS_ENCRYPTION_KEY، لذا لا يمكن حفظ المفاتيح.",
     "purposeTwelvedata": "عائد التوزيعات والبيانات المالية (خطة Pro)",
+    "purposeBusinessquant": "عائد التوزيعات (ومنها صناديق ETF) والبيانات المالية، الخطة المجانية: سنتان",
     "purposeAlphavantage": "عائد التوزيعات والبيانات المالية"
   },
   "Dashboard": {

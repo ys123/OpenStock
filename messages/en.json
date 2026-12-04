@@ -424,6 +424,7 @@
     "needsPassword": "Saving keys needs a password sign-in.",
     "noMasterKey": "The server has no SECRETS_ENCRYPTION_KEY, so keys can't be saved.",
     "purposeTwelvedata": "Dividend yield and financials (Pro plan)",
+    "purposeBusinessquant": "Dividend yield (ETFs too) and financials, free plan: 2 years",
     "purposeAlphavantage": "Dividend yield and financials"
   },
   "Dashboard": {

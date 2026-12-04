@@ -1,5 +1,5 @@
 import 'server-only';
-// Deliberately NOT a 'use server' module: these spend the user's Twelve Data and Alpha Vantage quota, so the
+// Deliberately NOT a 'use server' module: these spend the user's Twelve Data, Business Quant and Alpha Vantage quota, so the
 // browser can't call them directly. Only server components import this.
 
 import { createHash } from 'node:crypto';
@@ -8,10 +8,15 @@ import { getQuote, getStockMetrics } from '@/lib/actions/finnhub.actions';
 import { hasFinnhubCompanyData } from '@/lib/markets';
 import {
     ALPHA_VANTAGE_URL,
+    BUSINESS_QUANT_URL,
+    FINANCIAL_YEARS,
     TWELVE_DATA_URL,
     alphaVantageError,
     alphaVantageFinancials,
     alphaVantageTtmYield,
+    businessQuantError,
+    businessQuantFinancials,
+    businessQuantTtmYield,
     twelveDataDividendYield,
     twelveDataError,
     twelveDataFinancials,
@@ -37,7 +42,7 @@ const MAX_CACHE_ENTRIES = 1000;
 // Alpha Vantage's free key also allows only one request a second
 const ALPHA_VANTAGE_SPACING_MS = 1100;
 
-type Provider = 'twelvedata' | 'alphavantage';
+type Provider = 'twelvedata' | 'businessquant' | 'alphavantage';
 type Outcome = { ok: true; body: unknown } | { ok: false; error: ProviderError };
 
 // Not the Next data cache: both providers answer errors (quota, plan) with HTTP 200, which it would keep for a day.
@@ -61,19 +66,38 @@ function spaced<T>(task: () => Promise<T>): Promise<T> {
     return run;
 }
 
+const BASE_URL: Record<Provider, string> = { twelvedata: TWELVE_DATA_URL, businessquant: BUSINESS_QUANT_URL, alphavantage: ALPHA_VANTAGE_URL };
+
+function headersFor(provider: Provider, apiKey: string): Record<string, string> {
+    if (provider === 'twelvedata') return { Authorization: `apikey ${apiKey}` };
+    if (provider === 'businessquant') return { 'X-API-Key': apiKey };
+    return {};
+}
+
 async function request(provider: Provider, apiKey: string, path: string, params: Record<string, string>): Promise<Outcome> {
-    // Twelve Data takes the key in a header. Alpha Vantage only takes it in the query string, so its URL is never logged.
-    const url = new URL(provider === 'twelvedata' ? `${TWELVE_DATA_URL}/${path}` : ALPHA_VANTAGE_URL);
+    // Twelve Data and Business Quant take the key in a header. Alpha Vantage only takes it in the query string, so
+    // its URL is never logged.
+    const url = new URL(provider === 'alphavantage' ? ALPHA_VANTAGE_URL : `${BASE_URL[provider]}/${path}`);
     if (provider === 'alphavantage') url.searchParams.set('function', path);
     for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
     if (provider === 'alphavantage') url.searchParams.set('apikey', apiKey);
-    const what = `${provider} ${path} ${params.symbol ?? ''}`;
+    const what = `${provider} ${path} ${params.symbol ?? params.ticker ?? ''}`;
     try {
         const response = await fetch(url.toString(), {
-            headers: provider === 'twelvedata' ? { Authorization: `apikey ${apiKey}` } : {},
+            headers: headersFor(provider, apiKey),
             cache: 'no-store',
             signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         });
+        if (provider === 'businessquant') {
+            // Its error bodies say more than the status (plan vs. revoked key), and a 200 can be a sample
+            const body = await response.json().catch(() => null);
+            const error = businessQuantError(body, response.status);
+            if (error) {
+                if (error !== 'no-data') console.warn(`[fundamentals] ${what}: ${error} (HTTP ${response.status})`);
+                return { ok: false, error };
+            }
+            return { ok: true, body };
+        }
         if (response.status === 401 || response.status === 403) return { ok: false, error: provider === 'twelvedata' && response.status === 403 ? 'plan' : 'invalid' };
         if (response.status === 429) return { ok: false, error: 'quota' };
         if (!response.ok) {
@@ -113,8 +137,9 @@ async function fetchCached(provider: Provider, apiKey: string, path: string, par
 
 export type DividendYield = { value: number; source: FundamentalsSource };
 
-// Finnhub first (no extra quota), then Twelve Data (needs a Pro plan for /statistics), then Alpha Vantage
-// (dividends paid in the last year over today's price). Covers ETFs, which Finnhub's metrics leave out.
+// Finnhub first (no extra quota), then Twelve Data (needs a Pro plan for /statistics), then Business Quant (free
+// plan: 300 calls a day, ETFs included), then Alpha Vantage (25 a day). The last two divide the dividends paid in
+// the last year by today's price. Covers ETFs, which Finnhub's metrics leave out.
 export async function getDividendYield(symbol: string): Promise<DividendYield | null> {
     if (!hasFinnhubCompanyData(symbol)) return null;
     const upper = symbol.toUpperCase();
@@ -127,6 +152,16 @@ export async function getDividendYield(symbol: string): Promise<DividendYield | 
         const outcome = await fetchCached('twelvedata', twelveDataKey, 'statistics', { symbol: upper });
         const value = outcome.ok ? twelveDataDividendYield(outcome.body) : null;
         if (value !== null) return { value, source: 'twelvedata' };
+    }
+
+    const businessQuantKey = await getApiKey('businessquant');
+    if (businessQuantKey) {
+        const [outcome, quote] = await Promise.all([
+            fetchCached('businessquant', businessQuantKey, 'dividends', { ticker: upper }),
+            getQuote(upper, 3600),
+        ]);
+        const value = outcome.ok ? businessQuantTtmYield(outcome.body, quote?.c) : null;
+        if (value !== null) return { value, source: 'businessquant' };
     }
 
     const alphaVantageKey = await getApiKey('alphavantage');
@@ -143,11 +178,13 @@ export async function getDividendYield(symbol: string): Promise<DividendYield | 
 
 // Whether a Financials table could come from a key at all; without one the page keeps TradingView's widget
 export async function hasFinancialsSource(): Promise<boolean> {
-    const [twelveData, alphaVantage] = await Promise.all([getApiKey('twelvedata'), getApiKey('alphavantage')]);
-    return Boolean(twelveData || alphaVantage);
+    const keys = await Promise.all([getApiKey('twelvedata'), getApiKey('businessquant'), getApiKey('alphavantage')]);
+    return keys.some(Boolean);
 }
 
-// Annual income statement, newest year first: Twelve Data (Pro plan) first, then Alpha Vantage (free)
+// Annual income statement, newest year first: Twelve Data (Pro plan), then Business Quant, then Alpha Vantage.
+// Business Quant's free plan has only the latest two years, so a short answer from it gives way to Alpha Vantage's
+// four, and is kept when Alpha Vantage has nothing.
 export async function getFinancials(symbol: string): Promise<Financials | null> {
     if (!hasFinnhubCompanyData(symbol)) return null;
     const upper = symbol.toUpperCase();
@@ -159,13 +196,22 @@ export async function getFinancials(symbol: string): Promise<Financials | null> 
         if (financials) return financials;
     }
 
+    let short: Financials | null = null;
+    const businessQuantKey = await getApiKey('businessquant');
+    if (businessQuantKey) {
+        const outcome = await fetchCached('businessquant', businessQuantKey, 'statements', { ticker: upper, statement: 'IS', frequency: 'Annual', period: '5y' });
+        const financials = outcome.ok ? businessQuantFinancials(outcome.body) : null;
+        if (financials && financials.years.length >= FINANCIAL_YEARS) return financials;
+        short = financials;
+    }
+
     const alphaVantageKey = await getApiKey('alphavantage');
     if (alphaVantageKey) {
         const outcome = await fetchCached('alphavantage', alphaVantageKey, 'INCOME_STATEMENT', { symbol: upper });
         const financials = outcome.ok ? alphaVantageFinancials(outcome.body) : null;
         if (financials) return financials;
     }
-    return null;
+    return short;
 }
 
 // Tests only

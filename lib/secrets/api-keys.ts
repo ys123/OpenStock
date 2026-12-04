@@ -11,8 +11,10 @@ import { getAdanosBaseUrl, SOURCE_CONFIG } from '@/lib/actions/adanos.helpers';
 import { ALPHAI_NEWS_URL } from '@/lib/actions/alphai.helpers';
 import {
     ALPHA_VANTAGE_URL,
+    BUSINESS_QUANT_URL,
     TWELVE_DATA_URL,
     alphaVantageError,
+    businessQuantError,
     twelveDataError,
     type ProviderError,
 } from '@/lib/actions/fundamentals.helpers';
@@ -23,6 +25,7 @@ const ENV_NAMES: Record<ApiKeyProvider, string> = {
     adanos: 'ADANOS_API_KEY',
     alphai: 'ALPHAI_API_KEY',
     twelvedata: 'TWELVE_DATA_API_KEY',
+    businessquant: 'BUSINESS_QUANT_API_KEY',
     alphavantage: 'ALPHA_VANTAGE_API_KEY',
 };
 
@@ -88,7 +91,7 @@ function probeFromBody(error: ProviderError | null, status: number): ProbeResult
     return { result: 'unreachable', status };
 }
 
-// One cheap request with the given key. The key goes in a header, except for Alpha Vantage, which only takes it
+// One cheap request with the given key (Business Quant counts it against its 300 a day). The key goes in a header, except for Alpha Vantage, which only takes it
 // as a query parameter: that URL is built here and in fundamentals.actions.ts only, and never logged.
 export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Promise<ProbeResult> {
     let url: URL;
@@ -107,6 +110,10 @@ export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Pro
         url = new URL(`${TWELVE_DATA_URL}/quote`);
         url.searchParams.set('symbol', 'AAPL');
         headers = { Authorization: `apikey ${apiKey}` };
+    } else if (provider === 'businessquant') {
+        url = new URL(`${BUSINESS_QUANT_URL}/stocks/profile`);
+        url.searchParams.set('ticker', 'IBM');
+        headers = { 'X-API-Key': apiKey };
     } else {
         url = new URL(ALPHA_VANTAGE_URL);
         url.searchParams.set('function', 'GLOBAL_QUOTE');
@@ -120,6 +127,11 @@ export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Pro
             signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
         });
         const { status } = response;
+        if (provider === 'businessquant') {
+            const body = await response.json().catch(() => null);
+            const error = businessQuantError(body, status);
+            return error === 'other' && status < 400 ? { result: 'ok', status } : probeFromBody(error, status);
+        }
         if (status === 401 || status === 403) return { result: 'invalid', status };
         if (status === 429) return { result: 'quota', status };
         if (response.ok && (provider === 'twelvedata' || provider === 'alphavantage')) {

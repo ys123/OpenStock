@@ -1,14 +1,16 @@
-// Pure parsing for the Twelve Data and Alpha Vantage answers behind the dividend yield and financials cards.
+// Pure parsing for the Twelve Data, Business Quant and Alpha Vantage answers behind the dividend yield and financials cards.
 // No fetching and no keys here, so tests can feed recorded answers straight in.
 
 export const TWELVE_DATA_URL = 'https://api.twelvedata.com';
 export const ALPHA_VANTAGE_URL = 'https://www.alphavantage.co/query';
+export const BUSINESS_QUANT_URL = 'https://data.businessquant.com';
 
-export type FundamentalsSource = 'finnhub' | 'twelvedata' | 'alphavantage';
+export type FundamentalsSource = 'finnhub' | 'twelvedata' | 'businessquant' | 'alphavantage';
 
 export const SOURCE_NAMES: Record<FundamentalsSource, string> = {
     finnhub: 'Finnhub',
     twelvedata: 'Twelve Data',
+    businessquant: 'Business Quant',
     alphavantage: 'Alpha Vantage',
 };
 
@@ -47,6 +49,35 @@ export function alphaVantageError(body: unknown): ProviderError | null {
     return 'quota';
 }
 
+// Business Quant uses real HTTP statuses with { error: { code, message } }. An endpoint outside the plan may instead
+// answer 200 with a sample for another symbol (VOO for any fund), flagged in metadata.preview: never show that.
+export function businessQuantError(body: unknown, status = 200): ProviderError | null {
+    const error = isObject(body) && isObject(body.error) ? body.error : null;
+    if (error) {
+        const message = typeof error.message === 'string' ? error.message : '';
+        switch (error.code) {
+            case 'missing_api_key':
+            case 'invalid_api_key':
+            case 'key_revoked': return 'invalid';
+            case 'plan_required':
+            case 'plan_expired': return 'plan';
+            case 'rate_limited': return /minute|second/i.test(message) ? 'burst' : 'quota';
+            case 'unknown_identifier':
+            case 'not_found':
+            case 'invalid_parameter': return 'no-data';
+            default: return 'other';
+        }
+    }
+    if (status === 401) return 'invalid';
+    if (status === 403) return 'plan';
+    if (status === 429) return 'quota';
+    if (status === 404 || status === 400 || status === 422) return 'no-data';
+    if (status >= 400 || !isObject(body)) return 'other';
+    const metadata = isObject(body.metadata) ? body.metadata : null;
+    if (metadata && isObject(metadata.preview) && metadata.preview.is_sample) return 'plan';
+    return null;
+}
+
 const toNumber = (value: unknown): number | null => {
     if (typeof value === 'number') return Number.isFinite(value) ? value : null;
     if (typeof value !== 'string' || value.trim() === '' || value === 'None') return null;
@@ -82,6 +113,17 @@ export function alphaVantageTtmYield(body: unknown, price: number | null | undef
         if (exDate > since && exDate <= now.getTime()) paid += amount;
     }
     return (paid / price) * 100;
+}
+
+// Business Quant /dividends (stocks and ETFs): the trailing-12-month dividend over today's price, in percent.
+// Its own metadata.divyield is the fallback without a price; the docs call it a fraction but it answers percent
+// (KO 2.24 with ttmdividend 2.10), so only values that can't be a fraction of a percent are trusted as percent.
+export function businessQuantTtmYield(body: unknown, price: number | null | undefined): number | null {
+    if (!isObject(body) || !isObject(body.metadata)) return null;
+    const ttm = toNumber(body.metadata.ttmdividend);
+    if (ttm !== null && ttm >= 0 && typeof price === 'number' && Number.isFinite(price) && price > 0) return (ttm / price) * 100;
+    const reported = toNumber(body.metadata.divyield);
+    return reported !== null && reported >= 0 && reported < 100 ? reported : null;
 }
 
 export type FinancialYear = {
@@ -123,6 +165,54 @@ export function twelveDataFinancials(body: unknown): Financials | null {
     })));
     if (years.length === 0) return null;
     return { source: 'twelvedata', currency: currencyOf(isObject(body.meta) ? body.meta.currency : undefined), years };
+}
+
+// Every line of a Business Quant statement, by slug without its "-annual" suffix: { revenue: { date → raw } }
+function businessQuantLines(data: unknown): Map<string, Map<string, number>> {
+    const lines = new Map<string, Map<string, number>>();
+    if (!isObject(data)) return lines;
+    for (const category of Object.values(data)) {
+        if (!isObject(category) || !isObject(category.sections)) continue;
+        for (const section of Object.values(category.sections)) {
+            if (!isObject(section) || !isObject(section.metadata) || !Array.isArray(section.values)) continue;
+            const slug = typeof section.metadata.slug === 'string' ? section.metadata.slug.replace(/-(annual|quarter|ttm)$/, '') : '';
+            if (!slug) continue;
+            const values = new Map<string, number>();
+            for (const value of section.values) {
+                if (!isObject(value) || !isObject(value.reportedValue)) continue;
+                const date = String(value.date ?? '').slice(0, 10);
+                const raw = toNumber(value.reportedValue.raw);
+                if (raw !== null) values.set(date, raw);
+            }
+            lines.set(slug, values);
+        }
+    }
+    return lines;
+}
+
+// Business Quant /statements?statement=IS&frequency=Annual. The free plan returns the latest two years.
+export function businessQuantFinancials(body: unknown): Financials | null {
+    if (!isObject(body) || !isObject(body.data)) return null;
+    const lines = businessQuantLines(body.data);
+    const first = (date: string, ...slugs: string[]) => {
+        for (const slug of slugs) {
+            const value = lines.get(slug)?.get(date);
+            if (value !== undefined) return value;
+        }
+        return null;
+    };
+    const dates = new Set<string>();
+    for (const values of lines.values()) for (const date of values.keys()) dates.add(date);
+    const years = newestFirst([...dates].map((date) => ({
+        fiscalDate: date,
+        revenue: first(date, 'revenue'),
+        grossProfit: first(date, 'gross-profit'),
+        operatingIncome: first(date, 'operating-income'),
+        netIncome: first(date, 'net-income-towards-common-stockholders', 'income-towards-parent-company', 'consolidated-net-income'),
+        eps: first(date, 'eps-diluted', 'eps-basic'),
+    })));
+    if (years.length === 0) return null;
+    return { source: 'businessquant', currency: currencyOf(isObject(body.metadata) ? body.metadata.currency : undefined), years };
 }
 
 // Alpha Vantage INCOME_STATEMENT: every figure is a string, "None" when missing, and there is no EPS

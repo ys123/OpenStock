@@ -3,7 +3,7 @@ import { formatCompactMoney, netMargin, type FinancialYear, type Financials } fr
 
 type Row = { label: string; value: (year: FinancialYear) => string };
 
-// Annual income statement from Twelve Data or Alpha Vantage: one column per fiscal year, newest on the left
+// Annual income statement from Twelve Data, Business Quant or Alpha Vantage: one column per fiscal year, newest on the left
 export default async function FinancialsTable({ financials }: { financials: Financials }) {
     const [t, locale] = await Promise.all([getTranslations('StockPage'), getLocale()]);
     const money = (value: number | null) => formatCompactMoney(value, financials.currency, locale);

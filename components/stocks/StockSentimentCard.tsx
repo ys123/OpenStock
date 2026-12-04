@@ -49,7 +49,7 @@ export default function StockSentimentCard({ insight }: StockSentimentCardProps)
 
     return (
         <div className="flex flex-col">
-            <div className="grid grid-cols-3 gap-2 p-3">
+            <div className="grid grid-cols-3 gap-3 px-4 py-3.5">
                 {summary.map(({ label, value }) => (
                     <div key={label} className="min-w-0">
                         <p className="kicker">{label}</p>
@@ -57,7 +57,7 @@ export default function StockSentimentCard({ insight }: StockSentimentCardProps)
                     </div>
                 ))}
             </div>
-            <p className="border-t border-line px-3 py-2.5 text-[12.5px] text-faint">
+            <p className="border-t border-line px-4 py-3 text-[12.5px] text-faint">
                 {t.rich('sourceAlignment', {
                     // Alignment text comes from lib/actions/adanos.helpers ("Bullish alignment" -> alignment.bullishAlignment)
                     alignment: t(`alignment.${toMessageKey(insight.sourceAlignment) as AlignmentKey}`),
@@ -67,7 +67,7 @@ export default function StockSentimentCard({ insight }: StockSentimentCardProps)
 
             <ul className="row-list border-t border-line">
                 {insight.sources.map((source) => (
-                    <li key={source.source} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-3 py-2.5">
+                    <li key={source.source} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 px-4 py-3">
                         <div className="min-w-0">
                             <p className="truncate font-semibold text-foreground">{source.source === 'news' ? t('newsSource') : source.label}</p>
                             <p className="num truncate text-[12px] text-faint">

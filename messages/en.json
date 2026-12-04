@@ -192,7 +192,25 @@
     "passwordTitle": "Password",
     "passwordSub": "Changing it signs out your other devices",
     "apiKeysTitle": "API keys",
-    "apiKeysSub": "Keys for the optional cards on stock pages. Saved encrypted and never shown again."
+    "apiKeysSub": "Keys for the optional cards on stock pages. Saved encrypted and never shown again.",
+    "brokerConnectionTitle": "Broker connection",
+    "brokerConnectionSub": "Where account and price data come from, and when they last arrived"
+  },
+  "BrokerConnectionCard": {
+    "schwab": "Schwab",
+    "schwabHow": "CSV import from History (Schwab has no usable API). Import arrives with the ledger.",
+    "schwabTraits": "ETFs only · fractional shares",
+    "neverImported": "Not imported yet",
+    "marketData": "Daily bars",
+    "marketDataHow": "Yahoo Finance daily chart · checked {time}",
+    "lastBar": "{date} · close {close} · {bars} bars",
+    "noHistory": "No history",
+    "unreachable": "Couldn't reach Yahoo",
+    "okCount": "{ok}/{total} OK",
+    "twelveDataHow": "Previous close for the order card. Set the key under API keys.",
+    "keyUser": "Your key",
+    "keyServer": "Server key",
+    "keyNone": "Not set"
   },
   "ProfileForm": {
     "nameLabel": "Name",

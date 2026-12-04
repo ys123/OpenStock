@@ -192,7 +192,25 @@
     "passwordTitle": "Hasło",
     "passwordSub": "Zmiana hasła wyloguje cię na pozostałych urządzeniach",
     "apiKeysTitle": "Klucze API",
-    "apiKeysSub": "Klucze do opcjonalnych kart na stronach akcji. Zapisywane w postaci zaszyfrowanej i nigdy więcej nie pokazywane."
+    "apiKeysSub": "Klucze do opcjonalnych kart na stronach akcji. Zapisywane w postaci zaszyfrowanej i nigdy więcej nie pokazywane.",
+    "brokerConnectionTitle": "Połączenie z brokerem",
+    "brokerConnectionSub": "Skąd pochodzą dane konta i cen i kiedy ostatnio dotarły"
+  },
+  "BrokerConnectionCard": {
+    "schwab": "Schwab",
+    "schwabHow": "Import CSV z History (Schwab nie ma dostępnego API). Import pojawi się razem z księgą.",
+    "schwabTraits": "Tylko ETF · ułamkowe akcje",
+    "neverImported": "Jeszcze nie zaimportowano",
+    "marketData": "Notowania dzienne",
+    "marketDataHow": "Dzienny wykres Yahoo Finance · sprawdzono {time}",
+    "lastBar": "{date} · zamknięcie {close} · {bars} sesji",
+    "noHistory": "Brak historii",
+    "unreachable": "Brak połączenia z Yahoo",
+    "okCount": "{ok}/{total} OK",
+    "twelveDataHow": "Poprzednie zamknięcie dla karty zlecenia. Klucz ustawisz w kluczach API.",
+    "keyUser": "Twój klucz",
+    "keyServer": "Klucz serwera",
+    "keyNone": "Nie ustawiono"
   },
   "ProfileForm": {
     "nameLabel": "Imię",

@@ -6,11 +6,13 @@ import Panel from "@/components/Panel";
 import ProfileForm from "@/components/profile/ProfileForm";
 import PasswordForm from "@/components/profile/PasswordForm";
 import ApiKeysCard from "@/components/profile/ApiKeysCard";
+import BrokerConnectionCard from "@/components/profile/BrokerConnectionCard";
 import { auth, getSession } from "@/lib/better-auth/auth";
 import { getUserWatchlist } from "@/lib/actions/watchlist.actions";
 import { getUserAlerts } from "@/lib/actions/alert.actions";
 import { alertsEnabled } from "@/lib/market-data";
 import { getApiKeyStatus } from "@/lib/actions/api-keys.actions";
+import { getMarketDataStatus } from "@/lib/market/data-status";
 
 export async function generateMetadata() {
     const t = await getTranslations('ProfilePage');
@@ -30,11 +32,12 @@ export default async function ProfilePage() {
         github: 'GitHub',
     };
 
-    const [accounts, watchlist, alerts, apiKeyStatus] = await Promise.all([
+    const [accounts, watchlist, alerts, apiKeyStatus, marketDataStatus] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
         getUserWatchlist(),
         getUserAlerts(),
         getApiKeyStatus(),
+        getMarketDataStatus(user.id),
     ]);
     const linked = new Set(accounts.map((a: { providerId: string }) => a.providerId));
     const activeAlerts = alerts.filter((a: { triggered?: boolean }) => !a.triggered).length;
@@ -99,6 +102,10 @@ export default async function ProfilePage() {
                             <PasswordForm />
                         </Panel>
                     )}
+
+                    <Panel id="broker-connection" title={t('brokerConnectionTitle')} sub={t('brokerConnectionSub')}>
+                        <BrokerConnectionCard status={marketDataStatus} />
+                    </Panel>
 
                     <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')}>
                         <ApiKeysCard status={apiKeyStatus} />

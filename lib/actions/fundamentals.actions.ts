@@ -225,3 +225,13 @@ export async function resetFundamentalsCache() {
     inFlight.clear();
     alphaVantageQueue = Promise.resolve();
 }
+
+// Business Quant /dividends as it answered (pay dates and declared dividends for the last year), for the dividends
+// card; shares the cache with getDividendYield's request. null without a key or on any failure.
+export async function getBusinessQuantDividends(symbol: string): Promise<unknown | null> {
+    if (!hasFinnhubCompanyData(symbol)) return null;
+    const apiKey = await getApiKey('businessquant');
+    if (!apiKey) return null;
+    const outcome = await fetchCached('businessquant', apiKey, 'dividends', { ticker: symbol.toUpperCase() });
+    return outcome.ok ? outcome.body : null;
+}

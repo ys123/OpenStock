@@ -5,6 +5,9 @@ import ChangePill from '@/components/ChangePill';
 import { getWatchlistData } from '@/lib/actions/finnhub.actions';
 import { formatNumber, formatPrice } from '@/lib/utils';
 import RemoveFromListButton from './RemoveFromListButton';
+import { DividendYieldCell, NextExDateCell } from './DividendCells';
+import { getDividendSnapshots } from '@/lib/actions/dividends.actions';
+import { getLocale } from 'next-intl/server';
 
 // The stocks inside one named list. Rendered on the server, so the quotes come from the same
 // getWatchlistData path the starred table uses: one fetch, for the list being looked at.
@@ -17,10 +20,12 @@ export default async function NamedListTable({
     listName: string;
     symbols: { symbol: string; company: string }[];
 }) {
-    const [t, th, tr] = await Promise.all([
+    const [t, th, tr, tw, locale] = await Promise.all([
         getTranslations('NamedLists'),
         getTranslations('WatchlistTable.headers'),
         getTranslations('WatchlistTableRow'),
+        getTranslations('WatchlistTable'),
+        getLocale(),
     ]);
     if (symbols.length === 0) {
         return (
@@ -32,7 +37,8 @@ export default async function NamedListTable({
         );
     }
 
-    const rows = await getWatchlistData(symbols.map((s) => s.symbol));
+    const tickers = symbols.map((s) => s.symbol);
+    const [rows, dividends] = await Promise.all([getWatchlistData(tickers), getDividendSnapshots(tickers)]);
     // The quote feed has no name for every exchange, so keep what was stored when it was added.
     const storedCompany = new Map(symbols.map((s) => [s.symbol, s.company]));
 
@@ -48,6 +54,8 @@ export default async function NamedListTable({
                         <th className="is-num @max-[560px]:hidden">{tr('today')}</th>
                         <th className="is-num @max-[740px]:hidden">{th('change')}</th>
                         <th className="is-num @max-[660px]:hidden">{th('marketCap')}</th>
+                        <th className="is-num @max-[700px]:hidden">{th('dividendYield')}</th>
+                        <th className="is-num @max-[820px]:hidden">{th('nextExDate')}</th>
                         <th className="w-[88px] @max-[560px]:w-12"><span className="sr-only">{th('action')}</span></th>
                     </tr>
                 </thead>
@@ -82,6 +90,8 @@ export default async function NamedListTable({
                                 {row.price ? `${row.change > 0 ? '+' : ''}${row.change.toFixed(2)}` : '—'}
                             </td>
                             <td className="is-num text-muted-foreground @max-[660px]:hidden">{row.marketCap ? formatNumber(row.marketCap) : '—'}</td>
+                            <DividendYieldCell snapshot={dividends[row.symbol.toUpperCase()]} price={row.price} className="@max-[700px]:hidden" />
+                            <NextExDateCell snapshot={dividends[row.symbol.toUpperCase()]} locale={locale} estimatedHint={tw('estimatedHint')} className="@max-[820px]:hidden" />
                             <td>
                                 <div className="flex items-center justify-end gap-1">
                                     <RemoveFromListButton listId={listId} listName={listName} symbol={row.symbol} />

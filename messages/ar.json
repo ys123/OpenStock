@@ -81,8 +81,11 @@
       "price": "السعر",
       "change": "التغير",
       "marketCap": "القيمة السوقية",
-      "action": "إجراءات"
-    }
+      "action": "إجراءات",
+      "dividendYield": "العائد",
+      "nextExDate": "الاستحقاق التالي"
+    },
+    "estimatedHint": "تقدير، لم يُعلن بعد"
   },
   "AuthLayout": {
     "testimonialQuote": "بالنسبة لي، OpenStock ليس مجرد تطبيق أسهم آخر؛ إنه منح الناس وضوحاً وتحكّماً في السوق، بلا حواجز ولا اشتراكات.",
@@ -598,7 +601,30 @@
     "operatingIncome": "الدخل التشغيلي",
     "netIncome": "صافي الدخل",
     "netMargin": "هامش صافي الربح",
-    "epsDiluted": "ربحية السهم (المخففة)"
+    "epsDiluted": "ربحية السهم (المخففة)",
+    "dividendsTitle": "التوزيعات",
+    "dividendsChecked": "عبر {source} · تطابق Business Quant",
+    "dividendsMismatch": "عبر {source} · يذكر Business Quant ‏${amount} خلال 12 شهرًا",
+    "ttmYield": "العائد لآخر 12 شهرًا",
+    "forwardYield": "المتوقع",
+    "forwardHint": "آخر توزيع × عدد التوزيعات في السنة، مقسومًا على سعر اليوم",
+    "ttmPaid": "المدفوع في آخر 12 شهرًا",
+    "frequency": "التكرار",
+    "freqWeekly": "أسبوعي",
+    "freqMonthly": "شهري",
+    "freqQuarterly": "ربع سنوي",
+    "freqSemiAnnual": "مرتان في السنة",
+    "freqAnnual": "سنوي",
+    "lastExDate": "آخر تاريخ استحقاق",
+    "paidOn": "دُفع {date}",
+    "nextExDate": "تاريخ الاستحقاق التالي",
+    "nextExEstimated": "≈ {date}",
+    "estimatedHint": "تقدير، لم يُعلن بعد",
+    "historyExDate": "الاستحقاق",
+    "historyPayDate": "الدفع",
+    "historyAmount": "المبلغ",
+    "noDividends": "لا توزيعات في السنوات الخمس الأخيرة.",
+    "payDatesHint": "تواريخ الدفع تحتاج مفتاح Business Quant (الملف الشخصي ← مفاتيح API)."
   },
   "StockHeader": {
     "quoteViaYahoo": "سعر متأخر عبر Yahoo Finance",

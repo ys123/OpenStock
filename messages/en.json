@@ -81,8 +81,11 @@
       "price": "Price",
       "change": "Change",
       "marketCap": "Market cap",
-      "action": "Actions"
-    }
+      "action": "Actions",
+      "dividendYield": "Yield",
+      "nextExDate": "Next ex-div"
+    },
+    "estimatedHint": "Estimated, not declared yet"
   },
   "AuthLayout": {
     "testimonialQuote": "“For me, OpenStock isn’t just another stock app. It’s about giving people clarity and control in the market, without barriers or subscriptions.”",
@@ -598,7 +601,30 @@
     "operatingIncome": "Operating income",
     "netIncome": "Net income",
     "netMargin": "Net margin",
-    "epsDiluted": "EPS (diluted)"
+    "epsDiluted": "EPS (diluted)",
+    "dividendsTitle": "Dividends",
+    "dividendsChecked": "via {source} · matches Business Quant",
+    "dividendsMismatch": "via {source} · Business Quant says ${amount} over 12 months",
+    "ttmYield": "TTM yield",
+    "forwardYield": "Forward",
+    "forwardHint": "Latest payout × payouts a year, over today's price",
+    "ttmPaid": "Paid, last 12 months",
+    "frequency": "Frequency",
+    "freqWeekly": "Weekly",
+    "freqMonthly": "Monthly",
+    "freqQuarterly": "Quarterly",
+    "freqSemiAnnual": "Twice a year",
+    "freqAnnual": "Yearly",
+    "lastExDate": "Last ex-date",
+    "paidOn": "paid {date}",
+    "nextExDate": "Next ex-date",
+    "nextExEstimated": "≈ {date}",
+    "estimatedHint": "Estimated, not declared yet",
+    "historyExDate": "Ex-date",
+    "historyPayDate": "Paid",
+    "historyAmount": "Amount",
+    "noDividends": "No dividends paid in the last five years.",
+    "payDatesHint": "Pay dates need a Business Quant key (Profile → API keys)."
   },
   "StockHeader": {
     "quoteViaYahoo": "delayed quote via Yahoo Finance",

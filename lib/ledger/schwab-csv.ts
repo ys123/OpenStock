@@ -1,0 +1,109 @@
+// Schwab History → Export CSV (requirements §8.2). Each row's Amount is that row's effect on cash, so
+// cash = Σ Amount, and holdings = Σ Buy/Sell quantities. An Action we have not seen stops the whole import until
+// the user says what it is: nothing is guessed.
+
+import { createHash } from 'node:crypto';
+import { parseCsv } from '@/lib/ledger/csv';
+import { parseCents, parsePrice, parseQty } from '@/lib/ledger/money';
+import type { CashFlowType, LedgerRow } from '@/lib/ledger/types';
+
+export const SCHWAB_COLUMNS = ['Date', 'Action', 'Symbol', 'Description', 'Quantity', 'Price', 'Fees & Comm', 'Amount'] as const;
+type Column = (typeof SCHWAB_COLUMNS)[number];
+
+export const KNOWN_ACTIONS: Record<string, 'buy' | 'sell' | CashFlowType> = {
+    'Buy': 'buy',
+    'Sell': 'sell',
+    'MoneyLink Transfer': 'deposit',
+    'Wire Received': 'deposit',
+    'Non-Qualified Div': 'distribution',
+    'NRA Tax Adj': 'other',
+};
+
+export type ActionRules = Record<string, CashFlowType>; // the user's own classifications for other Actions
+
+export type SchwabParseResult =
+    | { ok: true; rows: LedgerRow[]; skippedLines: number; warnings: string[] }
+    | { ok: false; reason: 'no-header' }
+    | { ok: false; reason: 'unknown-actions'; unknown: { action: string; count: number; example: string }[] }
+    | { ok: false; reason: 'bad-rows'; problems: { line: number; problem: string }[] };
+
+const toIso = (mdY: string) => {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(mdY.trim());
+    return m ? `${m[3]}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}` : null;
+};
+
+// "11/10/2026" or "11/10/2026 as of 11/09/2026" -> posted and effective dates
+export function parseSchwabDate(raw: string): { postedDate: string; effectiveDate: string } | null {
+    const [posted, asOf] = raw.split(/\s+as\s+of\s+/i);
+    const postedDate = toIso(posted ?? '');
+    if (!postedDate) return null;
+    if (asOf === undefined) return { postedDate, effectiveDate: postedDate };
+    const effectiveDate = toIso(asOf);
+    return effectiveDate ? { postedDate, effectiveDate } : null;
+}
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+export function parseSchwabCsv(text: string, rules: ActionRules = {}): SchwabParseResult {
+    const table = parseCsv(text);
+    const headerAt = table.findIndex((r) => SCHWAB_COLUMNS.every((c) => r.some((cell) => norm(cell) === norm(c))));
+    if (headerAt < 0) return { ok: false, reason: 'no-header' };
+    const header = table[headerAt].map(norm);
+    const col = (r: string[], c: Column) => (r[header.indexOf(norm(c))] ?? '').trim();
+
+    const rows: LedgerRow[] = [];
+    const warnings: string[] = [];
+    const problems: { line: number; problem: string }[] = [];
+    const unknown = new Map<string, { count: number; example: string }>();
+    const seen = new Map<string, number>();
+    let skippedLines = headerAt; // title lines above the header
+
+    table.slice(headerAt + 1).forEach((r, i) => {
+        const line = headerAt + i + 2;
+        const dates = parseSchwabDate(col(r, 'Date'));
+        if (!dates) { skippedLines++; return; } // notes and "Transactions Total" lines
+        const action = col(r, 'Action');
+        const kind = KNOWN_ACTIONS[action] ?? rules[action];
+        if (!kind) {
+            const u = unknown.get(action) ?? { count: 0, example: `${col(r, 'Date')} ${action} ${col(r, 'Symbol')} ${col(r, 'Amount')}`.trim() };
+            u.count++;
+            unknown.set(action, u);
+            return;
+        }
+        const amountCents = parseCents(col(r, 'Amount'));
+        if (amountCents === null) { problems.push({ line, problem: `Amount "${col(r, 'Amount')}"` }); return; }
+
+        // The same row twice in one file (two identical buys on one day) must stay two entries, and the same file
+        // imported again must give the same refs: hash of the row plus how many times it has appeared so far.
+        const fingerprint = SCHWAB_COLUMNS.map((c) => col(r, c)).join('\u001f');
+        const n = (seen.get(fingerprint) ?? 0) + 1;
+        seen.set(fingerprint, n);
+        const sourceRef = `schwab:${createHash('sha256').update(fingerprint).digest('hex').slice(0, 32)}#${n}`;
+        const base = { account: 'schwab' as const, ...dates, action, description: col(r, 'Description'), sourceRef, source: 'schwab_csv' as const };
+
+        if (kind === 'buy' || kind === 'sell') {
+            const qty = parseQty(col(r, 'Quantity'));
+            const price = parsePrice(col(r, 'Price'));
+            const feesCents = parseCents(col(r, 'Fees & Comm')) ?? 0;
+            const symbol = col(r, 'Symbol').toUpperCase();
+            if (!symbol || qty === null || qty <= 0 || price === null) {
+                problems.push({ line, problem: `${action} needs a symbol, a quantity and a price` });
+                return;
+            }
+            const signed = kind === 'sell' ? -qty : qty;
+            const expected = -Math.round(signed * price * 100) - Math.abs(feesCents);
+            if (Math.abs(expected - amountCents) > 1) {
+                warnings.push(`Line ${line}: ${qty} × ${price} does not match Amount ${col(r, 'Amount')}; Amount is used for cash`);
+            }
+            rows.push({ kind: 'fill', ...base, symbol, qty: signed, price, feesCents: Math.abs(feesCents), amountCents });
+        } else {
+            rows.push({ kind: 'cash_flow', ...base, type: kind, symbol: col(r, 'Symbol').toUpperCase(), amountCents });
+        }
+    });
+
+    if (unknown.size) {
+        return { ok: false, reason: 'unknown-actions', unknown: [...unknown].map(([action, u]) => ({ action, ...u })) };
+    }
+    if (problems.length) return { ok: false, reason: 'bad-rows', problems };
+    return { ok: true, rows, skippedLines, warnings };
+}

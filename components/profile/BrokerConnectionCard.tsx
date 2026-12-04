@@ -1,12 +1,16 @@
+import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Building2, CandlestickChart, Sheet } from 'lucide-react';
 import type { MarketDataStatus } from '@/lib/market/data-status';
 
-// Read-only for now: Schwab has no usable API, so its row says how data gets in (CSV import, which arrives with the
-// ledger in stage 1), and the market-data row lists the daily bars of each ETF in the basket.
-export default async function BrokerConnectionCard({ status }: { status: MarketDataStatus }) {
+// Schwab has no usable API: its row says how data gets in (CSV import on /ledger), when it last did, and whether the
+// ledger matched the latest Schwab numbers. The market-data row lists the daily bars of each ETF in the basket.
+type LedgerSummary = { lastImportAt: string | null; reconciled: boolean | null };
+
+export default async function BrokerConnectionCard({ status, ledger }: { status: MarketDataStatus; ledger: LedgerSummary }) {
     const t = await getTranslations('BrokerConnectionCard');
     const locale = await getLocale();
+    const when = (iso: string) => new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const checkedAt = new Date(status.checkedAt).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const okCount = status.symbols.filter((s) => s.state === 'ok').length;
 
@@ -18,8 +22,12 @@ export default async function BrokerConnectionCard({ status }: { status: MarketD
                     <p className="font-semibold">{t('schwab')}</p>
                     <p className="text-[12px] text-faint">{t('schwabHow')}</p>
                     <p className="text-[12px] text-faint">{t('schwabTraits')}</p>
+                    <p className="text-[12px] text-faint">{ledger.lastImportAt ? t('lastImported', { time: when(ledger.lastImportAt) }) : t('neverImported')}</p>
+                    <Link href="/ledger" className="btn btn-ghost mt-2 h-7">{t('goImport')}</Link>
                 </div>
-                <span className="pill">{t('neverImported')}</span>
+                {ledger.reconciled !== null && (
+                    <span className={`pill ${ledger.reconciled ? 'is-up' : 'is-down'}`}>{ledger.reconciled ? t('reconciledOk') : t('reconciledBad')}</span>
+                )}
             </li>
             <li className="flex items-start gap-3 px-3.5 py-3">
                 <span className="bento-ico"><CandlestickChart /></span>

@@ -14,5 +14,5 @@ export async function middleware(request: NextRequest) {
 
 // Only the signed-in app; app/(root)/layout.tsx checks the session anyway. A new private route needs adding here.
 export const config = {
-    matcher: ['/dashboard/:path*', '/watchlist/:path*', '/profile/:path*', '/stocks/:path*'],
+    matcher: ['/dashboard/:path*', '/watchlist/:path*', '/plan/:path*', '/ledger/:path*', '/profile/:path*', '/stocks/:path*'],
 };

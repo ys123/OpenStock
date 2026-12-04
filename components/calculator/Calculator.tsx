@@ -1,0 +1,345 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { toast } from 'sonner';
+import { ChevronLeft, ChevronRight, Copy, RefreshCw } from 'lucide-react';
+import { fetchReference } from '@/lib/actions/calculator.actions';
+import type { Reference } from '@/lib/market/reference';
+import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
+import { addDays, currentCycle, cycleOfDate, dayOfWeek, holidayOn, nowInNewYork, shiftMonth, ymd, type Cycle } from '@/lib/nyse-calendar';
+import { ETF_BASKET } from '@/lib/etf/basket';
+import { cn } from '@/lib/utils';
+
+// The weekly order card (requirements §3.6, §9 "下单卡的界面要求"). The first screen is this week's order with
+// Symbol / Quantity / Limit as copy buttons; the only number typed in is this month's amount. Everything else is
+// worked out (buy dates, markup) or fetched (the At Close price). Inputs are remembered in this browser only.
+
+type Settings = {
+    month: Record<string, string>;   // cycle key -> monthly amount, dollars as typed
+    over: Record<string, string>;    // buy date -> account cash typed on the last buy
+    sym: string;
+    manual: Record<string, string>;  // symbol -> At Close typed by hand (wins until refreshed)
+    plan: 'single' | 'ladder';
+    mode: 'whole' | 'frac';
+    closed: string[];                // extra NYSE closures added by hand
+    recent: string[];
+};
+const KEY = 'openstock.calculator.v1';
+const DEFAULTS: Settings = { month: {}, over: {}, sym: 'QQQI', manual: {}, plan: 'single', mode: 'whole', closed: [], recent: [] };
+const SYM = /^[A-Z][A-Z0-9.-]{0,9}$/;
+const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
+const cents = (v: string | undefined) => (v && Number(v) > 0 ? Math.round(Number(v) * 100) : 0);
+
+function load(): Settings {
+    try {
+        const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
+        if (!s || typeof s !== 'object') return DEFAULTS;
+        const merged = { ...DEFAULTS, ...s } as Settings;
+        if (!SYM.test(merged.sym)) merged.sym = 'QQQI';
+        if (merged.mode !== 'whole' && merged.mode !== 'frac') merged.mode = 'whole';
+        if (merged.plan !== 'single' && merged.plan !== 'ladder') merged.plan = 'single';
+        merged.closed = Array.isArray(merged.closed) ? merged.closed.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [];
+        merged.recent = Array.isArray(merged.recent) ? merged.recent.filter((x) => SYM.test(x)).slice(0, 4) : [];
+        return merged;
+    } catch {
+        return DEFAULTS;
+    }
+}
+
+function CopyField({ label, value, big }: { label: string; value: string; big?: boolean }) {
+    const t = useTranslations('Calculator');
+    const [done, setDone] = useState(false);
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(value);
+            toast.success(t('copied', { value }));
+            setDone(true);
+            setTimeout(() => setDone(false), 900);
+        } catch {
+            toast.error(t('copyFailed'));
+        }
+    };
+    return (
+        <button type="button" onClick={copy} className={cn('flex min-w-0 flex-col items-start gap-1 rounded-xl border border-line bg-hover/40 px-3 py-2.5 text-start transition-colors hover:bg-hover', done && 'border-up')}>
+            <span className="flex items-center gap-1 text-[11px] uppercase tracking-wide text-faint"><Copy className="size-3" />{label}</span>
+            <span className={cn('num truncate font-bold', big ? 'text-[24px]' : 'text-[20px]')}>{value}</span>
+        </button>
+    );
+}
+
+export default function Calculator() {
+    const t = useTranslations('Calculator');
+    const locale = useLocale();
+    const [st, setSt] = useState<Settings>(DEFAULTS);
+    const [ready, setReady] = useState(false);
+    const [ref, setRef] = useState<Record<string, Reference | null | 'loading'>>({});
+    const [symInput, setSymInput] = useState('');
+    const [closedInput, setClosedInput] = useState('');
+    const [today, setToday] = useState<string | null>(null);
+
+    useEffect(() => { setSt(load()); setToday(nowInNewYork().date); setReady(true); }, []);
+    useEffect(() => { if (ready) try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* storage off */ } }, [st, ready]);
+    const update = (patch: Partial<Settings>) => setSt((s) => ({ ...s, ...patch }));
+
+    const closed = useMemo(() => new Set(st.closed), [st.closed]);
+    const cyc: Cycle | null = useMemo(() => (today ? currentCycle(today, closed) : null), [today, closed]);
+    const sym = st.sym;
+
+    const load1 = useCallback(async (s: string) => {
+        setRef((r) => ({ ...r, [s]: r[s] && r[s] !== 'loading' ? r[s] : 'loading' }));
+        const res = await fetchReference(s).catch(() => null);
+        setRef((r) => ({ ...r, [s]: res }));
+    }, []);
+    useEffect(() => { if (ready) load1(sym); }, [ready, sym, load1]);
+    useEffect(() => {
+        const again = () => { if (document.visibilityState === 'visible') { setToday(nowInNewYork().date); load1(sym); } };
+        document.addEventListener('visibilitychange', again);
+        const timer = setInterval(again, 30 * 60 * 1000);
+        return () => { document.removeEventListener('visibilitychange', again); clearInterval(timer); };
+    }, [sym, load1]);
+
+    const r = ref[sym];
+    const fetched = r && r !== 'loading' ? r : null;
+    const manual = st.manual[sym];
+    const P = manual ? cents(manual) : fetched?.closeCents ?? 0;
+    const mk = fetched?.markup ?? DEFAULT_MARKUP;
+    const cap = P > 0 ? capOf(P, mk) : 0;
+
+    const planFor = useCallback((key: string, dates: string[]) => monthlyPlan(cents(st.month[key]), dates, cap), [st.month, cap]);
+    const plan = cyc ? planFor(cyc.key, cyc.dates) : {};
+    const next = cyc?.next ?? null;
+    const me = next ? plan[next] : undefined;
+    const M = cyc ? cents(st.month[cyc.key]) : 0;
+    const over = next && st.over[next] ? cents(st.over[next]) : null;
+    const C = over ?? me?.amount ?? 0;
+    const k = Object.keys(plan).length;
+    const isLast = !!me && me.index === me.count;
+
+    const fmt = (s: string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', month: 'short', day: 'numeric' }) => {
+        const [y, m, d] = s.split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(locale, { ...opts, timeZone: 'UTC' });
+    };
+
+    type Shown = (Order | OrderFail) & Partial<LegInfo>;
+    let orders: Shown[] = [];
+    let fallback = false;
+    if (C > 0 && P > 0 && (me || over != null)) {
+        if (st.plan === 'ladder') { const l = ladderFor(C, P, st.mode, mk); orders = l.legs; fallback = l.fallback; }
+        else orders = [orderFor(C, P, st.mode, mk)];
+    }
+    const isLadder = st.plan === 'ladder' && !fallback;
+    const okOrders = orders.filter((o): o is Order & Partial<LegInfo> => o.ok);
+    const reserved = okOrders.reduce((s, o) => s + o.reserved, 0);
+    const lines = okOrders.map((o) => orderLine(sym, o, isLadder && o.leg !== 1 ? 'GTC' : 'Day'));
+    const nextBuy = cyc?.dates.find((d) => d > (next ?? '') && plan[d]);
+
+    const pick = (raw: string) => {
+        const s = raw.trim().toUpperCase();
+        if (!SYM.test(s)) return toast.error(t('badSymbol'));
+        update({ sym: s, recent: ETF_BASKET.includes(s as never) || st.recent.includes(s) ? st.recent : [s, ...st.recent].slice(0, 4) });
+        setSymInput('');
+    };
+
+    // ---- calendar ----
+    const [cal, setCal] = useState<[number, number] | null>(null);
+    const [sel, setSel] = useState<string | null>(null);
+    const [cy, cm] = cal ?? (next ? [Number(next.slice(0, 4)), Number(next.slice(5, 7))] : today ? [Number(today.slice(0, 4)), Number(today.slice(5, 7))] : [2026, 12]);
+    const buyInfo = (s: string) => {
+        const c = cycleOfDate(s, closed);
+        if (!c) return null;
+        const p = planFor(c.key, c.dates)[s];
+        const o = st.over[s] ? cents(st.over[s]) : null;
+        if (!p && o == null) return { skip: true as const, month: c.month, k: Object.keys(planFor(c.key, c.dates)).length };
+        return { skip: false as const, month: c.month, index: p?.index ?? 0, count: p?.count ?? c.dates.length, amount: o ?? p?.amount ?? 0 };
+    };
+    const noteFor = (s: string) => {
+        const b = buyInfo(s);
+        const h = holidayOn(s);
+        if (b?.skip) return t('calSkip', { date: fmt(s), k: b.k });
+        if (b) return t('calBuy', { date: fmt(s), month: fmt(ymd(2026, b.month, 1), { month: 'long' }), index: b.index, count: b.count, amount: b.amount ? usd(b.amount) : '—' });
+        if (h) return t('calHoliday', { date: fmt(s), name: t(`holidays.${h}`) });
+        if (closed.has(s)) return t('calClosed', { date: fmt(s) });
+        const w = dayOfWeek(s);
+        return w === 0 || w === 6 ? t('calWeekend', { date: fmt(s) }) : t('calTrading', { date: fmt(s) });
+    };
+    const firstDow = (dayOfWeek(ymd(cy, cm, 1)) + 6) % 7;
+    const days = new Date(Date.UTC(cy, cm, 0)).getUTCDate();
+    const weekdays = Array.from({ length: 7 }, (_, i) => fmt(addDays('2026-11-30', i), { weekday: 'narrow' }));
+
+    if (!ready) return <div className="card h-64 animate-pulse" aria-busy="true" />;
+
+    return (
+        <div className="flex flex-col gap-3">
+            {/* 1. This week's order: first screen, no scrolling */}
+            <section className="hatch">
+                <div className="section-head">
+                    <div className="min-w-0">
+                        <h1 className="section-title">{t('title')}</h1>
+                        <p className="section-sub">
+                            {!next ? '' : me || over != null ? t('when', { date: fmt(next), index: me?.index ?? '?', count: me?.count ?? cyc!.dates.length }) : t('whenSkip', { date: fmt(next) })}
+                        </p>
+                    </div>
+                </div>
+                <div className="flex flex-col gap-2.5" aria-live="polite">
+                    {M > 0 && P > 0 && !me && over == null ? (
+                        <div className="card p-4 text-[14px]">{t('skipWeek', { amount: usd(M), k, date: next ? fmt(next) : '' })}{nextBuy ? ` ${t('nextBuy', { date: fmt(nextBuy), amount: usd(plan[nextBuy].amount) })}` : ''}</div>
+                    ) : !(C > 0 && P > 0) ? (
+                        <div className="card p-4 text-[14px] text-faint">{t('empty', { symbol: sym })}</div>
+                    ) : (
+                        <>
+                            {st.plan === 'ladder' && fallback && orders[0]?.ok && <div className="card p-3 text-[13px] text-faint">{t('ladderFallback')}</div>}
+                            {orders.map((o, i) => {
+                                if (!o.ok) return <div key={i} className="card p-4 text-[14px] text-down">{t('underOne', { symbol: sym, amount: usd(C) })}</div>;
+                                const tif = isLadder && o.leg !== 1 ? 'GTC' : 'Day';
+                                const qty = o.mode === 'amt' ? (o.amount / 100).toFixed(2) : o.mode === 'frac' ? (o.qh / 100).toFixed(2) : String(o.n);
+                                const pct = ((o.L / P - 1) * 100).toFixed(2);
+                                return (
+                                    <div key={i} className="card flex flex-col gap-2.5 p-3.5">
+                                        <div className="flex items-center justify-between text-[13px]">
+                                            <b>{isLadder ? t('leg', { leg: o.leg ?? 1, pct: [50, 30, 20][(o.leg ?? 1) - 1] }) : t('tapToCopy')}</b>
+                                            <span className="num text-faint">{t('reserve', { amount: usd(o.reserved) })}</span>
+                                        </div>
+                                        <div className="grid grid-cols-[1fr_1fr_1.2fr] gap-2">
+                                            <CopyField label="Symbol" value={sym} />
+                                            <CopyField label={o.mode === 'amt' ? 'Amount $' : 'Quantity'} value={qty} />
+                                            <CopyField label="Limit $" value={(o.L / 100).toFixed(2)} big />
+                                        </div>
+                                        <p className="flex flex-wrap gap-1.5 text-[12px] text-faint">
+                                            {['Buy', o.mode === 'amt' ? 'Dollars' : 'Shares', 'Limit', tif, t('regularHours')].map((x) => <span key={x} className="pill">{x}</span>)}
+                                            <span className="pill num">{Number(pct) >= 0 ? '+' : ''}{pct}%</span>
+                                        </p>
+                                        {o.mode === 'whole' && o.tight && <p className="text-[12px] text-faint">{t('tightened', { limit: (o.L / 100).toFixed(2), n: o.n })}</p>}
+                                    </div>
+                                );
+                            })}
+                            {isLadder && orders.length < 3 && <div className="card p-3 text-[13px] text-faint">{t('ladderMerged', { count: orders.length })}</div>}
+                            {isLadder && <div className="card p-3 text-[13px] text-faint">{t('ladderSweep')}</div>}
+                            {lines.length > 1 && (
+                                <button type="button" className="btn btn-ghost self-start" onClick={() => navigator.clipboard.writeText(lines.join('\n')).then(() => toast.success(t('copiedAll')))}>
+                                    {t('copyAll', { count: lines.length })}
+                                </button>
+                            )}
+                        </>
+                    )}
+                </div>
+            </section>
+
+            {/* 2. The one input */}
+            <div className="card flex flex-col gap-3 p-4 text-[13px]">
+                <div className="grid grid-cols-2 gap-3">
+                    <label className="flex flex-col gap-1">
+                        <span className="text-faint">{t('monthlyAmount', { month: cyc ? fmt(ymd(cyc.year, cyc.month, 1), { month: 'long' }) : '' })}</span>
+                        <input className="num h-10 rounded-md border border-input bg-transparent px-3 text-[16px]" type="number" inputMode="decimal" min={0} step="0.01"
+                            value={cyc ? st.month[cyc.key] ?? '' : ''} onChange={(e) => cyc && update({ month: { ...st.month, [cyc.key]: e.target.value } })} />
+                    </label>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-faint">{t('atClose')}</span>
+                        <input className="num h-10 rounded-md border border-input bg-transparent px-3 text-[16px]" type="number" inputMode="decimal" min={0} step="0.01"
+                            value={manual ?? (fetched ? (fetched.closeCents / 100).toFixed(2) : '')}
+                            onChange={(e) => update({ manual: { ...st.manual, [sym]: e.target.value } })} />
+                    </label>
+                </div>
+                {(isLast && (me?.count ?? 0) > 1) || over != null ? (
+                    <label className="flex flex-col gap-1">
+                        <span className="text-faint">{t('accountCash')}</span>
+                        <input className="num h-10 rounded-md border border-input bg-transparent px-3 text-[16px]" type="number" inputMode="decimal" min={0} step="0.01"
+                            value={next ? st.over[next] ?? '' : ''}
+                            onChange={(e) => { if (!next) return; const o = { ...st.over }; if (e.target.value === '') delete o[next]; else o[next] = e.target.value; update({ over: o }); }} />
+                    </label>
+                ) : null}
+                <p className="flex flex-wrap items-center gap-2 text-faint" aria-live="polite">
+                    {manual ? t('sourceManual', { symbol: sym }) : r === 'loading' ? t('sourceLoading', { symbol: sym }) : fetched
+                        ? t('source', { symbol: sym, date: fmt(fetched.date, { month: 'numeric', day: 'numeric' }), markup: (fetched.markup * 100).toFixed(1), source: fetched.source === 'yahoo' ? 'Yahoo' : 'Twelve Data' })
+                        : t('sourceFailed', { symbol: sym })}
+                    <button type="button" className="btn btn-ghost h-7" onClick={() => { const m = { ...st.manual }; delete m[sym]; update({ manual: m }); load1(sym); }}>
+                        <RefreshCw className="size-3.5" /> {t('refresh')}
+                    </button>
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={t('whichEtf')}>
+                    {[...ETF_BASKET, ...st.recent].map((s) => (
+                        <button key={s} type="button" role="radio" aria-checked={s === sym} className={cn('btn btn-ghost mono h-8', s === sym && 'is-on')} onClick={() => update({ sym: s })}>{s}</button>
+                    ))}
+                    <input className="mono h-8 w-24 rounded-md border border-input bg-transparent px-2 uppercase" placeholder={t('symbolPlaceholder')} maxLength={10} value={symInput}
+                        onChange={(e) => setSymInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); pick(symInput); } }} aria-label={t('anySymbol')} />
+                </div>
+                <p>
+                    {M > 0
+                        ? t('summary', { amount: usd(M), k, n: cyc?.dates.length ?? 0 }) + (me ? ' ' + t('thisBuy', { index: me.index, amount: usd(C) }) : '') + (reserved && C - reserved > 0 ? ' ' + (isLast ? t('leftoverLast', { amount: usd(C - reserved) }) : t('leftover', { amount: usd(C - reserved) })) : '')
+                        : t('summaryEmpty')}
+                </p>
+            </div>
+
+            {/* 3. Collapsed by default: calendar, settings, rules */}
+            <details className="card p-4 text-[13px]">
+                <summary className="cursor-pointer font-semibold">{t('calendar')}</summary>
+                <div className="mt-3 flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                        <button type="button" className="icon-btn" aria-label={t('prevMonth')} onClick={() => { setCal(shiftMonth(cy, cm, -1)); setSel(null); }}><ChevronLeft className="rtl:rotate-180" /></button>
+                        <b className="num">{fmt(ymd(cy, cm, 1), { year: 'numeric', month: 'long' })}</b>
+                        <button type="button" className="icon-btn" aria-label={t('nextMonth')} onClick={() => { setCal(shiftMonth(cy, cm, 1)); setSel(null); }}><ChevronRight className="rtl:rotate-180" /></button>
+                    </div>
+                    <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-faint">{weekdays.map((w, i) => <span key={i}>{w}</span>)}</div>
+                    <div className="grid grid-cols-7 gap-1">
+                        {Array.from({ length: firstDow }, (_, i) => <span key={`x${i}`} />)}
+                        {Array.from({ length: days }, (_, i) => {
+                            const s = ymd(cy, cm, i + 1);
+                            const b = buyInfo(s);
+                            const off = !!holidayOn(s) || closed.has(s);
+                            const we = dayOfWeek(s) % 6 === 0;
+                            return (
+                                <button key={s} type="button" onClick={() => setSel(sel === s ? null : s)}
+                                    className={cn('flex h-11 flex-col items-center justify-center rounded-lg text-[13px]', (we || off) && 'text-faint', off && 'line-through',
+                                        b && !b.skip && 'bg-brand-soft font-semibold text-brand-ink', s === next && 'ring-2 ring-brand', s === today && 'underline', s === sel && 'outline outline-1')}>
+                                    {i + 1}
+                                    {b && !b.skip && <span className="num text-[10px]">{b.amount ? `$${Math.round(b.amount / 100)}` : `${b.index}/${b.count}`}</span>}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <p className="text-faint">{sel ? noteFor(sel) : nextBuy || next ? t('calNext', { date: fmt(next!), amount: me ? usd(me.amount) : '—' }) : ''}</p>
+                </div>
+            </details>
+
+            <details className="card p-4 text-[13px]">
+                <summary className="cursor-pointer font-semibold">{t('settings')}</summary>
+                <div className="mt-3 flex flex-col gap-4">
+                    <div className="flex flex-col gap-1.5">
+                        <b>{t('orderType')}</b>
+                        <p className="text-faint">{t('orderTypeHelp')}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                            <button type="button" className={cn('btn btn-ghost h-8', st.plan === 'single' && 'is-on')} onClick={() => update({ plan: 'single' })}>{t('single')}</button>
+                            <button type="button" className={cn('btn btn-ghost h-8', st.plan === 'ladder' && 'is-on')} onClick={() => update({ plan: 'ladder' })}>{t('ladder')}</button>
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <b>{t('shares')}</b>
+                        <p className="text-faint">{t('sharesHelp')}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                            <button type="button" className={cn('btn btn-ghost h-8', st.mode === 'whole' && 'is-on')} onClick={() => update({ mode: 'whole' })}>{t('whole')}</button>
+                            <button type="button" className={cn('btn btn-ghost h-8', st.mode === 'frac' && 'is-on')} onClick={() => update({ mode: 'frac' })}>{t('frac')}</button>
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                        <b>{t('extraClosures')}</b>
+                        <p className="text-faint">{t('extraClosuresHelp')}</p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {st.closed.map((d) => (
+                                <button key={d} type="button" className="pill" onClick={() => update({ closed: st.closed.filter((x) => x !== d) })} title={t('remove')}>{d} ×</button>
+                            ))}
+                            <input type="date" className="h-8 rounded-md border border-input bg-transparent px-2" value={closedInput} onChange={(e) => setClosedInput(e.target.value)} />
+                            <button type="button" className="btn btn-ghost h-8" disabled={!closedInput} onClick={() => { update({ closed: [...new Set([...st.closed, closedInput])].sort() }); setClosedInput(''); }}>{t('add')}</button>
+                        </div>
+                    </div>
+                </div>
+            </details>
+
+            <details className="card p-4 text-[13px] leading-relaxed">
+                <summary className="cursor-pointer font-semibold">{t('rules')}</summary>
+                <div className="mt-3 flex flex-col gap-2 text-faint">
+                    {(['rule1', 'rule2', 'rule3', 'rule4', 'rule5'] as const).map((k) => <p key={k}>{t(k)}</p>)}
+                </div>
+            </details>
+        </div>
+    );
+}

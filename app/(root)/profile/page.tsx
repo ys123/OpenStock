@@ -13,6 +13,7 @@ import { getUserAlerts } from "@/lib/actions/alert.actions";
 import { alertsEnabled } from "@/lib/market-data";
 import { getApiKeyStatus } from "@/lib/actions/api-keys.actions";
 import { getMarketDataStatus } from "@/lib/market/data-status";
+import { getLedgerSummary } from "@/lib/actions/ledger.actions";
 
 export async function generateMetadata() {
     const t = await getTranslations('ProfilePage');
@@ -32,12 +33,13 @@ export default async function ProfilePage() {
         github: 'GitHub',
     };
 
-    const [accounts, watchlist, alerts, apiKeyStatus, marketDataStatus] = await Promise.all([
+    const [accounts, watchlist, alerts, apiKeyStatus, marketDataStatus, ledgerSummary] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
         getUserWatchlist(),
         getUserAlerts(),
         getApiKeyStatus(),
         getMarketDataStatus(user.id),
+        getLedgerSummary(),
     ]);
     const linked = new Set(accounts.map((a: { providerId: string }) => a.providerId));
     const activeAlerts = alerts.filter((a: { triggered?: boolean }) => !a.triggered).length;
@@ -104,7 +106,7 @@ export default async function ProfilePage() {
                     )}
 
                     <Panel id="broker-connection" title={t('brokerConnectionTitle')} sub={t('brokerConnectionSub')}>
-                        <BrokerConnectionCard status={marketDataStatus} />
+                        <BrokerConnectionCard status={marketDataStatus} ledger={ledgerSummary} />
                     </Panel>
 
                     <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')}>

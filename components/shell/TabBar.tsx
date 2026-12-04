@@ -13,9 +13,11 @@ const STORAGE_KEY = 'openstock-tabs';
 const MAX_TABS = 12;
 
 // Message keys under TabBar.pages
-const PAGE_LABELS: Record<string, 'overview' | 'watchlist' | 'profile'> = {
+const PAGE_LABELS: Record<string, 'overview' | 'watchlist' | 'calculator' | 'ledger' | 'profile'> = {
     '/dashboard': 'overview',
     '/watchlist': 'watchlist',
+    '/plan': 'calculator',
+    '/ledger': 'ledger',
     '/profile': 'profile',
 };
 

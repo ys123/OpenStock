@@ -1,0 +1,90 @@
+import { Schema, model, models, type Model } from 'mongoose';
+import { modelOn, type DbHandle } from '@/database/request-connection';
+import { CASH_FLOW_TYPES, type CashFlowRow, type FillRow } from '@/lib/ledger/types';
+
+// The ledger (requirements §8.1). Holdings and cash are derived from these rows on every read, never stored.
+// Money is integer cents. sourceRef makes an import idempotent: a row already in the ledger is skipped.
+// Collections are prefixed ledger_ in the app's database, so one mongodump backs up everything.
+
+type Owned<T> = Omit<T, 'kind'> & { userId: string; createdAt: Date; updatedAt: Date; importId?: string; note?: string };
+export type IFill = Owned<FillRow>;
+export type ICashFlow = Owned<CashFlowRow>;
+
+const common = {
+    userId: { type: String, required: true, index: true },
+    account: { type: String, enum: ['schwab'], required: true },
+    postedDate: { type: String, required: true },
+    effectiveDate: { type: String, required: true },
+    amountCents: { type: Number, required: true, validate: Number.isInteger },
+    action: { type: String, default: '' },
+    description: { type: String, default: '' },
+    sourceRef: { type: String, required: true },
+    source: { type: String, enum: ['schwab_csv', 'manual'], required: true },
+    importId: { type: String },
+    note: { type: String },
+};
+
+const FillSchema = new Schema<IFill>({
+    ...common,
+    symbol: { type: String, required: true },
+    qty: { type: Number, required: true },
+    price: { type: Number, required: true },
+    feesCents: { type: Number, default: 0, validate: Number.isInteger },
+}, { timestamps: true, collection: 'ledger_fills' });
+FillSchema.index({ userId: 1, sourceRef: 1 }, { unique: true });
+
+const CashFlowSchema = new Schema<ICashFlow>({
+    ...common,
+    type: { type: String, enum: [...CASH_FLOW_TYPES], required: true },
+    symbol: { type: String, default: '' },
+}, { timestamps: true, collection: 'ledger_cash_flows' });
+CashFlowSchema.index({ userId: 1, sourceRef: 1 }, { unique: true });
+
+// One row per import: when, which file, and what it added. The Profile card shows the latest.
+export interface ILedgerImport {
+    userId: string; source: 'schwab_csv'; fileName: string; fileSha256: string;
+    added: number; skipped: number; warnings: string[]; createdAt: Date;
+}
+const ImportSchema = new Schema<ILedgerImport>({
+    userId: { type: String, required: true, index: true },
+    source: { type: String, enum: ['schwab_csv'], required: true },
+    fileName: { type: String, default: '' },
+    fileSha256: { type: String, required: true },
+    added: { type: Number, required: true },
+    skipped: { type: Number, required: true },
+    warnings: { type: [String], default: [] },
+}, { timestamps: { createdAt: true, updatedAt: false }, collection: 'ledger_imports' });
+
+// What the broker shows on a date: shares per symbol and cash. The ledger is reconciled against the latest one.
+export interface ILedgerStatement {
+    userId: string; account: 'schwab'; asOf: string; positions: { symbol: string; qty: number }[]; cashCents: number; createdAt: Date;
+}
+const StatementSchema = new Schema<ILedgerStatement>({
+    userId: { type: String, required: true, index: true },
+    account: { type: String, enum: ['schwab'], required: true },
+    asOf: { type: String, required: true },
+    positions: { type: [{ symbol: String, qty: Number, _id: false }], default: [] },
+    cashCents: { type: Number, required: true, validate: Number.isInteger },
+}, { timestamps: { createdAt: true, updatedAt: false }, collection: 'ledger_statements' });
+
+// The user's own classification of a Schwab Action the importer doesn't know.
+export interface ILedgerActionRule { userId: string; action: string; type: (typeof CASH_FLOW_TYPES)[number] }
+const ActionRuleSchema = new Schema<ILedgerActionRule>({
+    userId: { type: String, required: true },
+    action: { type: String, required: true },
+    type: { type: String, enum: [...CASH_FLOW_TYPES], required: true },
+}, { timestamps: true, collection: 'ledger_action_rules' });
+ActionRuleSchema.index({ userId: 1, action: 1 }, { unique: true });
+
+const compiled = <T>(name: string, schema: Schema<T>): Model<T> => (models?.[name] as Model<T>) || model<T>(name, schema);
+const Fill = compiled('LedgerFill', FillSchema);
+const CashFlow = compiled('LedgerCashFlow', CashFlowSchema);
+const Import = compiled('LedgerImport', ImportSchema);
+const Statement = compiled('LedgerStatement', StatementSchema);
+const ActionRule = compiled('LedgerActionRule', ActionRuleSchema);
+
+export const fillModel = (db: DbHandle) => modelOn(db, 'LedgerFill', FillSchema, Fill);
+export const cashFlowModel = (db: DbHandle) => modelOn(db, 'LedgerCashFlow', CashFlowSchema, CashFlow);
+export const ledgerImportModel = (db: DbHandle) => modelOn(db, 'LedgerImport', ImportSchema, Import);
+export const ledgerStatementModel = (db: DbHandle) => modelOn(db, 'LedgerStatement', StatementSchema, Statement);
+export const actionRuleModel = (db: DbHandle) => modelOn(db, 'LedgerActionRule', ActionRuleSchema, ActionRule);

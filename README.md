@@ -52,7 +52,7 @@
 3. ⚙️ [Tech stack](#tech-stack)
 4. 🤸 [Quick start](#quick-start)
 5. 🔐 [Environment variables](#environment-variables)
-6. 🐳 [Self-hosting](#self-hosting): Docker, prebuilt image, one-click deploys, Railway, Cloudflare Workers (experimental), Vercel
+6. 🐳 [Self-hosting](#self-hosting): Docker, prebuilt image, one-click deploys, Railway, Vercel
 7. 🧱 [Project structure](#project-structure)
 8. 📡 [How it works](#data--integrations)
 9. 🌍 [Market support](#market-support)
@@ -109,7 +109,7 @@ Saudi and Polish prices come from Yahoo Finance, delayed, on every deployment, b
 | Accounts and data | Better Auth, MongoDB with Mongoose |
 | Market data | Finnhub, TradingView widgets, Yahoo Finance (Saudi and Polish quotes), Adanos (sentiment), AlphAI (scored news) |
 | Email | Nodemailer (Gmail), for password reset only |
-| Hosting | Vercel; a Docker image on GitHub Container Registry for self-hosting; Cloudflare Workers through vinext (experimental) |
+| Hosting | Vercel; a Docker image on GitHub Container Registry for self-hosting |
 
 ## 🤸 Quick start <a name="quick-start"></a>
 
@@ -212,17 +212,6 @@ OpenStock ships a [`railway.json`](railway.json) that builds the `Dockerfile`, c
 4. Under **Settings → Networking**, generate a public domain and redeploy.
 
 To turn on realtime mode, also set `NEXT_PUBLIC_OPENSTOCK_DATA_MODE=realtime`; Railway passes it to the build.
-
-### Cloudflare Workers (experimental)
-
-OpenStock can also run on [Cloudflare Workers](https://developers.cloudflare.com/workers/) through [vinext](https://github.com/cloudflare/vinext). The hosted site still runs on Vercel; Workers is for self-hosters who want it.
-
-1. Set the runtime variables as Worker secrets (`npx wrangler secret put MONGODB_URI`, and the same for `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `FINNHUB_API_KEY` and the email keys). `BETTER_AUTH_URL` is your Worker's URL. `NEXT_PUBLIC_*` values are read at build time, so set them before building.
-2. Allow Cloudflare's addresses in your database's network access (on Atlas, `0.0.0.0/0` with a strong password).
-3. Add `https://<your-worker>/api/auth/callback/google` and `.../github` to your OAuth apps if you use social sign-in.
-4. Build and deploy: `npm run build:vinext && npm run deploy:vinext`. `npm run dev:vinext` runs it locally on port 3001.
-
-Each request on Workers opens its own MongoDB connection and closes it when the response is done; Node, Docker and Vercel keep one shared connection.
 
 ### Vercel
 

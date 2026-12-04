@@ -6,6 +6,7 @@ import { getUserAlerts } from '@/lib/actions/alert.actions';
 import { alertsEnabled } from '@/lib/market-data';
 import { getNews, getWatchlistData } from '@/lib/actions/finnhub.actions';
 import { getWatchlistLists } from '@/lib/actions/watchlist-lists.actions';
+import { getDividendSnapshots } from '@/lib/actions/dividends.actions';
 import WatchlistTable from '@/components/watchlist/WatchlistTable';
 import AlertsPanel from '@/components/watchlist/AlertsPanel';
 import NewsList from '@/components/watchlist/NewsList';
@@ -29,7 +30,8 @@ const RowsSkeleton = ({ rows = 4 }: { rows?: number }) => (
 );
 
 async function Symbols({ symbols, lists }: { symbols: string[]; lists: { id: string; name: string }[] }) {
-    return <WatchlistTable initialRows={await getWatchlistData(symbols)} lists={lists} />;
+    const [rows, dividends] = await Promise.all([getWatchlistData(symbols), getDividendSnapshots(symbols)]);
+    return <WatchlistTable initialRows={rows} lists={lists} dividends={dividends} />;
 }
 
 async function News({ symbols }: { symbols: string[] }) {

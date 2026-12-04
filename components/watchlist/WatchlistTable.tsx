@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Bell, Search, Star } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { DividendYieldCell, NextExDateCell } from "./DividendCells";
+import type { DividendSnapshot } from "@/lib/dividends";
 import CreateAlertModal from "./CreateAlertModal";
 import AddToListMenu from "./AddToListMenu";
 import WatchlistButton from "@/components/WatchlistButton";
@@ -18,9 +20,11 @@ import type { getWatchlistData } from "@/lib/actions/finnhub.actions";
 type Row = Awaited<ReturnType<typeof getWatchlistData>>[number];
 const SUGGESTIONS = ['AAPL', 'NVDA', 'MSFT', 'TSLA', 'AMZN'];
 
-export default function WatchlistTable({ initialRows, lists = [] }: { initialRows: Row[]; lists?: { id: string; name: string }[] }) {
+export default function WatchlistTable({ initialRows, lists = [], dividends = {} }: { initialRows: Row[]; lists?: { id: string; name: string }[]; dividends?: Record<string, DividendSnapshot> }) {
     const t = useTranslations('WatchlistTableRow');
     const th = useTranslations('WatchlistTable.headers');
+    const tw = useTranslations('WatchlistTable');
+    const locale = useLocale();
     const [baseRows, setBaseRows] = useState(initialRows);
     const live = useLiveQuotes(baseRows.map((r) => r.symbol));
 
@@ -60,6 +64,8 @@ export default function WatchlistTable({ initialRows, lists = [] }: { initialRow
                         <th className="is-num @max-[560px]:hidden">{t('today')}</th>
                         <th className="is-num @max-[740px]:hidden">{th('change')}</th>
                         <th className="is-num @max-[660px]:hidden">{th('marketCap')}</th>
+                        <th className="is-num @max-[700px]:hidden">{th('dividendYield')}</th>
+                        <th className="is-num @max-[820px]:hidden">{th('nextExDate')}</th>
                         <th className="w-[88px] @max-[560px]:w-[120px]"><span className="sr-only">{th('action')}</span></th>
                     </tr>
                 </thead>
@@ -86,6 +92,8 @@ export default function WatchlistTable({ initialRows, lists = [] }: { initialRow
                             <td className="is-num @max-[560px]:hidden"><ChangePill value={row.price ? row.changePercent : null} /></td>
                             <td className="is-num text-muted-foreground @max-[740px]:hidden">{row.price ? `${row.change > 0 ? '+' : ''}${row.change.toFixed(2)}` : '—'}</td>
                             <td className="is-num text-muted-foreground @max-[660px]:hidden">{row.marketCap ? formatNumber(row.marketCap) : '—'}</td>
+                            <DividendYieldCell snapshot={dividends[row.symbol.toUpperCase()]} price={row.price} className="@max-[700px]:hidden" />
+                            <NextExDateCell snapshot={dividends[row.symbol.toUpperCase()]} locale={locale} estimatedHint={tw('estimatedHint')} className="@max-[820px]:hidden" />
                             <td>
                                 <div className="flex items-center justify-end gap-1">
                                     <AddToListMenu symbol={row.symbol} company={row.name} lists={lists} />

@@ -76,8 +76,10 @@ async function DividendYield({ symbol }: { symbol: string }) {
         <Panel
             title={t('dividendYieldTitle')}
             sub={dividendYield ? t('viaSource', { source: SOURCE_NAMES[dividendYield.source] }) : undefined}
+            // Sits beside Technicals and stretches to its height, so it reads as a tile rather than a strip over a hole
+            bodyClassName="flex flex-1 items-center justify-center p-6"
         >
-            <p className="num px-4 py-3 text-2xl font-semibold text-foreground">
+            <p className="num text-4xl font-semibold text-foreground">
                 {dividendYield ? `${dividendYield.value.toFixed(2)}%` : "—"}
             </p>
         </Panel>
@@ -118,7 +120,7 @@ async function Technicals({ symbol, tvSymbol, locale }: { symbol: string; tvSymb
 async function TechnicalsPanel({ tvSymbol, locale, loading }: { tvSymbol: string; locale: Locale; loading?: boolean }) {
     const t = await getTranslations('StockPage');
     return (
-        <Panel title={t('technicalsTitle')} sub={t('technicalsSub')}>
+        <Panel title={t('technicalsTitle')} sub={t('technicalsSub')} bodyClassName="flex-1">
             {loading ? (
                 <div style={{ height: 400 }} />
             ) : (
@@ -189,36 +191,36 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
                 <StockHeader symbol={symbol} />
             </Suspense>
 
-            {/* Three bands, each wide enough for what it holds: chart beside the compact technicals rail, then the two
-                text-heavy cards side by side (one spans the full width when the other has no data), then financials
-                beside the profile. Every band stacks on narrow screens. */}
+            {/* Bands, each wide enough for what it holds: the chart across the full width (a side rail beside it either
+                ran far below it or left a hole under it, depending on which cards had data), then dividends beside
+                technicals, then sentiment beside scored news, then the fundamentals. Two-card bands use auto-fit, so a
+                card without data leaves no empty track, and they stack on narrow screens. */}
             <div className="flex flex-col gap-4">
-                <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
-                    {isChartEmbeddable(tvSymbol) ? (
-                        <StockChart tvSymbol={tvSymbol} scriptUrl={`${scriptUrl}advanced-chart.js`} />
-                    ) : (
-                        // TradingView refuses this exchange's chart in embeds; say so instead of showing its error
-                        <Panel title={t('chartTitle')} sub={t('chartUnavailableSub')}>
-                            <div className="empty-state py-14">
-                                <span className="empty-icon"><CandlestickChart className="size-5" /></span>
-                                <h3>{t('chartUnavailableTitle')}</h3>
-                                <p className="max-w-80 text-[13px]">
-                                    {t('chartUnavailableBody', { exchange: tvSymbol.split(':')[0] })}
-                                </p>
-                                <a href={tradingViewSymbolUrl(tvSymbol)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-2">
-                                    {t('openOnTradingView')}
-                                </a>
-                            </div>
-                        </Panel>
-                    )}
-                    <div className="flex min-w-0 flex-col gap-4">
-                        <Suspense fallback={null}>
-                            <Dividends symbol={symbol} />
-                        </Suspense>
-                        <Suspense fallback={<TechnicalsPanel tvSymbol={tvSymbol} locale={locale} loading />}>
-                            <Technicals symbol={symbol} tvSymbol={tvSymbol} locale={locale} />
-                        </Suspense>
-                    </div>
+                {isChartEmbeddable(tvSymbol) ? (
+                    <StockChart tvSymbol={tvSymbol} scriptUrl={`${scriptUrl}advanced-chart.js`} />
+                ) : (
+                    // TradingView refuses this exchange's chart in embeds; say so instead of showing its error
+                    <Panel title={t('chartTitle')} sub={t('chartUnavailableSub')}>
+                        <div className="empty-state py-14">
+                            <span className="empty-icon"><CandlestickChart className="size-5" /></span>
+                            <h3>{t('chartUnavailableTitle')}</h3>
+                            <p className="max-w-80 text-[13px]">
+                                {t('chartUnavailableBody', { exchange: tvSymbol.split(':')[0] })}
+                            </p>
+                            <a href={tradingViewSymbolUrl(tvSymbol)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-2">
+                                {t('openOnTradingView')}
+                            </a>
+                        </div>
+                    </Panel>
+                )}
+
+                <div className="grid gap-4 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,380px),1fr))]">
+                    <Suspense fallback={null}>
+                        <Dividends symbol={symbol} />
+                    </Suspense>
+                    <Suspense fallback={<TechnicalsPanel tvSymbol={tvSymbol} locale={locale} loading />}>
+                        <Technicals symbol={symbol} tvSymbol={tvSymbol} locale={locale} />
+                    </Suspense>
                 </div>
 
                 {/* auto-fit drops the empty track, so a lone card (or none) leaves no gap */}

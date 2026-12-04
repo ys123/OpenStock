@@ -464,7 +464,7 @@
     "quotesTitle": "Notowania",
     "quotesSub": "Liderzy według grup · {market}",
     "storiesTitle": "Najważniejsze wiadomości",
-    "storiesSub": "Najnowsze na początku",
+    "storiesSub": "{kind, select, stock {Najpierw Twoja lista obserwowanych, potem nagłówki rynkowe} other {Najnowsze nagłówki}}",
     "sub": "{market} · {status, select, open {rynek otwarty} other {rynek zamknięty}} · {feed, select, live {dane na żywo} delayed {dane opóźnione} other {dane na koniec dnia}}",
     "pulseSubTradingView": "{feed, select, live {Notowania na żywo z TradingView} delayed {Opóźnione notowania z TradingView} other {Notowania na koniec dnia z TradingView}}"
   },
@@ -838,5 +838,14 @@
     "retryHint": "Lista „{list}” została utworzona — kliknij przycisk jeszcze raz, żeby ponowić dodanie {symbol}.",
     "retryAdd": "Ponów dodanie",
     "createAndAdd": "Utwórz i dodaj"
+  },
+  "TopStories": {
+    "watchlistGroup": "Twoja lista obserwowanych",
+    "marketGroup": "Nagłówki rynkowe",
+    "marketTag": "RYN",
+    "creditScored": "Wiadomości z listy oceniane 1–10 przez AlphAI · nagłówki z Finnhub",
+    "creditFinnhub": "Wiadomości z Finnhub",
+    "emptyTitle": "Brak wiadomości",
+    "emptyBody": "Źródła wiadomości nie odpowiedziały. Spróbuj za kilka minut."
   }
 }

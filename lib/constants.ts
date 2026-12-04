@@ -101,15 +101,6 @@ export const CRYPTO_HEATMAP_CONFIG = {
     isTransparent: true,
 };
 
-export const timelineConfig = (market: 'stock' | 'crypto' | 'forex', locale: Locale = 'en') => ({
-    displayMode: 'regular',
-    feedMode: 'market',
-    colorTheme: 'dark',
-    isTransparent: true,
-    locale: tvLocale(locale),
-    market,
-});
-
 export const symbolInfoConfig = (symbol: string, locale: Locale = 'en') => ({
     symbol,
     colorTheme: 'dark',

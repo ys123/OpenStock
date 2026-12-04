@@ -8,12 +8,13 @@ import IndexPulse, { PulseSkeleton } from "@/components/IndexPulse";
 import { LocalizedDataFreshness } from "@/components/DataFreshness";
 import MarketSwitcher from "@/components/MarketSwitcher";
 import YahooQuotesTable, { YahooMovers } from "@/components/YahooQuotes";
+import TopStories, { TopStoriesSkeleton } from "@/components/TopStories";
+import { getTopStories } from "@/lib/actions/news.actions";
 import {
     CRYPTO_HEATMAP_CONFIG,
     STOCK_HEATMAP_CONFIG,
     marketOverviewConfig,
     marketQuotesConfig,
-    timelineConfig,
 } from "@/lib/constants";
 import { MARKETS, MARKET_COOKIE, getMarket, isMarketOpen, marketForCountry } from "@/lib/markets";
 import { getSession } from "@/lib/better-auth/auth";
@@ -23,6 +24,10 @@ const scriptUrl = `https://s3.tradingview.com/external-embedding/embed-widget-`;
 
 type GroupKey = keyof Messages['Markets']['groups'];
 type FeedKey = keyof Messages['Markets']['feed'];
+
+async function Stories({ category }: { category: 'stock' | 'crypto' | 'forex' }) {
+    return <TopStories stories={await getTopStories(category).catch(() => ({ watchlist: [], market: [] }))} />;
+}
 
 // Widgets come from TradingView (live, no Finnhub quota) and render immediately; the tiles stream in.
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ market?: string }> }) {
@@ -100,8 +105,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                             <TradingViewWidget scriptUrl={`${scriptUrl}market-quotes.js`} config={marketQuotesConfig(groups, locale)} height={560} />
                         </Panel>
                     )}
-                    <Panel title={t('storiesTitle')} sub={t('storiesSub')} className={heatmap ? '' : 'xl:col-span-2'}>
-                        <TradingViewWidget scriptUrl={`${scriptUrl}timeline.js`} config={timelineConfig(market.news, locale)} height={560} />
+                    <Panel title={t('storiesTitle')} sub={t('storiesSub', { kind: market.news })} className={heatmap ? '' : 'xl:col-span-2'}>
+                        <Suspense fallback={<TopStoriesSkeleton />}>
+                            <Stories category={market.news} />
+                        </Suspense>
                     </Panel>
                 </div>
             </div>

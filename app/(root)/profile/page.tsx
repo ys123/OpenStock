@@ -73,7 +73,8 @@ export default async function ProfilePage() {
                 </div>
             </section>
 
-            <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
+            {/* Account: details on the left, sign-in and password on the right */}
+            <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
                 <Panel title={t('detailsTitle')} sub={t('detailsSub')}>
                     <ProfileForm
                         initial={{
@@ -104,15 +105,18 @@ export default async function ProfilePage() {
                             <PasswordForm />
                         </Panel>
                     )}
-
-                    <Panel id="broker-connection" title={t('brokerConnectionTitle')} sub={t('brokerConnectionSub')}>
-                        <BrokerConnectionCard status={marketDataStatus} ledger={ledgerSummary} />
-                    </Panel>
-
-                    <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')}>
-                        <ApiKeysCard status={apiKeyStatus} />
-                    </Panel>
                 </div>
+            </div>
+
+            {/* Data sources: their own full-width row, side by side on wide screens */}
+            <div className="grid items-start gap-3 xl:grid-cols-2">
+                <Panel id="broker-connection" title={t('brokerConnectionTitle')} sub={t('brokerConnectionSub')}>
+                    <BrokerConnectionCard status={marketDataStatus} ledger={ledgerSummary} />
+                </Panel>
+
+                <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')}>
+                    <ApiKeysCard status={apiKeyStatus} />
+                </Panel>
             </div>
         </>
     );

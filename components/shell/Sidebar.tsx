@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { LayoutDashboard, LogOut, Search, Star } from "lucide-react";
+import { BookOpen, LayoutDashboard, LogOut, Search, Star } from "lucide-react";
 import { openSearch } from "@/components/SearchCommand";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { signOut } from "@/lib/actions/auth.actions";
@@ -44,6 +44,9 @@ const Sidebar = ({ user, watchlist }: SidebarProps) => {
                 <Link href="/watchlist" className={cn('side-item', pathname === '/watchlist' && 'is-active')}>
                     <Star /> <span className="flex-1">{t('watchlist')}</span>
                     <span className="num text-xs text-faint">{watchlist.length}</span>
+                </Link>
+                <Link href="/ledger" className={cn('side-item', pathname === '/ledger' && 'is-active')}>
+                    <BookOpen /> {t('ledger')}
                 </Link>
             </nav>
 

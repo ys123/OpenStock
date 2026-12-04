@@ -74,8 +74,19 @@ export const calculateNewsDistribution = (symbolsCount: number) => {
 };
 
 // Check for required article fields
+// The URL becomes a link's href: only http(s), never javascript: or data:
+export const isHttpUrl = (value: unknown): boolean => {
+    if (typeof value !== 'string') return false;
+    try {
+        const { protocol } = new URL(value.trim());
+        return protocol === 'https:' || protocol === 'http:';
+    } catch {
+        return false;
+    }
+};
+
 export const validateArticle = (article: RawNewsArticle) =>
-    article.headline && article.summary && article.url && article.datetime;
+    Boolean(article.headline && article.summary && isHttpUrl(article.url) && article.datetime);
 
 // Get today's date string in YYYY-MM-DD format
 export const getTodayString = () => new Date().toISOString().split('T')[0];

@@ -127,3 +127,20 @@ describe('reconcile', () => {
         expect(r.positions).toContainEqual({ symbol: 'SCHD', ledger: 0, statement: 1, diff: -1 });
     });
 });
+
+describe('Schwab CSV: Action names that look like object keys', () => {
+    const csv = (action: string) => [
+        '"Date","Action","Symbol","Description","Quantity","Price","Fees & Comm","Amount"',
+        `"11/10/2026","${action}","QQQI","X","","","","$1.00"`,
+    ].join('\n');
+
+    it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])('treats "%s" as an unknown Action', (action) => {
+        const r = parseSchwabCsv(csv(action));
+        expect(r).toMatchObject({ ok: false, reason: 'unknown-actions', unknown: [{ action, count: 1 }] });
+    });
+
+    it('still uses the user\'s own rule for such a name', () => {
+        const r = parseSchwabCsv(csv('constructor'), { constructor: 'other' } as never);
+        expect(r.ok && r.rows[0]).toMatchObject({ kind: 'cash_flow', type: 'other' });
+    });
+});

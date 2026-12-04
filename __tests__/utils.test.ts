@@ -10,6 +10,8 @@ import {
     getChangeColorClass,
     calculateNewsDistribution,
     formatNumber,
+    isHttpUrl,
+    validateArticle,
 } from '@/lib/utils';
 
 describe('formatSymbolForTradingView', () => {
@@ -302,4 +304,19 @@ describe('qualifyTradingViewSymbol', () => {
     it('passes an empty symbol through', () => {
         expect(qualifyTradingViewSymbol('', 'NASDAQ')).toBe('');
     });
+});
+
+describe('validateArticle', () => {
+    const base = { id: 1, headline: 'H', summary: 'S', datetime: 1_700_000_000, url: 'https://example.com/a' };
+
+    it('accepts http(s) links', () => {
+        expect(validateArticle(base)).toBe(true);
+        expect(validateArticle({ ...base, url: 'http://example.com/a' })).toBe(true);
+    });
+
+    it.each(['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,<script>1</script>', 'vbscript:x', '/relative', 'not a url'])(
+        'rejects %s as a link target', (url) => {
+            expect(validateArticle({ ...base, url })).toBe(false);
+            expect(isHttpUrl(url)).toBe(false);
+        });
 });

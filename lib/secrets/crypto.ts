@@ -8,6 +8,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 export const KEY_VERSION = 1;
 const ALGORITHM = 'aes-256-gcm';
 const IV_BYTES = 12;
+const TAG_BYTES = 16;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 export type EncryptedSecret = { ciphertext: string; iv: string; authTag: string };
@@ -56,8 +57,11 @@ export function encryptSecret(plaintext: string, aad: string): EncryptedSecret {
 
 // Throws when the master key changed, the AAD differs or any part was altered.
 export function decryptSecret(secret: EncryptedSecret, aad: string): string {
-    const decipher = createDecipheriv(ALGORITHM, getMasterKey(), Buffer.from(secret.iv, 'base64'));
+    // A full 16-byte tag only: GCM would otherwise accept a truncated one, which is far easier to forge
+    const authTag = Buffer.from(secret.authTag, 'base64');
+    if (authTag.length !== TAG_BYTES) throw new Error('Invalid authentication tag');
+    const decipher = createDecipheriv(ALGORITHM, getMasterKey(), Buffer.from(secret.iv, 'base64'), { authTagLength: TAG_BYTES });
     decipher.setAAD(Buffer.from(aad, 'utf8'));
-    decipher.setAuthTag(Buffer.from(secret.authTag, 'base64'));
+    decipher.setAuthTag(authTag);
     return Buffer.concat([decipher.update(Buffer.from(secret.ciphertext, 'base64')), decipher.final()]).toString('utf8');
 }

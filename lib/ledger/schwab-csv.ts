@@ -63,7 +63,9 @@ export function parseSchwabCsv(text: string, rules: ActionRules = {}): SchwabPar
         const dates = parseSchwabDate(col(r, 'Date'));
         if (!dates) { skippedLines++; return; } // notes and "Transactions Total" lines
         const action = col(r, 'Action');
-        const kind = KNOWN_ACTIONS[action] ?? rules[action];
+        // Own keys only: an Action named "constructor" or "toString" must not resolve to Object.prototype
+        const kind = Object.hasOwn(KNOWN_ACTIONS, action) ? KNOWN_ACTIONS[action]
+            : Object.hasOwn(rules, action) ? rules[action] : undefined;
         if (!kind) {
             const u = unknown.get(action) ?? { count: 0, example: `${col(r, 'Date')} ${action} ${col(r, 'Symbol')} ${col(r, 'Amount')}`.trim() };
             u.count++;

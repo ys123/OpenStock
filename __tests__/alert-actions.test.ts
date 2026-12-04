@@ -39,7 +39,7 @@ describe('alert actions are scoped to the session user', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         requireUserId.mockResolvedValue('user-123');
-        findOneAndDelete.mockResolvedValue({ _id: 'alert-1', userId: 'user-123' });
+        findOneAndDelete.mockResolvedValue({ _id: 'aaaaaaaaaaaaaaaaaaaaaaaa', userId: 'user-123' });
         create.mockImplementation(async (doc: unknown) => doc);
     });
 
@@ -51,20 +51,20 @@ describe('alert actions are scoped to the session user', () => {
     });
 
     it('deletes the user’s own alert', async () => {
-        await expect(deleteAlert('alert-1')).resolves.toEqual({ success: true });
-        expect(findOneAndDelete).toHaveBeenCalledWith({ _id: 'alert-1', userId: 'user-123' });
+        await expect(deleteAlert('aaaaaaaaaaaaaaaaaaaaaaaa')).resolves.toEqual({ success: true });
+        expect(findOneAndDelete).toHaveBeenCalledWith({ _id: 'aaaaaaaaaaaaaaaaaaaaaaaa', userId: 'user-123' });
     });
 
     it('rejects signed-out calls before touching the database', async () => {
         requireUserId.mockRejectedValue(new Error('Unauthorized'));
-        await expect(deleteAlert('alert-1')).rejects.toThrow('Unauthorized');
+        await expect(deleteAlert('aaaaaaaaaaaaaaaaaaaaaaaa')).rejects.toThrow('Unauthorized');
         expect(findOneAndDelete).not.toHaveBeenCalled();
     });
 
     it('cannot delete another user’s alert: the query always carries the session user', async () => {
         findOneAndDelete.mockResolvedValue(null); // someone else's alert matches nothing
-        await deleteAlert('alert-of-someone-else');
-        expect(findOneAndDelete).toHaveBeenCalledWith({ _id: 'alert-of-someone-else', userId: 'user-123' });
+        await deleteAlert('bbbbbbbbbbbbbbbbbbbbbbbb');
+        expect(findOneAndDelete).toHaveBeenCalledWith({ _id: 'bbbbbbbbbbbbbbbbbbbbbbbb', userId: 'user-123' });
     });
 
     it('creates alerts for the session user, ignoring any userId sent by the client', async () => {

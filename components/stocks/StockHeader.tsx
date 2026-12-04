@@ -4,7 +4,10 @@ import WatchlistButton from "@/components/WatchlistButton";
 import CreateAlertModal from "@/components/watchlist/CreateAlertModal";
 import StockLivePrice from "@/components/stocks/StockLivePrice";
 import { isStockInWatchlist } from "@/lib/actions/watchlist.actions";
-import { getCompanyProfile, getLiveQuotes } from "@/lib/actions/finnhub.actions";
+import { getCompanyProfile, getLiveQuotes, isUsEtp } from "@/lib/actions/finnhub.actions";
+import { getEtfProfile } from "@/lib/actions/fundamentals.actions";
+import { formatCompactMoney } from "@/lib/actions/fundamentals.helpers";
+import { ETF_BASKET } from "@/lib/etf/basket";
 import { formatNumber, formatPrice, formatSymbolForTradingView, isChartEmbeddable } from "@/lib/utils";
 import { hasFinnhubQuotes } from "@/lib/markets";
 import { symbolInfoConfig } from "@/lib/constants";
@@ -59,6 +62,13 @@ async function TradingViewHeader({ symbol }: { symbol: string }) {
     );
 }
 
+// Finnhub has no market cap for a fund; its net assets (Alpha Vantage ETF_PROFILE, cached a week and shared with the
+// holdings band below) fill that slot instead. null for a stock, or without a key.
+async function getFundNetAssets(symbol: string): Promise<number | null> {
+    const isEtf = (ETF_BASKET as readonly string[]).includes(symbol) || await isUsEtp(symbol);
+    return isEtf ? (await getEtfProfile(symbol))?.netAssets ?? null : null;
+}
+
 export default async function StockHeader({ symbol }: { symbol: string }) {
     if (!hasFinnhubQuotes(symbol)) return <TradingViewHeader symbol={symbol} />;
 
@@ -69,6 +79,9 @@ export default async function StockHeader({ symbol }: { symbol: string }) {
         getTranslations('StockHeader'),
     ]);
     const quote = quotes[symbol];
+    const [netAssets, locale, te] = profile?.marketCapitalization
+        ? [null, null, null]
+        : await Promise.all([getFundNetAssets(symbol), getLocale(), getTranslations('EtfProfile')]);
 
     const currency = profile?.currency || 'USD';
     const company = profile?.name || symbol;
@@ -78,7 +91,9 @@ export default async function StockHeader({ symbol }: { symbol: string }) {
         { label: t('open'), icon: CalendarClock, value: money(quote?.o), hint: t('openHint') },
         { label: t('dayRange'), icon: MoveVertical, value: quote?.l && quote?.h ? `${money(quote.l)} – ${money(quote.h)}` : '—', hint: t('dayRangeHint') },
         { label: t('prevClose'), icon: Gauge, value: money(quote?.pc), hint: t('prevCloseHint') },
-        { label: t('marketCap'), icon: Landmark, value: profile?.marketCapitalization ? formatNumber(profile.marketCapitalization) : '—', hint: currency },
+        netAssets && te
+            ? { label: te('netAssets'), icon: Landmark, value: formatCompactMoney(netAssets, 'USD', locale ?? 'en'), hint: 'USD' }
+            : { label: t('marketCap'), icon: Landmark, value: profile?.marketCapitalization ? formatNumber(profile.marketCapitalization) : '—', hint: currency },
     ];
 
     return (

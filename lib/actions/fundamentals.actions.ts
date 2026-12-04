@@ -12,6 +12,7 @@ import {
     FINANCIAL_YEARS,
     TWELVE_DATA_URL,
     alphaVantageError,
+    alphaVantageEtfProfile,
     alphaVantageFinancials,
     alphaVantageTtmYield,
     businessQuantError,
@@ -20,6 +21,7 @@ import {
     twelveDataDividendYield,
     twelveDataError,
     twelveDataFinancials,
+    type EtfProfile,
     type Financials,
     type FundamentalsSource,
     type ProviderError,
@@ -52,10 +54,13 @@ const inFlight = new Map<string, Promise<Outcome>>();
 
 const fingerprint = (apiKey: string) => createHash('sha256').update(apiKey).digest('hex').slice(0, 8);
 
-function remember(key: string, outcome: Outcome) {
+// longTtlMs replaces the success and no-data TTLs for answers that change slowly (an ETF's holdings: weekly)
+function remember(key: string, outcome: Outcome, longTtlMs?: number) {
     cache.delete(key);
     if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
-    cache.set(key, { outcome, until: Date.now() + (outcome.ok ? SUCCESS_TTL_MS : FAILURE_TTL_MS[outcome.error]) });
+    const long = longTtlMs !== undefined && (outcome.ok || outcome.error === 'no-data');
+    const ttl = long ? longTtlMs : outcome.ok ? SUCCESS_TTL_MS : FAILURE_TTL_MS[outcome.error];
+    cache.set(key, { outcome, until: Date.now() + ttl });
 }
 
 let alphaVantageQueue: Promise<unknown> = Promise.resolve();
@@ -118,7 +123,7 @@ async function request(provider: Provider, apiKey: string, path: string, params:
 }
 
 // One cached, de-duplicated request
-async function fetchCached(provider: Provider, apiKey: string, path: string, params: Record<string, string>): Promise<Outcome> {
+async function fetchCached(provider: Provider, apiKey: string, path: string, params: Record<string, string>, longTtlMs?: number): Promise<Outcome> {
     const key = `${provider}:${fingerprint(apiKey)}:${path}:${new URLSearchParams(params).toString()}`;
     const hit = cache.get(key);
     if (hit && hit.until > Date.now()) return hit.outcome;
@@ -128,7 +133,7 @@ async function fetchCached(provider: Provider, apiKey: string, path: string, par
         ? spaced(() => request(provider, apiKey, path, params))
         : request(provider, apiKey, path, params)
     ).then((outcome) => {
-        remember(key, outcome);
+        remember(key, outcome, longTtlMs);
         return outcome;
     }).finally(() => inFlight.delete(key));
     inFlight.set(key, load);
@@ -212,6 +217,19 @@ export async function getFinancials(symbol: string): Promise<Financials | null> 
         if (financials) return financials;
     }
     return short;
+}
+
+// An ETF's facts, holdings and sectors move slowly; with 25 Alpha Vantage requests a day, one per fund per week
+const ETF_PROFILE_TTL_MS = 7 * 24 * 3600_000;
+
+// Alpha Vantage ETF_PROFILE (free plan): expense ratio, net assets, holdings incl. option legs, sector weights.
+// Only call it for symbols known to be ETFs: it answers {} for a stock, which would still spend a request.
+export async function getEtfProfile(symbol: string): Promise<EtfProfile | null> {
+    if (!hasFinnhubCompanyData(symbol)) return null;
+    const alphaVantageKey = await getApiKey('alphavantage');
+    if (!alphaVantageKey) return null;
+    const outcome = await fetchCached('alphavantage', alphaVantageKey, 'ETF_PROFILE', { symbol: symbol.toUpperCase() }, ETF_PROFILE_TTL_MS);
+    return outcome.ok ? alphaVantageEtfProfile(outcome.body) : null;
 }
 
 // Tests only

@@ -14,10 +14,12 @@ import {
 } from "@/lib/constants";
 import { getStockSentimentInsights } from '@/lib/actions/adanos.actions';
 import { getAlphaiTickerNews } from '@/lib/actions/alphai.actions';
-import { getTradingViewExchange } from '@/lib/actions/finnhub.actions';
-import { getDividendYield, getFinancials, hasFinancialsSource } from '@/lib/actions/fundamentals.actions';
+import { getTradingViewExchange, isUsEtp } from '@/lib/actions/finnhub.actions';
+import { getDividendYield, getEtfProfile, getFinancials, hasFinancialsSource } from '@/lib/actions/fundamentals.actions';
 import { SOURCE_NAMES } from '@/lib/actions/fundamentals.helpers';
 import FinancialsTable from "@/components/stocks/FinancialsTable";
+import { EtfFactsCard, EtfHoldingsCard } from "@/components/stocks/EtfProfileCards";
+import { ETF_BASKET } from '@/lib/etf/basket';
 import { hasFinnhubCompanyData } from '@/lib/markets';
 import { formatSymbolForTradingView, isChartEmbeddable, qualifyTradingViewSymbol, tradingViewSymbolUrl } from '@/lib/utils';
 import type { Locale } from '@/i18n/config';
@@ -108,6 +110,50 @@ async function TechnicalsPanel({ tvSymbol, locale, loading }: { tvSymbol: string
     );
 }
 
+// Third band. An ETF has no income statement and TradingView's profile shows dashes for one, so with Alpha Vantage
+// data it gets top holdings (incl. option legs) beside fund facts and sector weights; everything else, and an ETF
+// without that data, keeps Financials beside the Profile widget.
+async function FundamentalsBand({ symbol, tvSymbol, locale, loading }: { symbol: string; tvSymbol: string; locale: Locale; loading?: boolean }) {
+    const t = await getTranslations('StockPage');
+    const isEtf = !loading && ((ETF_BASKET as readonly string[]).includes(symbol) || await isUsEtp(symbol));
+    const etf = isEtf ? await getEtfProfile(symbol) : null;
+    if (etf) {
+        const e = await getTranslations('EtfProfile');
+        return (
+            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+                <Panel title={e('holdingsTitle')} sub={e('holdingsSub')}>
+                    <EtfHoldingsCard profile={etf} />
+                </Panel>
+                <Panel title={e('factsTitle')} sub={e('viaAlphaVantage')}>
+                    <EtfFactsCard profile={etf} />
+                </Panel>
+            </div>
+        );
+    }
+    return (
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+            {loading ? (
+                <Panel title={t('financialsTitle')} sub={t('financialsSub')}><div style={{ height: 500 }} /></Panel>
+            ) : (
+                <Suspense fallback={<Panel title={t('financialsTitle')} sub={t('financialsSub')}><div style={{ height: 500 }} /></Panel>}>
+                    <Financials symbol={symbol} tvSymbol={tvSymbol} locale={locale} />
+                </Suspense>
+            )}
+            <Panel title={t('profileTitle')} sub={t('profileSub')}>
+                {loading ? (
+                    <div style={{ height: 500 }} />
+                ) : (
+                    <TradingViewWidget
+                        scriptUrl={`${scriptUrl}symbol-profile.js`}
+                        config={COMPANY_PROFILE_WIDGET_CONFIG(tvSymbol, locale)}
+                        height={500}
+                    />
+                )}
+            </Panel>
+        </div>
+    );
+}
+
 // Charts come straight from TradingView (live, no quota); only the header waits on Finnhub, and it streams.
 export default async function StockDetails({ params }: StockDetailsPageProps) {
     const { symbol: rawSymbol } = await params;
@@ -163,18 +209,9 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
                     </Suspense>
                 </div>
 
-                <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
-                    <Suspense fallback={<Panel title={t('financialsTitle')} sub={t('financialsSub')}><div style={{ height: 500 }} /></Panel>}>
-                        <Financials symbol={symbol} tvSymbol={tvSymbol} locale={locale} />
-                    </Suspense>
-                    <Panel title={t('profileTitle')} sub={t('profileSub')}>
-                        <TradingViewWidget
-                            scriptUrl={`${scriptUrl}symbol-profile.js`}
-                            config={COMPANY_PROFILE_WIDGET_CONFIG(tvSymbol, locale)}
-                            height={500}
-                        />
-                    </Panel>
-                </div>
+                <Suspense fallback={<FundamentalsBand symbol={symbol} tvSymbol={tvSymbol} locale={locale} loading />}>
+                    <FundamentalsBand symbol={symbol} tvSymbol={tvSymbol} locale={locale} />
+                </Suspense>
             </div>
         </>
     );

@@ -1,0 +1,119 @@
+// The one order calculator (requirements §3.1, §3.2, §3.6, §10). The calculator page, /plan and the Agent all call
+// this module; nothing else does the arithmetic. Ported from the reference calculator (handoff calculator/index.html)
+// and checked against its test vectors. All money is integer cents; prices are cents too (P = 5010 for $50.10).
+
+export type ShareMode = 'whole' | 'frac' | 'amt';
+export type OrderFail = { ok: false; reason: 'empty' | 'whole' | 'frac'; cap: number };
+export type Order =
+    | { ok: true; mode: 'whole'; cap: number; L: number; n: number; nCap: number; tight: boolean; reserved: number; est: number }
+    | { ok: true; mode: 'frac'; cap: number; L: number; qh: number; reserved: number; est: number }   // qh = shares × 100
+    | { ok: true; mode: 'amt'; cap: number; L: number; amount: number; reserved: number; est: number };
+
+export const DEFAULT_MARKUP = 0.005;   // when there are fewer than 20 gaps
+export const MARKUP_MIN = 0.003;
+export const MARKUP_MAX = 0.015;
+export const TIGHTEN_FLOOR = 0.002;    // whole shares: a tightened limit is never below P × 1.002
+export const LADDER_WEIGHTS = [0.5, 0.3, 0.2] as const;
+export const LADDER_LOW_OFFSETS = [-0.01, -0.02] as const;
+
+/** Limit cap = floor(P × (1 + mk)), in cents. */
+export const capOf = (P: number, mk: number) => Math.floor(P * (1 + mk) + 1e-6);
+
+/** One order for C cents at reference P cents (§3.6). mMin is the whole-share tightening floor. */
+export function orderFor(C: number, P: number, mode: ShareMode, mk: number, mMin = TIGHTEN_FLOOR): Order | OrderFail {
+    const cap = capOf(P, mk);
+    if (!(C > 0) || !(P > 0)) return { ok: false, reason: 'empty', cap };
+    if (mode === 'amt') return { ok: true, mode, cap, L: cap, amount: C, reserved: C, est: C };
+    if (mode === 'frac') {
+        const qh = Math.floor((C * 100) / cap + 1e-9);
+        if (qh < 100) return { ok: false, reason: 'frac', cap };
+        return { ok: true, mode, cap, L: cap, qh, reserved: Math.ceil((qh * cap) / 100 - 1e-9), est: Math.round((qh * P) / 100) };
+    }
+    const nCap = Math.floor(C / cap);
+    const nMax = Math.floor(C / P);
+    let n = nCap;
+    let L = cap;
+    let tight = false;
+    if (nMax > nCap && nMax > 0) {
+        const fit = Math.floor(C / nMax);
+        if (fit >= Math.ceil(P * (1 + mMin) - 1e-6)) { n = nMax; L = fit; tight = true; }
+    }
+    if (n < 1) return { ok: false, reason: 'whole', cap };
+    return { ok: true, mode, cap, L, n, nCap, tight, reserved: n * L, est: n * P };
+}
+
+export type LegInfo = { leg: 1 | 2 | 3; offset: number; C: number };
+export type Ladder = { fallback: boolean; legs: ((Order | OrderFail) & LegInfo)[] };
+
+/** Optional floor ladder (§3.7): 50% at +mk, 30% at −1%, 20% at −2%. A later leg under 1 share merges into the leg
+ *  above; if leg 1 can't buy 1 share, the whole amount becomes one single order. */
+export function ladderFor(C: number, P: number, mode: ShareMode, mk: number, mMin = TIGHTEN_FLOOR): Ladder {
+    const offsets = [mk, LADDER_LOW_OFFSETS[0], LADDER_LOW_OFFSETS[1]];
+    const cs = [Math.floor(C * LADDER_WEIGHTS[0]), Math.floor(C * LADDER_WEIGHTS[1])];
+    cs.push(C - cs[0] - cs[1]);
+    const legs: (Order & LegInfo)[] = [];
+    for (let k = 2; k >= 1; k--) {
+        const Ck = cs[k];
+        const L = capOf(P, offsets[k]);
+        let o: Order | null = null;
+        if (mode === 'amt') o = Ck > 0 ? { ok: true, mode, L, cap: L, amount: Ck, reserved: Ck, est: Ck } : null;
+        else if (mode === 'frac') {
+            const qh = Math.floor((Ck * 100) / L + 1e-9);
+            o = qh >= 100 ? { ok: true, mode, L, cap: L, qh, reserved: Math.ceil((qh * L) / 100 - 1e-9), est: Math.round((qh * L) / 100) } : null;
+        } else {
+            const n = Math.floor(Ck / L);
+            o = n >= 1 ? { ok: true, mode, L, cap: L, n, nCap: n, tight: false, reserved: n * L, est: n * L } : null;
+        }
+        if (o) legs.unshift({ ...o, leg: (k + 1) as 2 | 3, offset: offsets[k], C: Ck });
+        else cs[k - 1] += Ck;
+    }
+    const first = orderFor(cs[0], P, mode, mk, mMin);
+    if (!first.ok) return { fallback: true, legs: [{ ...orderFor(C, P, mode, mk, mMin), leg: 1, offset: mk, C }] };
+    return { fallback: false, legs: [{ ...first, leg: 1, offset: mk, C: cs[0] }, ...legs] };
+}
+
+/** Limit markup from opening gaps (§3.1): gaps = open_t / close_{t−1} − 1, newest 60, sorted, index
+ *  floor(0.95 × (N − 1)), rounded up to 0.1%, clamped to 0.3%–1.5%. Fewer than 20 gaps → 0.5%. */
+export function markupFromGaps(gaps: readonly number[]): number {
+    if (gaps.length < 20) return DEFAULT_MARKUP;
+    const sorted = [...gaps].sort((a, b) => a - b);
+    const q = sorted[Math.floor(0.95 * (sorted.length - 1))];
+    const pct = Math.ceil(q * 1000 - 1e-9) / 10; // percent, one decimal
+    return Math.round(Math.min(MARKUP_MAX * 100, Math.max(MARKUP_MIN * 100, pct)) * 10) / 1000;
+}
+
+/** Opening gaps from daily bars (oldest first), ending at bar `lastIndex`, newest `max` of them. */
+export function gapsFromBars(bars: readonly { open: number; close: number }[], lastIndex = bars.length - 1, max = 60): number[] {
+    const gaps: number[] = [];
+    for (let i = lastIndex; i >= 1 && gaps.length < max; i--) {
+        if (bars[i].open > 0 && bars[i - 1].close > 0) gaps.push(bars[i].open / bars[i - 1].close - 1);
+    }
+    return gaps;
+}
+
+export type PlannedBuy = { date: string; index: number; count: number; amount: number };
+
+/** Monthly plan (§3.2): k = min(n, max(1, floor(M / cap))) buys so each can buy at least 1 share, the j-th on
+ *  dates[floor(j × n / k)], each floor(M / k) and the last one the remainder. cap = 0 (no price yet) keeps all n. */
+export function monthlyPlan(M: number, dates: readonly string[], cap: number): Record<string, PlannedBuy> {
+    const n = dates.length;
+    if (!n) return {};
+    const k = M > 0 && cap > 0 ? Math.max(1, Math.min(n, Math.floor(M / cap))) : n;
+    const base = Math.floor(M / k);
+    const out: Record<string, PlannedBuy> = {};
+    for (let j = 0; j < k; j++) {
+        const date = dates[Math.floor((j * n) / k)];
+        out[date] = { date, index: j + 1, count: k, amount: M > 0 ? (j === k - 1 ? M - base * (k - 1) : base) : 0 };
+    }
+    return out;
+}
+
+/** With a ledger: what this buy should spend = remaining cash ÷ remaining buys (the last one uses everything). */
+export const amountFromCash = (cashCents: number, remainingBuys: number) =>
+    remainingBuys <= 1 ? Math.max(0, cashCents) : Math.max(0, Math.floor(cashCents / remainingBuys));
+
+/** "Buy QQQI 3 Shares Limit 50.35 Day", one line per order, for pasting. */
+export function orderLine(symbol: string, o: Order, tif: 'Day' | 'GTC') {
+    const qty = o.mode === 'amt' ? (o.amount / 100).toFixed(2) : o.mode === 'frac' ? (o.qh / 100).toFixed(2) : String(o.n);
+    return `Buy ${symbol} ${qty} ${o.mode === 'amt' ? 'Dollars' : 'Shares'} Limit ${(o.L / 100).toFixed(2)} ${tif}`;
+}

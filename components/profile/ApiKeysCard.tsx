@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { Coins, Gauge, Landmark, LineChart, Newspaper, Sheet, TriangleAlert } from 'lucide-react';
+import { Coins, Gauge, Landmark, LineChart, Newspaper, Sheet, TriangleAlert, Waypoints } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import {
@@ -22,6 +22,7 @@ const PROVIDERS = {
     twelvedata: { name: 'Twelve Data', purposeKey: 'purposeTwelvedata', icon: Sheet },
     businessquant: { name: 'Business Quant', purposeKey: 'purposeBusinessquant', icon: Landmark },
     alphavantage: { name: 'Alpha Vantage', purposeKey: 'purposeAlphavantage', icon: Coins },
+    tiingo: { name: 'Tiingo', purposeKey: 'purposeTiingo', icon: Waypoints },
 } as const;
 
 type Mode = { provider: ApiKeyProviderStatus['provider']; action: 'save' | 'remove' } | null;

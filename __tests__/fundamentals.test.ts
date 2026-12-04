@@ -26,6 +26,7 @@ import {
     twelveDataFinancials,
 } from '@/lib/actions/fundamentals.helpers';
 import { getDividendYield, getFinancials, resetFundamentalsCache } from '@/lib/actions/fundamentals.actions';
+import { resetTiingoState } from '@/lib/market/tiingo';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -208,6 +209,7 @@ describe('getDividendYield', () => {
 
     beforeEach(async () => {
         await resetFundamentalsCache();
+        await resetTiingoState();
         h.keys = { twelvedata: '', businessquant: '', alphavantage: '' };
         h.finnhubYield = null;
         h.price = 50;
@@ -268,6 +270,19 @@ describe('getDividendYield', () => {
         expect(url).toBe('https://data.businessquant.com/dividends?ticker=KO');
         expect(init.headers).toEqual({ 'X-API-Key': 'bq-key-12345' });
         expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('uses Tiingo\'s daily dividends before Alpha Vantage, with the key in a header', async () => {
+        h.keys = { tiingo: 'ti-key-12345', alphavantage: 'av-key-12345' };
+        const day = (date: string, close: number, divCash = 0) => ({ date: `${date}T00:00:00.000Z`, open: close, close, divCash });
+        fetchMock.mockImplementation(async () => json([day('2026-03-13', 60, 0.51), day('2026-06-13', 61, 0.51), day('2026-09-12', 62, 0.52), day('2026-11-28', 63, 0.52), day('2026-12-02', 64)]));
+        const result = await getDividendYield('KO');
+        expect(result?.source).toBe('tiingo');
+        expect(result?.value).toBeCloseTo((2.06 / 64) * 100, 6);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toBe('https://api.tiingo.com/tiingo/daily/KO/prices?startDate=2025-10-29');
+        expect(init.headers).toMatchObject({ Authorization: 'Token ti-key-12345' });
     });
 
     it('moves on to Alpha Vantage when Business Quant refuses the key', async () => {

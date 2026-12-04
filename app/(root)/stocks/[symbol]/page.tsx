@@ -20,6 +20,9 @@ import { SOURCE_NAMES } from '@/lib/actions/fundamentals.helpers';
 import FinancialsTable from "@/components/stocks/FinancialsTable";
 import { EtfFactsCard, EtfHoldingsCard } from "@/components/stocks/EtfProfileCards";
 import { ETF_BASKET } from '@/lib/etf/basket';
+import DividendsCard from "@/components/stocks/DividendsCard";
+import { getDividendSummary } from '@/lib/actions/dividends.actions';
+import { isYahooSymbol } from '@/lib/yahoo';
 import { hasFinnhubCompanyData } from '@/lib/markets';
 import { formatSymbolForTradingView, isChartEmbeddable, qualifyTradingViewSymbol, tradingViewSymbolUrl } from '@/lib/utils';
 import type { Locale } from '@/i18n/config';
@@ -46,8 +49,27 @@ async function AlphaiNews({ symbol }: { symbol: string }) {
     );
 }
 
+// Payout history from Yahoo, else Tiingo (pay dates and declared dividends from Business Quant when a key is set); the old
+// single yield figure from the key providers only when neither answers.
+async function Dividends({ symbol }: { symbol: string }) {
+    // Outside the US and the Yahoo-priced exchanges we can't tell "no dividend" from "no data", so show nothing
+    if (!hasFinnhubCompanyData(symbol) && !isYahooSymbol(symbol)) return null;
+    const [summary, t] = await Promise.all([getDividendSummary(symbol), getTranslations('StockPage')]);
+    if (!summary) return <DividendYield symbol={symbol} />;
+    const source = summary.source === 'yahoo' ? 'Yahoo Finance' : SOURCE_NAMES[summary.source];
+    const sub = summary.check
+        ? summary.check.agrees
+            ? t('dividendsChecked', { source })
+            : t('dividendsMismatch', { source, amount: summary.check.ttmAmount.toFixed(2) })
+        : t('viaSource', { source });
+    return (
+        <Panel title={t('dividendsTitle')} sub={sub}>
+            <DividendsCard summary={summary} />
+        </Panel>
+    );
+}
+
 async function DividendYield({ symbol }: { symbol: string }) {
-    // Outside the US we can't tell "no dividend" from "no data", so show nothing rather than a misleading dash
     if (!hasFinnhubCompanyData(symbol)) return null;
     const [dividendYield, t] = await Promise.all([getDividendYield(symbol), getTranslations('StockPage')]);
     return (
@@ -191,7 +213,7 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
                     )}
                     <div className="flex min-w-0 flex-col gap-4">
                         <Suspense fallback={null}>
-                            <DividendYield symbol={symbol} />
+                            <Dividends symbol={symbol} />
                         </Suspense>
                         <Suspense fallback={<TechnicalsPanel tvSymbol={tvSymbol} locale={locale} loading />}>
                             <Technicals symbol={symbol} tvSymbol={tvSymbol} locale={locale} />

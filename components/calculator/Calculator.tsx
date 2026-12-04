@@ -250,7 +250,7 @@ export default function Calculator() {
                 ) : null}
                 <p className="flex flex-wrap items-center gap-2 text-faint" aria-live="polite">
                     {manual ? t('sourceManual', { symbol: sym }) : r === 'loading' ? t('sourceLoading', { symbol: sym }) : fetched
-                        ? t('source', { symbol: sym, date: fmt(fetched.date, { month: 'numeric', day: 'numeric' }), markup: (fetched.markup * 100).toFixed(1), source: fetched.source === 'yahoo' ? 'Yahoo' : 'Twelve Data' })
+                        ? t('source', { symbol: sym, date: fmt(fetched.date, { month: 'numeric', day: 'numeric' }), markup: (fetched.markup * 100).toFixed(1), source: { yahoo: 'Yahoo', tiingo: 'Tiingo', twelvedata: 'Twelve Data' }[fetched.source] })
                         : t('sourceFailed', { symbol: sym })}
                     <button type="button" className="btn btn-ghost h-7" onClick={() => { const m = { ...st.manual }; delete m[sym]; update({ manual: m }); load1(sym); }}>
                         <RefreshCw className="size-3.5" /> {t('refresh')}

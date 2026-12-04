@@ -81,8 +81,11 @@
       "price": "Price",
       "change": "Change",
       "marketCap": "Market cap",
-      "action": "Actions"
-    }
+      "action": "Actions",
+      "dividendYield": "Yield",
+      "nextExDate": "Next ex-div"
+    },
+    "estimatedHint": "Estimated, not declared yet"
   },
   "AuthLayout": {
     "testimonialQuote": "“For me, OpenStock isn’t just another stock app. It’s about giving people clarity and control in the market, without barriers or subscriptions.”",
@@ -199,8 +202,7 @@
   "LedgerPage": {
     "metaTitle": "Ledger",
     "holdingsTitle": "Holdings and cash",
-    "holdingsSub": "Worked out from every fill and cash movement below, never stored",
-    "sharesCount": "{qty} shares",
+    "holdingsSub": "Value at the latest price, average cost, and distributions after withholding",
     "cash": "Cash",
     "reconcileTitle": "Check against Schwab",
     "reconcileSub": "Latest statement: {date}",
@@ -264,7 +266,24 @@
     "asOfDate": "as of {date}",
     "buy": "Buy",
     "sell": "Sell",
-    "manual": "manual"
+    "manual": "manual",
+    "value": {
+      "price": "Price",
+      "marketValue": "Market value",
+      "cost": "Cost",
+      "avg": "avg {price}",
+      "unrealized": "Unrealized",
+      "distributions": "Distributions (net)",
+      "grossTax": "{gross} − {tax} tax",
+      "total": "Total",
+      "accountValue": "Account value",
+      "deposits": "Money put in",
+      "totalGain": "Total gain",
+      "realized": "Realized (sells)",
+      "withholding": "Tax withheld",
+      "noPrice": "No price right now for {symbols}: market value and gain are left blank.",
+      "delayedHint": "Last daily close from Yahoo (no live quote)."
+    }
   },
   "Calculator": {
     "metaTitle": "Calculator",
@@ -355,7 +374,7 @@
     "marketDataHow": "Yahoo Finance daily chart · checked {time}",
     "lastBar": "{date} · close {close} · {bars} bars",
     "noHistory": "No history",
-    "unreachable": "Couldn't reach Yahoo",
+    "unreachable": "Couldn't reach Yahoo or Tiingo",
     "okCount": "{ok}/{total} OK",
     "twelveDataHow": "Previous close for the order card. Set the key under API keys.",
     "keyUser": "Your key",
@@ -364,7 +383,9 @@
     "lastImported": "Imported {time}",
     "reconciledOk": "Matches Schwab",
     "reconciledBad": "Doesn't match Schwab",
-    "goImport": "Open ledger"
+    "goImport": "Open ledger",
+    "viaTiingo": "via Tiingo",
+    "tiingoHow": "Daily bars and quotes when Yahoo or Finnhub can't be reached. Set the key under API keys."
   },
   "ProfileForm": {
     "nameLabel": "Name",
@@ -425,7 +446,8 @@
     "noMasterKey": "The server has no SECRETS_ENCRYPTION_KEY, so keys can't be saved.",
     "purposeTwelvedata": "Dividend yield and financials (Pro plan)",
     "purposeBusinessquant": "Dividend yield (ETFs too) and financials, free plan: 2 years",
-    "purposeAlphavantage": "Dividend yield and financials"
+    "purposeAlphavantage": "Dividend yield and financials",
+    "purposeTiingo": "Fallback for daily prices, quotes and dividend yield (free: 50 requests an hour)"
   },
   "Dashboard": {
     "title": "Markets",
@@ -602,7 +624,30 @@
     "operatingIncome": "Operating income",
     "netIncome": "Net income",
     "netMargin": "Net margin",
-    "epsDiluted": "EPS (diluted)"
+    "epsDiluted": "EPS (diluted)",
+    "dividendsTitle": "Dividends",
+    "dividendsChecked": "via {source} · matches Business Quant",
+    "dividendsMismatch": "via {source} · Business Quant says ${amount} over 12 months",
+    "ttmYield": "TTM yield",
+    "forwardYield": "Forward",
+    "forwardHint": "Latest payout × payouts a year, over today's price",
+    "ttmPaid": "Paid, last 12 months",
+    "frequency": "Frequency",
+    "freqWeekly": "Weekly",
+    "freqMonthly": "Monthly",
+    "freqQuarterly": "Quarterly",
+    "freqSemiAnnual": "Twice a year",
+    "freqAnnual": "Yearly",
+    "lastExDate": "Last ex-date",
+    "paidOn": "paid {date}",
+    "nextExDate": "Next ex-date",
+    "nextExEstimated": "≈ {date}",
+    "estimatedHint": "Estimated, not declared yet",
+    "historyExDate": "Ex-date",
+    "historyPayDate": "Paid",
+    "historyAmount": "Amount",
+    "noDividends": "No dividends paid in the last five years.",
+    "payDatesHint": "Pay dates need a Business Quant key (Profile → API keys)."
   },
   "StockHeader": {
     "quoteViaYahoo": "delayed quote via Yahoo Finance",

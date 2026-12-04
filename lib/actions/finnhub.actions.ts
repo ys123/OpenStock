@@ -8,6 +8,7 @@ import { hasFinnhubCompanyData, hasFinnhubQuotes } from '@/lib/markets';
 import { getYahooDailyQuotes } from '@/lib/actions/yahoo.actions';
 import { isYahooSymbol } from '@/lib/yahoo';
 import { getSession } from '@/lib/better-auth/auth';
+import { getTiingoQuotes } from '@/lib/market/tiingo';
 import { getTranslations } from 'next-intl/server';
 
 const FINNHUB_BASE_URL = 'https://finnhub.io/api/v1';
@@ -195,7 +196,11 @@ export async function getQuote(symbol: string, revalidateSeconds = 0) {
 export async function getLiveQuotes(symbols: string[]) {
     // Symbols the free plan can't price are skipped instead of spending a request on a 403
     const quotes = await Promise.all(symbols.map((s) => (hasFinnhubQuotes(s) ? getQuote(s, LIVE_QUOTE_TTL) : null)));
-    return Object.fromEntries(symbols.map((s, i) => [s, quotes[i]?.c ? quotes[i] : null]));
+    // US symbols Finnhub couldn't price (an outage, a spent quota) get Tiingo's IEX quote when a key is set:
+    // one request for all of them, cached ten minutes
+    const missing = symbols.filter((s, i) => !quotes[i]?.c && hasFinnhubCompanyData(s));
+    const tiingo: Record<string, FinnhubQuote> = missing.length ? await getTiingoQuotes(missing).catch(() => ({})) : {};
+    return Object.fromEntries(symbols.map((s, i) => [s, quotes[i]?.c ? quotes[i] : (tiingo[s] ?? null)]));
 }
 
 export async function getCompanyProfile(symbol: string) {

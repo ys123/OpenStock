@@ -81,8 +81,11 @@
       "price": "Cena",
       "change": "Zmiana",
       "marketCap": "Kapitalizacja rynkowa",
-      "action": "Działania"
-    }
+      "action": "Działania",
+      "dividendYield": "Stopa dyw.",
+      "nextExDate": "Nast. odcięcie"
+    },
+    "estimatedHint": "Szacunek, jeszcze nie ogłoszono"
   },
   "AuthLayout": {
     "testimonialQuote": "„Dla mnie OpenStock to nie tylko kolejna aplikacja giełdowa. Chodzi o to, żeby dać ludziom przejrzystość i kontrolę na rynku, bez żadnych barier ani abonamentów.”",
@@ -199,8 +202,7 @@
   "LedgerPage": {
     "metaTitle": "Księga",
     "holdingsTitle": "Pozycje i gotówka",
-    "holdingsSub": "Wyliczane z każdej transakcji i ruchu gotówki poniżej, nigdy nie zapisywane",
-    "sharesCount": "{qty} akcji",
+    "holdingsSub": "Wartość po ostatniej cenie, średni koszt i dywidendy po podatku",
     "cash": "Gotówka",
     "reconcileTitle": "Porównanie ze Schwab",
     "reconcileSub": "Ostatni wyciąg: {date}",
@@ -264,7 +266,24 @@
     "asOfDate": "na dzień {date}",
     "buy": "Kupno",
     "sell": "Sprzedaż",
-    "manual": "ręcznie"
+    "manual": "ręcznie",
+    "value": {
+      "price": "Cena",
+      "marketValue": "Wartość rynkowa",
+      "cost": "Koszt",
+      "avg": "śr. {price}",
+      "unrealized": "Niezrealizowany zysk",
+      "distributions": "Dywidendy (netto)",
+      "grossTax": "{gross} − {tax} podatku",
+      "total": "Razem",
+      "accountValue": "Wartość konta",
+      "deposits": "Wpłacone środki",
+      "totalGain": "Zysk łącznie",
+      "realized": "Zrealizowany (sprzedaż)",
+      "withholding": "Pobrany podatek",
+      "noPrice": "Brak bieżącej ceny dla {symbols}: wartość i zysk pozostają puste.",
+      "delayedHint": "Ostatnie zamknięcie dzienne z Yahoo (brak notowania na żywo)."
+    }
   },
   "Calculator": {
     "metaTitle": "Kalkulator",
@@ -355,7 +374,7 @@
     "marketDataHow": "Dzienny wykres Yahoo Finance · sprawdzono {time}",
     "lastBar": "{date} · zamknięcie {close} · {bars} sesji",
     "noHistory": "Brak historii",
-    "unreachable": "Brak połączenia z Yahoo",
+    "unreachable": "Brak połączenia z Yahoo i Tiingo",
     "okCount": "{ok}/{total} OK",
     "twelveDataHow": "Poprzednie zamknięcie dla karty zlecenia. Klucz ustawisz w kluczach API.",
     "keyUser": "Twój klucz",
@@ -364,7 +383,9 @@
     "lastImported": "Zaimportowano {time}",
     "reconciledOk": "Zgodne ze Schwab",
     "reconciledBad": "Niezgodne ze Schwab",
-    "goImport": "Otwórz księgę"
+    "goImport": "Otwórz księgę",
+    "viaTiingo": "przez Tiingo",
+    "tiingoHow": "Notowania dzienne i kursy, gdy Yahoo lub Finnhub są niedostępne. Klucz ustawisz w Klucze API."
   },
   "ProfileForm": {
     "nameLabel": "Imię",
@@ -425,7 +446,8 @@
     "noMasterKey": "Serwer nie ma SECRETS_ENCRYPTION_KEY, więc nie można zapisywać kluczy.",
     "purposeTwelvedata": "Stopa dywidendy i finanse (plan Pro)",
     "purposeBusinessquant": "Stopa dywidendy (także ETF) i finanse, plan darmowy: 2 lata",
-    "purposeAlphavantage": "Stopa dywidendy i finanse"
+    "purposeAlphavantage": "Stopa dywidendy i finanse",
+    "purposeTiingo": "Zapasowe ceny dzienne, kursy i stopa dywidendy (darmowy: 50 zapytań na godzinę)"
   },
   "Dashboard": {
     "title": "Rynki",
@@ -602,7 +624,30 @@
     "operatingIncome": "Zysk operacyjny",
     "netIncome": "Zysk netto",
     "netMargin": "Marża netto",
-    "epsDiluted": "EPS (rozwodniony)"
+    "epsDiluted": "EPS (rozwodniony)",
+    "dividendsTitle": "Dywidendy",
+    "dividendsChecked": "przez {source} · zgodne z Business Quant",
+    "dividendsMismatch": "przez {source} · Business Quant podaje ${amount} za 12 miesięcy",
+    "ttmYield": "Stopa TTM",
+    "forwardYield": "Prognoza",
+    "forwardHint": "Ostatnia wypłata × liczba wypłat w roku, do dzisiejszej ceny",
+    "ttmPaid": "Wypłacono w 12 mies.",
+    "frequency": "Częstotliwość",
+    "freqWeekly": "Co tydzień",
+    "freqMonthly": "Co miesiąc",
+    "freqQuarterly": "Co kwartał",
+    "freqSemiAnnual": "Dwa razy w roku",
+    "freqAnnual": "Raz w roku",
+    "lastExDate": "Ostatni dzień odcięcia",
+    "paidOn": "wypłata {date}",
+    "nextExDate": "Następny dzień odcięcia",
+    "nextExEstimated": "≈ {date}",
+    "estimatedHint": "Szacunek, jeszcze nie ogłoszono",
+    "historyExDate": "Odcięcie",
+    "historyPayDate": "Wypłata",
+    "historyAmount": "Kwota",
+    "noDividends": "Brak dywidend w ostatnich pięciu latach.",
+    "payDatesHint": "Daty wypłat wymagają klucza Business Quant (Profil → Klucze API)."
   },
   "StockHeader": {
     "quoteViaYahoo": "opóźnione notowania z serwisu Yahoo Finance",

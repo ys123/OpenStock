@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { getApiKey } from '@/lib/secrets/api-keys';
 import { getQuote, getStockMetrics } from '@/lib/actions/finnhub.actions';
 import { hasFinnhubCompanyData } from '@/lib/markets';
+import { getTiingoDividendYield } from '@/lib/market/tiingo';
 import {
     ALPHA_VANTAGE_URL,
     BUSINESS_QUANT_URL,
@@ -169,6 +170,10 @@ export async function getDividendYield(symbol: string): Promise<DividendYield | 
         if (value !== null) return { value, source: 'businessquant' };
     }
 
+    // Tiingo's daily prices carry each ex-date's cash; its own cache and hourly budget (lib/market/tiingo.ts)
+    const tiingo = await getTiingoDividendYield(upper);
+    if (tiingo !== null) return { value: tiingo, source: 'tiingo' };
+
     const alphaVantageKey = await getApiKey('alphavantage');
     if (alphaVantageKey) {
         const [outcome, quote] = await Promise.all([
@@ -237,4 +242,14 @@ export async function resetFundamentalsCache() {
     cache.clear();
     inFlight.clear();
     alphaVantageQueue = Promise.resolve();
+}
+
+// Business Quant /dividends as it answered (pay dates and declared dividends for the last year), for the dividends
+// card; shares the cache with getDividendYield's request. null without a key or on any failure.
+export async function getBusinessQuantDividends(symbol: string): Promise<unknown | null> {
+    if (!hasFinnhubCompanyData(symbol)) return null;
+    const apiKey = await getApiKey('businessquant');
+    if (!apiKey) return null;
+    const outcome = await fetchCached('businessquant', apiKey, 'dividends', { ticker: symbol.toUpperCase() });
+    return outcome.ok ? outcome.body : null;
 }

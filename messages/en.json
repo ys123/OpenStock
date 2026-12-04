@@ -199,8 +199,7 @@
   "LedgerPage": {
     "metaTitle": "Ledger",
     "holdingsTitle": "Holdings and cash",
-    "holdingsSub": "Worked out from every fill and cash movement below, never stored",
-    "sharesCount": "{qty} shares",
+    "holdingsSub": "Value at the latest price, average cost, and distributions after withholding",
     "cash": "Cash",
     "reconcileTitle": "Check against Schwab",
     "reconcileSub": "Latest statement: {date}",
@@ -264,7 +263,24 @@
     "asOfDate": "as of {date}",
     "buy": "Buy",
     "sell": "Sell",
-    "manual": "manual"
+    "manual": "manual",
+    "value": {
+      "price": "Price",
+      "marketValue": "Market value",
+      "cost": "Cost",
+      "avg": "avg {price}",
+      "unrealized": "Unrealized",
+      "distributions": "Distributions (net)",
+      "grossTax": "{gross} − {tax} tax",
+      "total": "Total",
+      "accountValue": "Account value",
+      "deposits": "Money put in",
+      "totalGain": "Total gain",
+      "realized": "Realized (sells)",
+      "withholding": "Tax withheld",
+      "noPrice": "No price right now for {symbols}: market value and gain are left blank.",
+      "delayedHint": "Last daily close from Yahoo (no live quote)."
+    }
   },
   "Calculator": {
     "metaTitle": "Calculator",

@@ -1,0 +1,136 @@
+// What the ledger is worth: per holding market value, cost basis, unrealized and realized gain, and the
+// distributions each ETF has paid net of US withholding. Money stays in integer cents; a price is a plain number.
+//
+// Cost basis is average cost: a buy adds what it cost in cash (fees included), a sell takes out the same share of
+// the cost as of the shares sold. Withholding is any cash movement whose Action names it (Schwab writes
+// "NRA Tax Adj"); a positive adjustment (a refund) counts against it.
+
+import { roundQty } from '@/lib/ledger/money';
+
+export type ValueEntry = {
+    kind: 'fill' | 'cash_flow';
+    postedDate: string;
+    effectiveDate: string;
+    amountCents: number;
+    action: string;
+    symbol?: string;
+    qty?: number;
+    type?: string; // cash_flow only: deposit | distribution | other
+};
+
+export type PositionValue = {
+    symbol: string;
+    qty: number;
+    costCents: number;
+    price: number | null;
+    marketValueCents: number | null;
+    unrealizedCents: number | null;
+    unrealizedPct: number | null; // of cost, e.g. 0.0123 = 1.23 %
+    realizedCents: number;
+    distributionsGrossCents: number;
+    withholdingCents: number;   // negative: what was held back
+    distributionsNetCents: number;
+};
+
+export type LedgerValue = {
+    positions: PositionValue[]; // held now, then closed positions that still have realized gain or distributions
+    cashCents: number;
+    depositsCents: number;      // net money put in (deposits minus withdrawals)
+    totals: {
+        costCents: number;
+        marketValueCents: number | null;  // null when a held symbol has no price
+        unrealizedCents: number | null;
+        realizedCents: number;
+        distributionsGrossCents: number;
+        withholdingCents: number;
+        distributionsNetCents: number;
+        accountValueCents: number | null; // market value + cash
+        totalGainCents: number | null;    // account value − net deposits
+    };
+    missingPrices: string[];
+};
+
+export const isWithholding = (action: string) => /\bNRA\b|withholding|foreign tax/i.test(action);
+
+const byDate = (a: ValueEntry, b: ValueEntry) =>
+    a.effectiveDate.localeCompare(b.effectiveDate) || a.postedDate.localeCompare(b.postedDate)
+    // same day: buys before sells so a same-day round trip never sells from zero
+    || Math.sign((b.qty ?? 0) - (a.qty ?? 0));
+
+type Acc = { qty: number; costCents: number; realizedCents: number; gross: number; tax: number };
+
+export function valueLedger(entries: readonly ValueEntry[], prices: Readonly<Record<string, number | null | undefined>>): LedgerValue {
+    const acc = new Map<string, Acc>();
+    const get = (s: string) => {
+        let a = acc.get(s);
+        if (!a) acc.set(s, (a = { qty: 0, costCents: 0, realizedCents: 0, gross: 0, tax: 0 }));
+        return a;
+    };
+    let cashCents = 0;
+    let depositsCents = 0;
+
+    for (const e of [...entries].sort(byDate)) {
+        cashCents += e.amountCents;
+        const symbol = (e.symbol ?? '').toUpperCase();
+        if (e.kind === 'fill') {
+            if (!symbol || !e.qty) continue;
+            const a = get(symbol);
+            if (e.qty > 0) {
+                a.qty = roundQty(a.qty + e.qty);
+                a.costCents += -e.amountCents;
+            } else {
+                const sold = Math.min(-e.qty, a.qty);
+                const removed = a.qty > 0 ? Math.round((a.costCents * sold) / a.qty) : 0;
+                a.qty = roundQty(a.qty - sold);
+                a.costCents = a.qty === 0 ? 0 : a.costCents - removed;
+                a.realizedCents += e.amountCents - removed;
+            }
+        } else if (e.type === 'deposit') {
+            depositsCents += e.amountCents;
+        } else if (e.type === 'distribution' && symbol) {
+            get(symbol).gross += e.amountCents;
+        } else if (symbol && isWithholding(e.action)) {
+            get(symbol).tax += e.amountCents;
+        }
+    }
+
+    const missingPrices: string[] = [];
+    const positions: PositionValue[] = [...acc.entries()]
+        .filter(([, a]) => a.qty !== 0 || a.realizedCents !== 0 || a.gross !== 0 || a.tax !== 0)
+        .map(([symbol, a]) => {
+            const p = prices[symbol];
+            const price = typeof p === 'number' && Number.isFinite(p) && p > 0 ? p : null;
+            if (a.qty !== 0 && price === null) missingPrices.push(symbol);
+            const marketValueCents = a.qty === 0 ? 0 : price === null ? null : Math.round(a.qty * price * 100);
+            const unrealizedCents = marketValueCents === null ? null : marketValueCents - a.costCents;
+            return {
+                symbol, qty: a.qty, costCents: a.costCents, price, marketValueCents, unrealizedCents,
+                unrealizedPct: unrealizedCents !== null && a.costCents > 0 ? unrealizedCents / a.costCents : null,
+                realizedCents: a.realizedCents,
+                distributionsGrossCents: a.gross, withholdingCents: a.tax, distributionsNetCents: a.gross + a.tax,
+            };
+        })
+        .sort((x, y) => Number(y.qty !== 0) - Number(x.qty !== 0) || x.symbol.localeCompare(y.symbol));
+
+    const sum = (f: (p: PositionValue) => number) => positions.reduce((s, p) => s + f(p), 0);
+    const marketValueCents = missingPrices.length ? null : sum((p) => p.marketValueCents ?? 0);
+    const costCents = sum((p) => p.costCents);
+    const accountValueCents = marketValueCents === null ? null : marketValueCents + cashCents;
+    return {
+        positions,
+        cashCents,
+        depositsCents,
+        totals: {
+            costCents,
+            marketValueCents,
+            unrealizedCents: marketValueCents === null ? null : marketValueCents - costCents,
+            realizedCents: sum((p) => p.realizedCents),
+            distributionsGrossCents: sum((p) => p.distributionsGrossCents),
+            withholdingCents: sum((p) => p.withholdingCents),
+            distributionsNetCents: sum((p) => p.distributionsNetCents),
+            accountValueCents,
+            totalGainCents: accountValueCents === null ? null : accountValueCents - depositsCents,
+        },
+        missingPrices,
+    };
+}

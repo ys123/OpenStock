@@ -4,9 +4,12 @@ import LedgerImport from '@/components/ledger/LedgerImport';
 import StatementForm from '@/components/ledger/StatementForm';
 import ManualEntryForm from '@/components/ledger/ManualEntryForm';
 import EntryList from '@/components/ledger/EntryList';
+import ValueTable from '@/components/ledger/ValueTable';
 import { getLedger } from '@/lib/actions/ledger.actions';
 import { ETF_BASKET } from '@/lib/etf/basket';
 import { formatCents } from '@/lib/ledger/money';
+import { getLedgerPrices } from '@/lib/ledger/prices';
+import { valueLedger } from '@/lib/ledger/value';
 
 export async function generateMetadata() {
     const t = await getTranslations('LedgerPage');
@@ -19,24 +22,15 @@ export default async function LedgerPage() {
     const view = await getLedger();
     const symbols = Object.keys(view.holdings.positions).sort();
     const r = view.reconcile;
+    const prices = await getLedgerPrices(symbols);
+    const value = valueLedger(view.entries, prices.prices);
     const when = (iso: string) => new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
     return (
         <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
             <div className="flex min-w-0 flex-col gap-3">
                 <Panel title={t('holdingsTitle')} sub={t('holdingsSub')}>
-                    <ul className="row-list text-[14px] tabular-nums">
-                        {symbols.map((s) => (
-                            <li key={s} className="flex items-center justify-between px-3.5 py-2.5">
-                                <span className="font-semibold">{s}</span>
-                                <span>{t('sharesCount', { qty: view.holdings.positions[s] })}</span>
-                            </li>
-                        ))}
-                        <li className="flex items-center justify-between px-3.5 py-2.5">
-                            <span className="font-semibold">{t('cash')}</span>
-                            <span>{formatCents(view.holdings.cashCents)}</span>
-                        </li>
-                    </ul>
+                    <ValueTable value={value} delayed={prices.delayed} />
                 </Panel>
 
                 <Panel title={t('reconcileTitle')} sub={view.statement ? t('reconcileSub', { date: view.statement.asOf }) : t('reconcileNone')}>

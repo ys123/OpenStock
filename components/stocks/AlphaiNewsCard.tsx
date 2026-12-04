@@ -28,7 +28,7 @@ export default function AlphaiNewsCard({ news }: AlphaiNewsCardProps) {
                             href={item.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group flex items-start gap-3 px-3 py-2.5 transition-colors hover:bg-hover/50"
+                            className="group flex items-start gap-3 px-4 py-3 transition-colors hover:bg-hover/50"
                         >
                             <span
                                 className={cn('pill num mt-0.5 w-12 flex-none justify-center', item.relevance >= 7 && 'font-bold text-foreground')}
@@ -61,7 +61,7 @@ export default function AlphaiNewsCard({ news }: AlphaiNewsCardProps) {
                     </li>
                 ))}
             </ul>
-            <p className="border-t border-line px-3 py-2.5 text-[12.5px] text-faint">
+            <p className="border-t border-line px-4 py-3 text-[12.5px] text-faint">
                 {t.rich('scoredBy', {
                     link: (chunks) => (
                         <a

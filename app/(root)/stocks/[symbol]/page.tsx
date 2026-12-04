@@ -53,7 +53,7 @@ async function DividendYield({ symbol }: { symbol: string }) {
             title={t('dividendYieldTitle')}
             sub={dividendYield ? t('viaSource', { source: SOURCE_NAMES[dividendYield.source] }) : undefined}
         >
-            <p className="text-2xl font-semibold text-white">
+            <p className="num px-4 py-3 text-2xl font-semibold text-foreground">
                 {dividendYield ? `${dividendYield.value.toFixed(2)}%` : "—"}
             </p>
         </Panel>
@@ -121,8 +121,11 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
                 <StockHeader symbol={symbol} />
             </Suspense>
 
-            <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
-                <div className="flex min-w-0 flex-col gap-3">
+            {/* Three bands, each wide enough for what it holds: chart beside the compact technicals rail, then the two
+                text-heavy cards side by side (one spans the full width when the other has no data), then financials
+                beside the profile. Every band stacks on narrow screens. */}
+            <div className="flex flex-col gap-4">
+                <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
                     {isChartEmbeddable(tvSymbol) ? (
                         <StockChart tvSymbol={tvSymbol} scriptUrl={`${scriptUrl}advanced-chart.js`} />
                     ) : (
@@ -140,29 +143,35 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
                             </div>
                         </Panel>
                     )}
-                    <Suspense fallback={<Panel title={t('financialsTitle')} sub={t('financialsSub')}><div style={{ height: 500 }} /></Panel>}>
-                        <Financials symbol={symbol} tvSymbol={tvSymbol} locale={locale} />
-                    </Suspense>
+                    <div className="flex min-w-0 flex-col gap-4">
+                        <Suspense fallback={null}>
+                            <DividendYield symbol={symbol} />
+                        </Suspense>
+                        <Suspense fallback={<TechnicalsPanel tvSymbol={tvSymbol} locale={locale} loading />}>
+                            <Technicals symbol={symbol} tvSymbol={tvSymbol} locale={locale} />
+                        </Suspense>
+                    </div>
                 </div>
 
-                <div className="flex min-w-0 flex-col gap-3">
-                    <Suspense fallback={<TechnicalsPanel tvSymbol={tvSymbol} locale={locale} loading />}>
-                        <Technicals symbol={symbol} tvSymbol={tvSymbol} locale={locale} />
-                    </Suspense>
-                    <Suspense fallback={null}>
-                        <DividendYield symbol={symbol} />
-                    </Suspense>
+                {/* auto-fit drops the empty track, so a lone card (or none) leaves no gap */}
+                <div className="grid items-start gap-4 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,420px),1fr))]">
                     <Suspense fallback={null}>
                         <Sentiment symbol={symbol} />
                     </Suspense>
                     <Suspense fallback={null}>
                         <AlphaiNews symbol={symbol} />
                     </Suspense>
+                </div>
+
+                <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+                    <Suspense fallback={<Panel title={t('financialsTitle')} sub={t('financialsSub')}><div style={{ height: 500 }} /></Panel>}>
+                        <Financials symbol={symbol} tvSymbol={tvSymbol} locale={locale} />
+                    </Suspense>
                     <Panel title={t('profileTitle')} sub={t('profileSub')}>
                         <TradingViewWidget
                             scriptUrl={`${scriptUrl}symbol-profile.js`}
                             config={COMPANY_PROFILE_WIDGET_CONFIG(tvSymbol, locale)}
-                            height={440}
+                            height={500}
                         />
                     </Panel>
                 </div>

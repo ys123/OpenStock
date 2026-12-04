@@ -4,6 +4,7 @@ import 'server-only';
 
 import { getQuote } from '@/lib/actions/finnhub.actions';
 import { getBusinessQuantDividends } from '@/lib/actions/fundamentals.actions';
+import { getTiingoDividends } from '@/lib/market/tiingo';
 import { hasFinnhubCompanyData } from '@/lib/markets';
 import { normalizeYahooSymbol } from '@/lib/yahoo';
 import {
@@ -41,8 +42,16 @@ async function getYahooDividends(symbol: string) {
     }
 }
 
-// The stock page card: Yahoo's history, Business Quant's pay dates and declared dividends on top when a key is
-// set, and Business Quant alone when Yahoo can't be reached. Today's Finnhub price for the yield where there is one.
+// Five years of ex-dates from Tiingo's daily prices, for when Yahoo can't be reached and a Tiingo key is set.
+// US symbols only; cached six hours inside lib/market/tiingo.ts.
+async function getTiingoHistory(symbol: string) {
+    if (!hasFinnhubCompanyData(symbol)) return null;
+    const tiingo = await getTiingoDividends(symbol);
+    return tiingo ? { currency: 'USD', price: tiingo.price, payouts: tiingo.payouts } : null;
+}
+
+// The stock page card: Yahoo's history (Tiingo's when Yahoo can't be reached), Business Quant's pay dates and
+// declared dividends on top when a key is set, and Business Quant alone when neither history source answers. Today's Finnhub price for the yield where there is one.
 export async function getDividendSummary(symbol: string): Promise<DividendSummary | null> {
     const upper = symbol.toUpperCase();
     const us = hasFinnhubCompanyData(upper);
@@ -56,19 +65,23 @@ export async function getDividendSummary(symbol: string): Promise<DividendSummar
     if (yahoo) {
         return summarizeDividends({ source: 'yahoo', currency: yahoo.currency, price: livePrice ?? yahoo.price, payouts: yahoo.payouts, businessQuant });
     }
+    const tiingo = await getTiingoHistory(upper);
+    if (tiingo) {
+        return summarizeDividends({ source: 'tiingo', currency: tiingo.currency, price: livePrice ?? tiingo.price, payouts: tiingo.payouts, businessQuant });
+    }
     if (businessQuant && businessQuant.payouts.length) {
         return summarizeDividends({ source: 'businessquant', currency: 'USD', price: livePrice, payouts: businessQuant.payouts, businessQuant: { ...businessQuant, payouts: [] } });
     }
     return null;
 }
 
-// Yahoo only (no key, no quota), for every row of a watchlist at once
+// Yahoo (no key, no quota) for every row of a watchlist at once; Tiingo for rows Yahoo can't answer
 export async function getDividendSnapshots(symbols: string[]): Promise<Record<string, DividendSnapshot>> {
     const entries = await Promise.all(
         [...new Set(symbols.map((s) => s.toUpperCase()))].map(async (symbol) => {
-            const yahoo = await getYahooDividends(symbol);
-            if (!yahoo) return null;
-            const summary = summarizeDividends({ source: 'yahoo', currency: yahoo.currency, price: yahoo.price, payouts: yahoo.payouts });
+            const history = (await getYahooDividends(symbol)) ?? (await getTiingoHistory(symbol));
+            if (!history) return null;
+            const summary = summarizeDividends({ source: 'yahoo', currency: history.currency, price: history.price, payouts: history.payouts });
             return [symbol, {
                 ttmAmount: summary.ttmAmount,
                 frequency: summary.frequency,

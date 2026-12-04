@@ -47,14 +47,14 @@ async function AlphaiNews({ symbol }: { symbol: string }) {
     );
 }
 
-// Payout history from Yahoo (pay dates and declared dividends from Business Quant when a key is set); the old
+// Payout history from Yahoo, else Tiingo (pay dates and declared dividends from Business Quant when a key is set); the old
 // single yield figure from the key providers only when neither answers.
 async function Dividends({ symbol }: { symbol: string }) {
     // Outside the US and the Yahoo-priced exchanges we can't tell "no dividend" from "no data", so show nothing
     if (!hasFinnhubCompanyData(symbol) && !isYahooSymbol(symbol)) return null;
     const [summary, t] = await Promise.all([getDividendSummary(symbol), getTranslations('StockPage')]);
     if (!summary) return <DividendYield symbol={symbol} />;
-    const source = summary.source === 'yahoo' ? 'Yahoo Finance' : SOURCE_NAMES.businessquant;
+    const source = summary.source === 'yahoo' ? 'Yahoo Finance' : SOURCE_NAMES[summary.source];
     const sub = summary.check
         ? summary.check.agrees
             ? t('dividendsChecked', { source })

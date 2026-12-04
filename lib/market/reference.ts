@@ -1,14 +1,14 @@
 import 'server-only';
 // The reference price for an order (the last complete session's close, Schwab's "At Close") and the limit markup
-// from the last 60 opening gaps. Yahoo daily bars first; Twelve Data's time_series when Yahoo fails and a key is set.
+// from the last 60 opening gaps. Yahoo daily bars first, then Tiingo's end-of-day prices, then Twelve Data's time_series, each when a key is set.
 
-import { getDailyBars, type DailyBar } from '@/lib/market/daily-bars';
+import { getDailyBarsWithSource, type DailyBar } from '@/lib/market/daily-bars';
 import { gapsFromBars, markupFromGaps } from '@/lib/order-calc';
 import { nowInNewYork } from '@/lib/nyse-calendar';
 import { getApiKey } from '@/lib/secrets/api-keys';
 import { TWELVE_DATA_URL } from '@/lib/actions/fundamentals.helpers';
 
-export type Reference = { symbol: string; date: string; closeCents: number; markup: number; gaps: number; source: 'yahoo' | 'twelvedata' };
+export type Reference = { symbol: string; date: string; closeCents: number; markup: number; gaps: number; source: 'yahoo' | 'tiingo' | 'twelvedata' };
 
 // Today's bar is still forming until the close (16:00 New York, plus a few minutes for the final print).
 export function lastCompleteIndex(bars: readonly DailyBar[], now = new Date()): number {
@@ -49,9 +49,9 @@ async function twelveDataBars(symbol: string): Promise<DailyBar[] | null> {
 }
 
 export async function getReference(symbol: string): Promise<Reference | null> {
-    const yahoo = await getDailyBars(symbol, '6mo');
-    const fromYahoo = yahoo && yahoo.length ? referenceFromBars(symbol, yahoo, 'yahoo') : null;
-    if (fromYahoo) return fromYahoo;
+    const daily = await getDailyBarsWithSource(symbol, '6mo');
+    const fromDaily = daily && daily.bars.length ? referenceFromBars(symbol, daily.bars, daily.source) : null;
+    if (fromDaily) return fromDaily;
     const td = await twelveDataBars(symbol);
     return td && td.length ? referenceFromBars(symbol, td, 'twelvedata') : null;
 }

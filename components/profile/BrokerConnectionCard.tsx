@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Building2, CandlestickChart, Sheet } from 'lucide-react';
+import { Building2, CandlestickChart, Sheet, Waypoints } from 'lucide-react';
 import type { MarketDataStatus } from '@/lib/market/data-status';
 
 // Schwab has no usable API: its row says how data gets in (CSV import on /ledger), when it last did, and whether the
@@ -39,13 +39,23 @@ export default async function BrokerConnectionCard({ status, ledger }: { status:
                             <li key={s.symbol} className="flex gap-2">
                                 <span className="w-12 font-semibold">{s.symbol}</span>
                                 {s.state === 'ok'
-                                    ? <span className="text-faint">{t('lastBar', { date: s.lastDate, close: s.lastClose.toFixed(2), bars: s.bars })}</span>
+                                    ? <span className="text-faint">{t('lastBar', { date: s.lastDate, close: s.lastClose.toFixed(2), bars: s.bars })}{s.source === 'tiingo' ? ` · ${t('viaTiingo')}` : ''}</span>
                                     : <span className="text-down">{s.state === 'empty' ? t('noHistory') : t('unreachable')}</span>}
                             </li>
                         ))}
                     </ul>
                 </div>
                 <span className={`pill ${okCount === status.symbols.length ? 'is-up' : 'is-down'}`}>{t('okCount', { ok: okCount, total: status.symbols.length })}</span>
+            </li>
+            <li className="flex items-start gap-3 px-3.5 py-3">
+                <span className="bento-ico"><Waypoints /></span>
+                <div className="min-w-0 flex-1">
+                    <p className="font-semibold">Tiingo</p>
+                    <p className="text-[12px] text-faint">{t('tiingoHow')}</p>
+                </div>
+                <span className={`pill ${status.tiingo === 'none' ? '' : 'is-up'}`}>
+                    {status.tiingo === 'user' ? t('keyUser') : status.tiingo === 'server' ? t('keyServer') : t('keyNone')}
+                </span>
             </li>
             <li className="flex items-start gap-3 px-3.5 py-3">
                 <span className="bento-ico"><Sheet /></span>

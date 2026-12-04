@@ -355,7 +355,7 @@
     "marketDataHow": "Yahoo Finance daily chart · checked {time}",
     "lastBar": "{date} · close {close} · {bars} bars",
     "noHistory": "No history",
-    "unreachable": "Couldn't reach Yahoo",
+    "unreachable": "Couldn't reach Yahoo or Tiingo",
     "okCount": "{ok}/{total} OK",
     "twelveDataHow": "Previous close for the order card. Set the key under API keys.",
     "keyUser": "Your key",
@@ -364,7 +364,9 @@
     "lastImported": "Imported {time}",
     "reconciledOk": "Matches Schwab",
     "reconciledBad": "Doesn't match Schwab",
-    "goImport": "Open ledger"
+    "goImport": "Open ledger",
+    "viaTiingo": "via Tiingo",
+    "tiingoHow": "Daily bars and quotes when Yahoo or Finnhub can't be reached. Set the key under API keys."
   },
   "ProfileForm": {
     "nameLabel": "Name",
@@ -425,7 +427,8 @@
     "noMasterKey": "The server has no SECRETS_ENCRYPTION_KEY, so keys can't be saved.",
     "purposeTwelvedata": "Dividend yield and financials (Pro plan)",
     "purposeBusinessquant": "Dividend yield (ETFs too) and financials, free plan: 2 years",
-    "purposeAlphavantage": "Dividend yield and financials"
+    "purposeAlphavantage": "Dividend yield and financials",
+    "purposeTiingo": "Fallback for daily prices, quotes and dividend yield (free: 50 requests an hour)"
   },
   "Dashboard": {
     "title": "Markets",

@@ -7,6 +7,7 @@ import { connectToDatabase } from '@/database/mongoose';
 import { userSecretModel, type UserSecretProvider } from '@/database/models/user-secret.model';
 import { getSession } from '@/lib/better-auth/auth';
 import { decryptSecret, secretAad } from '@/lib/secrets/crypto';
+import { TIINGO_URL, tiingoError } from '@/lib/tiingo';
 import { getAdanosBaseUrl, SOURCE_CONFIG } from '@/lib/actions/adanos.helpers';
 import { ALPHAI_NEWS_URL } from '@/lib/actions/alphai.helpers';
 import {
@@ -27,6 +28,7 @@ const ENV_NAMES: Record<ApiKeyProvider, string> = {
     twelvedata: 'TWELVE_DATA_API_KEY',
     businessquant: 'BUSINESS_QUANT_API_KEY',
     alphavantage: 'ALPHA_VANTAGE_API_KEY',
+    tiingo: 'TIINGO_API_KEY',
 };
 
 // The server-wide fallback key from .env, used when a user has saved none.
@@ -91,7 +93,7 @@ function probeFromBody(error: ProviderError | null, status: number): ProbeResult
     return { result: 'unreachable', status };
 }
 
-// One cheap request with the given key (Business Quant counts it against its 300 a day). The key goes in a header, except for Alpha Vantage, which only takes it
+// One cheap request with the given key (Business Quant counts it against its 300 a day, Tiingo against its 50 an hour). The key goes in a header, except for Alpha Vantage, which only takes it
 // as a query parameter: that URL is built here and in fundamentals.actions.ts only, and never logged.
 export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Promise<ProbeResult> {
     let url: URL;
@@ -114,6 +116,10 @@ export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Pro
         url = new URL(`${BUSINESS_QUANT_URL}/stocks/profile`);
         url.searchParams.set('ticker', 'IBM');
         headers = { 'X-API-Key': apiKey };
+    } else if (provider === 'tiingo') {
+        // Ticker metadata: one request against the hourly 50, and it checks the token (the /api/test ping doesn't)
+        url = new URL(`${TIINGO_URL}/tiingo/daily/spy`);
+        headers = { Authorization: `Token ${apiKey}` };
     } else {
         url = new URL(ALPHA_VANTAGE_URL);
         url.searchParams.set('function', 'GLOBAL_QUOTE');
@@ -131,6 +137,12 @@ export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Pro
             const body = await response.json().catch(() => null);
             const error = businessQuantError(body, status);
             return error === 'other' && status < 400 ? { result: 'ok', status } : probeFromBody(error, status);
+        }
+        if (provider === 'tiingo') {
+            const error = tiingoError(status, await response.json().catch(() => null));
+            if (error === 'invalid') return { result: 'invalid', status };
+            if (error === 'quota') return { result: 'quota', status };
+            return error === null || error === 'no-data' ? { result: 'ok', status } : { result: 'unreachable', status };
         }
         if (status === 401 || status === 403) return { result: 'invalid', status };
         if (status === 429) return { result: 'quota', status };

@@ -355,7 +355,7 @@
     "marketDataHow": "الرسم اليومي من Yahoo Finance · فُحص {time}",
     "lastBar": "{date} · إغلاق {close} · {bars} جلسة",
     "noHistory": "لا يوجد سجل",
-    "unreachable": "تعذّر الوصول إلى Yahoo",
+    "unreachable": "تعذر الوصول إلى Yahoo وTiingo",
     "okCount": "{ok}/{total} سليم",
     "twelveDataHow": "سعر الإغلاق السابق لبطاقة الأمر. اضبط المفتاح في مفاتيح API.",
     "keyUser": "مفتاحك",
@@ -364,7 +364,9 @@
     "lastImported": "استُورد {time}",
     "reconciledOk": "مطابق لـ Schwab",
     "reconciledBad": "غير مطابق لـ Schwab",
-    "goImport": "افتح الدفتر"
+    "goImport": "افتح الدفتر",
+    "viaTiingo": "عبر Tiingo",
+    "tiingoHow": "الأسعار اليومية والأسعار الحالية عند تعذر الوصول إلى Yahoo أو Finnhub. اضبط المفتاح في مفاتيح API."
   },
   "ProfileForm": {
     "nameLabel": "الاسم",
@@ -425,7 +427,8 @@
     "noMasterKey": "لا يملك الخادم SECRETS_ENCRYPTION_KEY، لذا لا يمكن حفظ المفاتيح.",
     "purposeTwelvedata": "عائد التوزيعات والبيانات المالية (خطة Pro)",
     "purposeBusinessquant": "عائد التوزيعات (ومنها صناديق ETF) والبيانات المالية، الخطة المجانية: سنتان",
-    "purposeAlphavantage": "عائد التوزيعات والبيانات المالية"
+    "purposeAlphavantage": "عائد التوزيعات والبيانات المالية",
+    "purposeTiingo": "بديل للأسعار اليومية والأسعار الحالية وعائد التوزيعات (مجاني: 50 طلبًا في الساعة)"
   },
   "Dashboard": {
     "title": "السوق",

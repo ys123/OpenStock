@@ -4,26 +4,33 @@ import 'server-only';
 // symbols we hold"), on the router itself.
 
 import { ETF_BASKET } from '@/lib/etf/basket';
-import { getDailyBars } from '@/lib/market/daily-bars';
+import { getDailyBarsWithSource, type DailyBarsSource } from '@/lib/market/daily-bars';
 import { envApiKey, readStoredKey } from '@/lib/secrets/api-keys';
 
 export type SymbolDataStatus =
-    | { symbol: string; state: 'ok'; bars: number; lastDate: string; lastClose: number }
+    | { symbol: string; state: 'ok'; bars: number; lastDate: string; lastClose: number; source: DailyBarsSource }
     | { symbol: string; state: 'empty' | 'unreachable' };
 
-export type MarketDataStatus = { checkedAt: string; symbols: SymbolDataStatus[]; twelveData: 'user' | 'server' | 'none' };
+type KeySource = 'user' | 'server' | 'none';
+
+export type MarketDataStatus = { checkedAt: string; symbols: SymbolDataStatus[]; twelveData: KeySource; tiingo: KeySource };
+
+async function keySource(userId: string, provider: 'twelvedata' | 'tiingo'): Promise<KeySource> {
+    const stored = await readStoredKey(userId, provider).catch(() => ({ state: 'none' as const }));
+    return stored.state === 'ok' ? 'user' : envApiKey(provider) ? 'server' : 'none';
+}
 
 export async function getMarketDataStatus(userId: string): Promise<MarketDataStatus> {
-    const [symbols, stored] = await Promise.all([
+    const [symbols, twelveData, tiingo] = await Promise.all([
         Promise.all(ETF_BASKET.map(async (symbol): Promise<SymbolDataStatus> => {
-            const bars = await getDailyBars(symbol);
-            if (bars === null) return { symbol, state: 'unreachable' };
-            const last = bars[bars.length - 1];
+            const daily = await getDailyBarsWithSource(symbol);
+            if (daily === null) return { symbol, state: 'unreachable' };
+            const last = daily.bars[daily.bars.length - 1];
             if (!last) return { symbol, state: 'empty' };
-            return { symbol, state: 'ok', bars: bars.length, lastDate: last.date, lastClose: last.close };
+            return { symbol, state: 'ok', bars: daily.bars.length, lastDate: last.date, lastClose: last.close, source: daily.source };
         })),
-        readStoredKey(userId, 'twelvedata').catch(() => ({ state: 'none' as const })),
+        keySource(userId, 'twelvedata'),
+        keySource(userId, 'tiingo'),
     ]);
-    const twelveData = stored.state === 'ok' ? 'user' : envApiKey('twelvedata') ? 'server' : 'none';
-    return { checkedAt: new Date().toISOString(), symbols, twelveData };
+    return { checkedAt: new Date().toISOString(), symbols, twelveData, tiingo };
 }

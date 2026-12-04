@@ -143,6 +143,7 @@ Every variable is listed with comments in [`.env.example`](.env.example). The on
 | `ADANOS_API_KEY` | No | Server-wide fallback key for the sentiment card, used when a user hasn't saved their own |
 | `ALPHAI_API_KEY` | No | Server-wide fallback key for the scored news card, used when a user hasn't saved their own |
 | `TWELVE_DATA_API_KEY`, `BUSINESS_QUANT_API_KEY`, `ALPHA_VANTAGE_API_KEY` | No | Server-wide fallback keys for the dividend yield and Financials, used when a user hasn't saved their own |
+| `TIINGO_API_KEY` | No | Server-wide Tiingo key: daily bars when Yahoo can't be reached, quotes when Finnhub can't price a US symbol, dividend yield. Free plan: 50 requests an hour |
 | `GOOGLE_CLIENT_ID` / `_SECRET`, `GITHUB_CLIENT_ID` / `_SECRET` | No | Social sign-in. Callbacks: `<BETTER_AUTH_URL>/api/auth/callback/google` and `/github` |
 
 `NEXT_PUBLIC_FINNHUB_API_KEY` still works as a name for the Finnhub key. No key is ever sent to the browser.

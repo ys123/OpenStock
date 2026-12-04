@@ -26,9 +26,10 @@ export const signUpWithEmail = async ({ email, password, fullName, country, inve
         return { success: false, error: t('tooManyAttempts') };
     }
     try {
-        const response = await auth.api.signUpEmail({ body: { email, password, name: fullName, country, investmentGoals, riskTolerance, preferredIndustry } })
+        await auth.api.signUpEmail({ body: { email, password, name: fullName, country, investmentGoals, riskTolerance, preferredIndustry } })
 
-        return { success: true, data: response }
+        // Not the response: it carries the session token, which belongs only in the httpOnly cookie
+        return { success: true }
     } catch (e) {
         console.log('Sign up failed', e)
         return { success: false, error: t('signUpFailed') }
@@ -53,8 +54,9 @@ export const signInWithEmail = async ({ email, password }: SignInFormData) => {
                 const mongoose = await connectToDatabase();
                 const db = mongoose.connection.db;
                 if (db) {
+                    // The address Better Auth signed in, never the raw value the browser sent
                     await db.collection('user').updateOne(
-                        { email },
+                        { email: response.user.email },
                         { $set: { lastActiveAt: new Date() } }
                     );
                 }
@@ -63,7 +65,8 @@ export const signInWithEmail = async ({ email, password }: SignInFormData) => {
             }
         }
 
-        return { success: true, data: response }
+        // Not the response: it carries the session token, which belongs only in the httpOnly cookie
+        return { success: true }
     } catch (e) {
         console.log('Sign in failed', e)
         return { success: false, error: t('signInFailed') }

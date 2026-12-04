@@ -54,6 +54,9 @@ const optionalVars = {
     // Market data freshness (fixed at build time: rebuild after changing it)
     'NEXT_PUBLIC_OPENSTOCK_DATA_MODE': '"cached" (default: quotes refresh hourly, shared by everyone) or "realtime" (every 15s)',
 
+    // Private instance: refuse new accounts once the owner has one
+    'DISABLE_SIGNUP': '"true" refuses new sign-ups (email and social); existing accounts sign in as usual',
+
     // Docker Compose only
     'MONGO_ROOT_PASSWORD': 'Root password for the Compose MongoDB (use the same one in MONGODB_URI)',
 

@@ -87,7 +87,9 @@ export async function GET(req: NextRequest) {
                 try { controller.close(); } catch { /* already closed */ }
             };
             write(`retry: 30000\n\n`);
-            req.signal.addEventListener("abort", () => stop());
+            // A page that left before the stream started never fires "abort": stop at once instead of leaking a listener
+            if (req.signal.aborted) stop();
+            else req.signal.addEventListener("abort", () => stop(), { once: true });
         },
         cancel() {
             stop();

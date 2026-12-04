@@ -24,6 +24,8 @@ const keepAfterResponse =(task: Promise<unknown>) => {
 };
 
 // Typed from the real config, so additional user fields (country, ...) show up in session types
+const signUpDisabled = () => process.env.DISABLE_SIGNUP === "true";
+
 const createAuth = (database: MongoDb, secret: string | undefined = resolveAuthSecret()) => betterAuth({
         database: mongodbAdapter(database),
         secret,
@@ -39,7 +41,8 @@ const createAuth = (database: MongoDb, secret: string | undefined = resolveAuthS
         },
         emailAndPassword: {
             enabled: true,
-            disableSignUp: false,
+            // A private instance closes sign-up once its owner has an account: DISABLE_SIGNUP=true
+            disableSignUp: signUpDisabled(),
             requireEmailVerification: false,
             minPasswordLength: 8,
             maxPasswordLength: 128,
@@ -78,11 +81,13 @@ const createAuth = (database: MongoDb, secret: string | undefined = resolveAuthS
                 enabled: !!process.env.GOOGLE_CLIENT_ID,
                 clientId: process.env.GOOGLE_CLIENT_ID as string,
                 clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+                disableSignUp: signUpDisabled(),
             },
             github: {
                 enabled: !!process.env.GITHUB_CLIENT_ID,
                 clientId: process.env.GITHUB_CLIENT_ID as string,
                 clientSecret: process.env.GITHUB_CLIENT_SECRET as string,
+                disableSignUp: signUpDisabled(),
             },
         },
         // Only Cloudflare overwrites cf-connecting-ip; anywhere else a client can send its own and dodge the

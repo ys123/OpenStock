@@ -70,4 +70,10 @@ describe('lib/secrets/crypto', () => {
         expect(() => getMasterKey()).toThrow(/32 bytes/);
         expect(hasMasterKey()).toBe(false);
     });
+
+    it('refuses a truncated authentication tag (GCM would otherwise accept as few as 4 bytes)', () => {
+        const secret = encryptSecret('sk-live-1234567890abcdef', aad);
+        const short = Buffer.from(secret.authTag, 'base64').subarray(0, 4).toString('base64');
+        expect(() => decryptSecret({ ...secret, authTag: short }, aad)).toThrow();
+    });
 });

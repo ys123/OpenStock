@@ -86,6 +86,8 @@ export async function getUserAlerts() {
 // Delete an alert
 export async function deleteAlert(alertId: string) {
     const userId = await requireUserId();
+    // A string id only: an object such as {"$ne": null} would be read as a query operator
+    if (typeof alertId !== 'string' || !/^[a-f\d]{24}$/i.test(alertId)) return { success: false };
     try {
         await alertModel(await connectToDatabase()).findOneAndDelete({ _id: alertId, userId });
         revalidatePath('/watchlist');

@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import { getApiKey } from '@/lib/secrets/api-keys';
 import { getQuote, getStockMetrics } from '@/lib/actions/finnhub.actions';
 import { hasFinnhubCompanyData } from '@/lib/markets';
+import { getTiingoDividendYield } from '@/lib/market/tiingo';
 import {
     ALPHA_VANTAGE_URL,
     BUSINESS_QUANT_URL,
@@ -163,6 +164,10 @@ export async function getDividendYield(symbol: string): Promise<DividendYield | 
         const value = outcome.ok ? businessQuantTtmYield(outcome.body, quote?.c) : null;
         if (value !== null) return { value, source: 'businessquant' };
     }
+
+    // Tiingo's daily prices carry each ex-date's cash; its own cache and hourly budget (lib/market/tiingo.ts)
+    const tiingo = await getTiingoDividendYield(upper);
+    if (tiingo !== null) return { value: tiingo, source: 'tiingo' };
 
     const alphaVantageKey = await getApiKey('alphavantage');
     if (alphaVantageKey) {

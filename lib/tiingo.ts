@@ -1,0 +1,134 @@
+// Tiingo (api.tiingo.com): end-of-day prices with each day's cash dividend and split factor, and IEX quotes.
+// The free plan allows 50 requests an hour and 1,000 a day, for US stocks and ETFs. Used as a fallback where the
+// free sources without a key (Yahoo daily bars, Finnhub quotes) fail. Pure functions, covered by tests; the
+// network calls live in lib/market/tiingo.ts.
+
+import type { DailyBar } from '@/lib/market/daily-bars';
+
+export const TIINGO_URL = 'https://api.tiingo.com';
+
+// Our US symbols as Tiingo tickers: BRK.B -> BRK-B. null for anything Tiingo's US feed won't have
+// (exchange-prefixed symbols, .SR/.WA listings, crypto pairs).
+export function tiingoTicker(symbol: string): string | null {
+    const upper = (symbol || '').trim().toUpperCase();
+    return /^[A-Z][A-Z0-9]{0,9}(\.[A-Z])?$/.test(upper) ? upper.replace('.', '-') : null;
+}
+
+// One /tiingo/daily/<ticker>/prices row as the API sends it. divCash is the cash dividend with that day as
+// its ex-date (0 on other days); adjClose is split- and dividend-adjusted.
+export type TiingoEodRow = {
+    date?: string;
+    open?: number;
+    high?: number;
+    low?: number;
+    close?: number;
+    adjClose?: number;
+    divCash?: number;
+    splitFactor?: number;
+};
+
+export type TiingoPayout = { exDate: string; payDate: null; amount: number };
+
+const positive = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+// "2026-12-03T00:00:00.000Z" -> "2026-12-03". Tiingo stamps each row with the exchange date at UTC midnight.
+const rowDate = (row: TiingoEodRow) => (typeof row?.date === 'string' ? row.date.slice(0, 10) : '');
+
+const rowsOf = (json: unknown): TiingoEodRow[] | null => (Array.isArray(json) ? (json as TiingoEodRow[]) : null);
+
+// Daily bars oldest first (raw, unadjusted open and close, like Yahoo's), one per date. null = not a price list.
+export function barsFromTiingo(json: unknown): DailyBar[] | null {
+    const rows = rowsOf(json);
+    if (!rows) return null;
+    const byDate = new Map<string, DailyBar>();
+    for (const row of rows) {
+        const date = rowDate(row);
+        if (!ISO_DATE.test(date) || !positive(row.open) || !positive(row.close)) continue;
+        byDate.set(date, { date, open: row.open, close: row.close });
+    }
+    return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
+// Every cash distribution in the rows, newest first. Tiingo has no pay dates in the price feed.
+export function payoutsFromTiingo(json: unknown): TiingoPayout[] | null {
+    const rows = rowsOf(json);
+    if (!rows) return null;
+    const byDate = new Map<string, TiingoPayout>();
+    for (const row of rows) {
+        const date = rowDate(row);
+        if (ISO_DATE.test(date) && positive(row.divCash)) byDate.set(date, { exDate: date, payDate: null, amount: row.divCash });
+    }
+    return [...byDate.values()].sort((a, b) => (a.exDate < b.exDate ? 1 : -1));
+}
+
+// Trailing twelve-month yield in percent: cash with an ex-date in the last 365 days over the latest close.
+// null when there is no price; 0 for a fund that paid nothing.
+export function tiingoTtmYield(json: unknown, now = new Date()): number | null {
+    const bars = barsFromTiingo(json);
+    const payouts = payoutsFromTiingo(json);
+    const price = bars?.at(-1)?.close;
+    if (!bars || !payouts || !positive(price)) return null;
+    const since = new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
+    const ttm = payouts.filter((p) => p.exDate > since).reduce((sum, p) => sum + p.amount, 0);
+    return (ttm / price) * 100;
+}
+
+// The Finnhub /quote shape the rest of the app reads (c current, d change, dp change %, h, l, o, pc previous
+// close, t unix seconds), from one /iex row. tngoLast is Tiingo's last trade or mid; without an IEX
+// registration `last` is null, so it comes first.
+export type TiingoIexRow = {
+    ticker?: string;
+    tngoLast?: number | null;
+    last?: number | null;
+    prevClose?: number | null;
+    open?: number | null;
+    high?: number | null;
+    low?: number | null;
+    timestamp?: string;
+};
+
+export type QuoteLike = { c: number; d: number; dp: number; h: number; l: number; o: number; pc: number; t: number };
+
+export function quoteFromTiingoIex(row: TiingoIexRow): QuoteLike | null {
+    const c = positive(row?.tngoLast) ? row.tngoLast : positive(row?.last) ? row.last : null;
+    if (c === null) return null;
+    const pc = positive(row.prevClose) ? row.prevClose : 0;
+    const d = pc ? c - pc : 0;
+    const t = Date.parse(row.timestamp ?? '');
+    return {
+        c,
+        d,
+        dp: pc ? (d / pc) * 100 : 0,
+        h: positive(row.high) ? row.high : c,
+        l: positive(row.low) ? row.low : c,
+        o: positive(row.open) ? row.open : c,
+        pc,
+        t: Number.isFinite(t) ? Math.floor(t / 1000) : 0,
+    };
+}
+
+// /iex?tickers=a,b answers a list; keyed by our symbol (the one asked for), not Tiingo's lower-case ticker.
+export function quotesFromTiingoIex(json: unknown, symbols: readonly string[]): Record<string, QuoteLike> {
+    const out: Record<string, QuoteLike> = {};
+    if (!Array.isArray(json)) return out;
+    const bySymbol = new Map(symbols.map((s) => [tiingoTicker(s), s] as const));
+    for (const row of json as TiingoIexRow[]) {
+        const symbol = bySymbol.get(String(row?.ticker ?? '').toUpperCase());
+        const quote = symbol ? quoteFromTiingoIex(row) : null;
+        if (symbol && quote) out[symbol] = quote;
+    }
+    return out;
+}
+
+export type TiingoError = 'invalid' | 'quota' | 'no-data' | 'other';
+
+// Tiingo answers errors with an HTTP status and {"detail": "..."}: 401/403 for a bad token, 429 or a "limit"
+// message when the hourly or daily allowance is spent, 404 for an unknown ticker. null = a usable answer.
+export function tiingoError(status: number, body: unknown): TiingoError | null {
+    const detail = typeof (body as { detail?: unknown })?.detail === 'string' ? (body as { detail: string }).detail : '';
+    if (status === 429 || /limit|exceeded/i.test(detail)) return 'quota';
+    if (status === 401 || status === 403 || /token|authoriz/i.test(detail)) return 'invalid';
+    if (status === 404 || /not found|no data/i.test(detail)) return 'no-data';
+    if (status >= 400) return 'other';
+    return null;
+}

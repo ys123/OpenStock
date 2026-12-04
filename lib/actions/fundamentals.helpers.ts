@@ -5,12 +5,13 @@ export const TWELVE_DATA_URL = 'https://api.twelvedata.com';
 export const ALPHA_VANTAGE_URL = 'https://www.alphavantage.co/query';
 export const BUSINESS_QUANT_URL = 'https://data.businessquant.com';
 
-export type FundamentalsSource = 'finnhub' | 'twelvedata' | 'businessquant' | 'alphavantage';
+export type FundamentalsSource = 'finnhub' | 'twelvedata' | 'businessquant' | 'tiingo' | 'alphavantage';
 
 export const SOURCE_NAMES: Record<FundamentalsSource, string> = {
     finnhub: 'Finnhub',
     twelvedata: 'Twelve Data',
     businessquant: 'Business Quant',
+    tiingo: 'Tiingo',
     alphavantage: 'Alpha Vantage',
 };
 

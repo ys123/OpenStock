@@ -355,7 +355,7 @@
     "marketDataHow": "Dzienny wykres Yahoo Finance · sprawdzono {time}",
     "lastBar": "{date} · zamknięcie {close} · {bars} sesji",
     "noHistory": "Brak historii",
-    "unreachable": "Brak połączenia z Yahoo",
+    "unreachable": "Brak połączenia z Yahoo i Tiingo",
     "okCount": "{ok}/{total} OK",
     "twelveDataHow": "Poprzednie zamknięcie dla karty zlecenia. Klucz ustawisz w kluczach API.",
     "keyUser": "Twój klucz",
@@ -364,7 +364,9 @@
     "lastImported": "Zaimportowano {time}",
     "reconciledOk": "Zgodne ze Schwab",
     "reconciledBad": "Niezgodne ze Schwab",
-    "goImport": "Otwórz księgę"
+    "goImport": "Otwórz księgę",
+    "viaTiingo": "przez Tiingo",
+    "tiingoHow": "Notowania dzienne i kursy, gdy Yahoo lub Finnhub są niedostępne. Klucz ustawisz w Klucze API."
   },
   "ProfileForm": {
     "nameLabel": "Imię",
@@ -425,7 +427,8 @@
     "noMasterKey": "Serwer nie ma SECRETS_ENCRYPTION_KEY, więc nie można zapisywać kluczy.",
     "purposeTwelvedata": "Stopa dywidendy i finanse (plan Pro)",
     "purposeBusinessquant": "Stopa dywidendy (także ETF) i finanse, plan darmowy: 2 lata",
-    "purposeAlphavantage": "Stopa dywidendy i finanse"
+    "purposeAlphavantage": "Stopa dywidendy i finanse",
+    "purposeTiingo": "Zapasowe ceny dzienne, kursy i stopa dywidendy (darmowy: 50 zapytań na godzinę)"
   },
   "Dashboard": {
     "title": "Rynki",

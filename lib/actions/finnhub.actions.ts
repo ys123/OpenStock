@@ -63,6 +63,7 @@ type FinnhubCompanyProfile = {
 type FinnhubSymbol = {
     symbol?: string;
     mic?: string; // listing venue: XNAS, XNYS, ARCX, ...
+    type?: string; // "Common Stock", "ETP", "ADR", ...
 };
 
 type SearchStockCandidate = FinnhubSearchResult & {
@@ -219,38 +220,52 @@ export async function getCompanyProfile(symbol: string) {
 // (~31k listings, also covers ETFs, which have no profile). Finnhub serves it as a static file rebuilt daily with no
 // delta or ETag support: ~1.3 MB compressed, 7 MB of JSON. Kept as a compact map, not in responseCache.
 const US_LISTINGS_TTL_MS = 24 * 60 * 60 * 1000;
-let usListings: { exchanges: Map<string, string>; freshUntil: number } | null = null;
+let usListings: { exchanges: Map<string, string>; etps: Set<string>; freshUntil: number } | null = null;
 let usListingsLoad: Promise<void> | null = null;
 
 function loadUsListings() {
     usListingsLoad ??= request<FinnhubSymbol[]>(`${FINNHUB_BASE_URL}/stock/symbol?exchange=US`)
         .then((list) => {
             const exchanges = new Map<string, string>();
-            for (const { symbol, mic } of list ?? []) {
+            const etps = new Set<string>();
+            for (const { symbol, mic, type } of list ?? []) {
                 const exchange = tradingViewExchangeForMic(mic);
                 if (symbol && exchange) exchanges.set(symbol.toUpperCase(), exchange);
+                if (symbol && type === 'ETP') etps.add(symbol.toUpperCase());
             }
-            usListings = { exchanges, freshUntil: Date.now() + US_LISTINGS_TTL_MS };
+            usListings = { exchanges, etps, freshUntil: Date.now() + US_LISTINGS_TTL_MS };
         })
         .catch((e) => {
             // Keep any previous map, and don't download 7 MB again on every page view while Finnhub is failing
-            usListings = { exchanges: usListings?.exchanges ?? new Map(), freshUntil: Date.now() + FAILURE_TTL_MS };
+            usListings = { exchanges: usListings?.exchanges ?? new Map(), etps: usListings?.etps ?? new Set(), freshUntil: Date.now() + FAILURE_TTL_MS };
             throw e;
         })
         .finally(() => { usListingsLoad = null; });
     return usListingsLoad;
 }
 
-// TradingView exchange of a US listing (AAPL → NASDAQ, SPY → AMEX), or null when unknown or not a US listing
-export async function getTradingViewExchange(symbol: string): Promise<string | null> {
-    if (!hasFinnhubCompanyData(symbol) || FINNHUB_KEYS.length === 0) return null;
+async function ensureUsListings(symbol: string) {
     try {
         if (!usListings) await loadUsListings();
         else if (usListings.freshUntil < Date.now()) loadUsListings().catch(() => { /* keep serving the stale map */ });
     } catch (e) {
         logFailure('US symbol list', symbol, e);
     }
+}
+
+// TradingView exchange of a US listing (AAPL → NASDAQ, SPY → AMEX), or null when unknown or not a US listing
+export async function getTradingViewExchange(symbol: string): Promise<string | null> {
+    if (!hasFinnhubCompanyData(symbol) || FINNHUB_KEYS.length === 0) return null;
+    await ensureUsListings(symbol);
     return usListings?.exchanges.get(symbol.toUpperCase()) ?? null;
+}
+
+// Whether Finnhub's US symbol list types this listing as an exchange-traded product (ETFs and ETNs). False when the
+// list couldn't be loaded, so nothing spends an ETF-only request on a stock.
+export async function isUsEtp(symbol: string): Promise<boolean> {
+    if (!hasFinnhubCompanyData(symbol) || FINNHUB_KEYS.length === 0) return false;
+    await ensureUsListings(symbol);
+    return usListings?.etps.has(symbol.toUpperCase()) ?? false;
 }
 
 export async function getStockMetrics(symbol: string): Promise<number | null> {

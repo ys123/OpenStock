@@ -247,3 +247,93 @@ export function netMargin(year: FinancialYear): number | null {
     if (year.revenue === null || year.netIncome === null || year.revenue <= 0) return null;
     return (year.netIncome / year.revenue) * 100;
 }
+
+// ---- ETF profile (Alpha Vantage ETF_PROFILE, free plan) ----
+
+export type EtfHolding = { symbol: string | null; name: string; weight: number };
+export type EtfSector = { name: string; weight: number };
+
+export type EtfProfile = {
+    source: 'alphavantage';
+    netAssets: number | null;
+    expenseRatio: number | null; // percent: 0.68 = 0.68%
+    turnover: number | null; // percent
+    inceptionDate: string | null;
+    leveraged: boolean | null;
+    asOf: string | null;
+    holdings: EtfHolding[]; // stocks and funds, heaviest first, cash and option legs left out
+    options: EtfHolding[]; // option legs (written calls show a negative weight), largest exposure first
+    cash: EtfHolding[]; // cash, money market and "other assets", in the fund's order
+    holdingsCount: number;
+    sectors: EtfSector[]; // heaviest first, zero weights dropped
+};
+
+const NA = (value: unknown) => typeof value !== 'string' || value.trim() === '' || /^n\/?a$/i.test(value.trim());
+
+// "NDX US 12/18/26 C29625", "SPX 01/16/2026 P5800", "XSP US 12/19/25 C600": underlying, expiry, call/put and strike
+const OPTION_PATTERN = /\b\d{1,2}\/\d{1,2}\/\d{2,4}\s+[CP]\s?\d/i;
+// Cash lines the fund reports alongside its holdings
+const CASH_PATTERN = /\b(CASH|US DOLLARS?|OTHER ASSETS|TREASURY OBLIG|MONEY MARKET|GOVT? (CASH|MMF)|LIABILITIES)\b/i;
+
+export function isOptionHolding(name: string): boolean {
+    return OPTION_PATTERN.test(name);
+}
+
+// "INFORMATION TECHNOLOGY" → "Information Technology"
+export function titleCase(text: string): string {
+    return text.toLowerCase().replace(/(^|[\s/&-])([a-z])/g, (_, gap: string, letter: string) => gap + letter.toUpperCase());
+}
+
+// Alpha Vantage answers {} for a symbol that isn't an ETF, and weights are fractions as strings ("0.0867" = 8.67%)
+export function alphaVantageEtfProfile(body: unknown): EtfProfile | null {
+    if (!isObject(body)) return null;
+    const rawHoldings = Array.isArray(body.holdings) ? body.holdings.filter(isObject) : [];
+    const rawSectors = Array.isArray(body.sectors) ? body.sectors.filter(isObject) : [];
+    const netAssets = toNumber(body.net_assets);
+    if (rawHoldings.length === 0 && rawSectors.length === 0 && netAssets === null) return null;
+
+    const percent = (value: unknown) => {
+        const fraction = toNumber(value);
+        return fraction === null ? null : fraction * 100;
+    };
+    const holdings: EtfHolding[] = [];
+    const options: EtfHolding[] = [];
+    const cash: EtfHolding[] = [];
+    for (const row of rawHoldings) {
+        const weight = percent(row.weight);
+        if (weight === null) continue;
+        const symbol = NA(row.symbol) ? null : String(row.symbol).trim();
+        const description = NA(row.description) ? null : titleCase(String(row.description).trim());
+        const raw = NA(row.description) ? '' : String(row.description);
+        if (isOptionHolding(raw)) options.push({ symbol: null, name: raw.trim(), weight });
+        else if (CASH_PATTERN.test(raw) || (symbol && /XX$/.test(symbol))) cash.push({ symbol, name: description ?? symbol ?? '', weight });
+        else if (symbol || description) holdings.push({ symbol, name: description ?? symbol ?? '', weight });
+    }
+    holdings.sort((a, b) => b.weight - a.weight);
+    options.sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight));
+
+    const sectors = rawSectors
+        .map((row) => ({ name: NA(row.sector) ? '' : titleCase(String(row.sector)), weight: percent(row.weight) ?? 0 }))
+        .filter((sector) => sector.name && sector.weight > 0)
+        .sort((a, b) => b.weight - a.weight);
+
+    const leveraged = typeof body.leveraged === 'string' ? (/^yes$/i.test(body.leveraged) ? true : /^no$/i.test(body.leveraged) ? false : null) : null;
+    const date = (value: unknown) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null);
+    const expense = percent(body.net_expense_ratio);
+    const turnover = percent(body.portfolio_turnover);
+
+    return {
+        source: 'alphavantage',
+        netAssets: netAssets !== null && netAssets > 0 ? netAssets : null,
+        expenseRatio: expense !== null && expense >= 0 && expense < 20 ? expense : null,
+        turnover: turnover !== null && turnover >= 0 ? turnover : null,
+        inceptionDate: date(body.inception_date),
+        leveraged,
+        asOf: date(body.last_updated),
+        holdings,
+        options,
+        cash,
+        holdingsCount: holdings.length,
+        sectors,
+    };
+}

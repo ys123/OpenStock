@@ -576,6 +576,29 @@
   "OpenDevSocietyBranding": {
     "initiativeBy": "Inicjatywa"
   },
+  "EtfProfile": {
+    "holdingsTitle": "Skład",
+    "holdingsSub": "Największe pozycje i opcje",
+    "factsTitle": "Dane funduszu",
+    "viaAlphaVantage": "Sektory i koszty · z Alpha Vantage, odświeżane co tydzień",
+    "topHoldings": "Top {count}",
+    "ofFund": "{weight} funduszu",
+    "optionLegs": "Wystawione opcje",
+    "optionLegsHint": "Opcje call sprzedane dla dochodu mają ujemną wagę",
+    "net": "netto {weight}",
+    "holdingsCount": "{count} pozycji",
+    "cash": "gotówka i inne {weight}",
+    "asOf": "stan na {date}",
+    "noHoldings": "Fundusz nie podaje składu.",
+    "expenseRatio": "Wskaźnik kosztów",
+    "netAssets": "Aktywa netto",
+    "inception": "Data utworzenia",
+    "turnover": "Rotacja",
+    "leveraged": "Lewarowany",
+    "yes": "Tak",
+    "no": "Nie",
+    "sectors": "Podział sektorowy"
+  },
   "StockPage": {
     "sentimentTitle": "Nastrój",
     "sentimentSub": "Reddit, X.com, wiadomości i Polymarket",

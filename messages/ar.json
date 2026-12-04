@@ -576,6 +576,29 @@
   "OpenDevSocietyBranding": {
     "initiativeBy": "مبادرة من"
   },
+  "EtfProfile": {
+    "holdingsTitle": "المكونات",
+    "holdingsSub": "أكبر المراكز وعقود الخيارات",
+    "factsTitle": "بيانات الصندوق",
+    "viaAlphaVantage": "القطاعات والتكاليف · من Alpha Vantage، تُحدَّث أسبوعيًا",
+    "topHoldings": "أكبر {count}",
+    "ofFund": "{weight} من الصندوق",
+    "optionLegs": "خيارات مكتتبة",
+    "optionLegsHint": "خيارات الشراء المبيعة لتحقيق دخل تظهر بوزن سالب",
+    "net": "الصافي {weight}",
+    "holdingsCount": "{count} مركزًا",
+    "cash": "نقد وغيره {weight}",
+    "asOf": "حتى {date}",
+    "noHoldings": "لا يعلن هذا الصندوق عن مكوناته.",
+    "expenseRatio": "نسبة المصروفات",
+    "netAssets": "صافي الأصول",
+    "inception": "تاريخ الإطلاق",
+    "turnover": "معدل الدوران",
+    "leveraged": "برافعة مالية",
+    "yes": "نعم",
+    "no": "لا",
+    "sectors": "التوزيع القطاعي"
+  },
   "StockPage": {
     "sentimentTitle": "المعنويات",
     "sentimentSub": "ريديت و X والأخبار وبوليماركت",

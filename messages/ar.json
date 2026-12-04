@@ -192,7 +192,25 @@
     "passwordTitle": "كلمة المرور",
     "passwordSub": "تغييرها يخرج أجهزتك الأخرى",
     "apiKeysTitle": "مفاتيح API",
-    "apiKeysSub": "مفاتيح للبطاقات الاختيارية في صفحات الأسهم. تُحفظ مشفّرة ولا تُعرض مرة أخرى."
+    "apiKeysSub": "مفاتيح للبطاقات الاختيارية في صفحات الأسهم. تُحفظ مشفّرة ولا تُعرض مرة أخرى.",
+    "brokerConnectionTitle": "الاتصال بالوسيط",
+    "brokerConnectionSub": "مصدر بيانات الحساب والأسعار وآخر وقت وصولها"
+  },
+  "BrokerConnectionCard": {
+    "schwab": "Schwab",
+    "schwabHow": "استيراد CSV من صفحة History (لا توجد واجهة برمجية متاحة لدى Schwab). يصل الاستيراد مع دفتر الحسابات.",
+    "schwabTraits": "صناديق ETF فقط · أسهم كسرية",
+    "neverImported": "لم يُستورد بعد",
+    "marketData": "الأشرطة اليومية",
+    "marketDataHow": "الرسم اليومي من Yahoo Finance · فُحص {time}",
+    "lastBar": "{date} · إغلاق {close} · {bars} جلسة",
+    "noHistory": "لا يوجد سجل",
+    "unreachable": "تعذّر الوصول إلى Yahoo",
+    "okCount": "{ok}/{total} سليم",
+    "twelveDataHow": "سعر الإغلاق السابق لبطاقة الأمر. اضبط المفتاح في مفاتيح API.",
+    "keyUser": "مفتاحك",
+    "keyServer": "مفتاح الخادم",
+    "keyNone": "غير مضبوط"
   },
   "ProfileForm": {
     "nameLabel": "الاسم",

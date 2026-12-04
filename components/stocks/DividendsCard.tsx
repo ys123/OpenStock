@@ -98,7 +98,7 @@ export default async function DividendsCard({ summary }: { summary: DividendSumm
                     </tbody>
                 </table>
             </div>
-            {!hasPayDates && summary.source === 'yahoo' && (
+            {!hasPayDates && summary.source !== 'businessquant' && (
                 <p className="border-t border-line px-4 py-2 text-[11.5px] text-faint">{t('payDatesHint')}</p>
             )}
         </div>

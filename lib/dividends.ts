@@ -14,7 +14,7 @@ export type DividendFrequency = 52 | 12 | 4 | 2 | 1;
 export type NextExDate = { date: string; estimated: boolean; amount: number | null };
 
 export type DividendSummary = {
-    source: 'yahoo' | 'businessquant';
+    source: 'yahoo' | 'tiingo' | 'businessquant';
     currency: string;
     price: number | null;
     payouts: Payout[]; // newest first
@@ -183,7 +183,7 @@ export function summarizeDividends(input: {
     const ttmYield = price ? (ttmAmount / price) * 100 : null;
     const latest = paid[0];
     const forwardYield = price && latest && frequency && trailing.length ? ((latest.amount * frequency) / price) * 100 : null;
-    const check = bq && bq.ttmAmount !== null && input.source === 'yahoo' && ttmAmount > 0
+    const check = bq && bq.ttmAmount !== null && input.source !== 'businessquant' && ttmAmount > 0
         ? { ttmAmount: bq.ttmAmount, agrees: Math.abs(bq.ttmAmount - ttmAmount) / ttmAmount <= 0.05 }
         : null;
     return {

@@ -8,7 +8,7 @@ import { connectToDatabase } from '@/database/mongoose';
 import { fillModel } from '@/database/models/ledger.model';
 import { watchlistModel } from '@/database/models/watchlist.model';
 import { getStoredLatest, getTrackedSymbols } from '@/lib/market/daily-bars';
-import { ETF_BASKET } from '@/lib/etf/basket';
+import { readPolicySymbols } from '@/lib/policy-store';
 import { assessFreshness } from '@/lib/market/freshness';
 import { getProviderHealth, type DataProvider, type ProviderHealth } from '@/lib/market/provider-health';
 import { getTiingoUsage, restoreTiingoBudget } from '@/lib/market/tiingo';
@@ -35,7 +35,7 @@ async function keySource(userId: string, provider: 'tiingo' | 'alphavantage'): P
 }
 
 // The tracked set is built from every account's ledger and watchlists, so this row lists only the symbols that are
-// this user's own (held, watched) or in the ETF basket: another account's holdings never show up here.
+// this user's own (held, watched) or in this user's ETF basket: another account's holdings never show up here.
 async function ownSymbols(userId: string): Promise<Set<string>> {
     try {
         const db = await connectToDatabase();
@@ -50,8 +50,8 @@ async function ownSymbols(userId: string): Promise<Set<string>> {
 }
 
 export async function getMarketDataStatus(userId: string): Promise<MarketDataStatus> {
-    const [all, own] = await Promise.all([getTrackedSymbols(), ownSymbols(userId)]);
-    const tracked = all.filter((s) => own.has(s) || (ETF_BASKET as readonly string[]).includes(s));
+    const [all, own, basket] = await Promise.all([getTrackedSymbols(), ownSymbols(userId), readPolicySymbols(userId)]);
+    const tracked = all.filter((s) => own.has(s) || basket.includes(s));
     const [latest, tiingo, alphavantage, health] = await Promise.all([
         getStoredLatest(tracked),
         keySource(userId, 'tiingo'),

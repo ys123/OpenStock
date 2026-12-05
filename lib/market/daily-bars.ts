@@ -5,14 +5,14 @@ import 'server-only';
 //
 // Request budget (Tiingo free plan: 50 an hour, 1,000 a day): a tracked symbol costs one request for its ten-year
 // backfill and then one a trading day, after 16:30 New York. Tracked = held in the ledger, the ETF basket, then
-// watchlists, at most 30 symbols. A symbol outside that set isn't stored; its last year is kept in memory for six
+// watchlists, at most 30 symbols. The basket = every ETF any user's policy versions name (R7). A symbol outside that set isn't stored; its last year is kept in memory for six
 // hours (lib/market/tiingo.ts) so a stock page or a typed symbol still works.
 
 import { connectToDatabase } from '@/database/mongoose';
 import { marketDailyBarModel } from '@/database/models/market-daily-bar.model';
 import { fillModel } from '@/database/models/ledger.model';
 import { watchlistModel } from '@/database/models/watchlist.model';
-import { ETF_BASKET } from '@/lib/etf/basket';
+import { readPolicySymbols } from '@/lib/policy-store';
 import { addDays } from '@/lib/nyse-calendar';
 import { assessFreshness, lastCompleteSession, type Freshness } from '@/lib/market/freshness';
 import { fetchTiingoHistory, getUnstoredDailyBars } from '@/lib/market/tiingo';
@@ -59,16 +59,18 @@ export async function getTrackedSymbols(): Promise<string[]> {
     if (trackedCache && trackedCache.until > Date.now()) return trackedCache.symbols;
     let held: string[] = [];
     let watched: string[] = [];
+    let basket: string[] = [];
     try {
         const db = await connectToDatabase();
-        [held, watched] = await Promise.all([
+        [held, watched, basket] = await Promise.all([
             fillModel(db).distinct('symbol') as Promise<string[]>,
             watchlistModel(db).distinct('symbol') as Promise<string[]>,
+            readPolicySymbols(),
         ]);
     } catch (e) {
         console.warn('[daily-bars] tracked symbols: database unavailable', e instanceof Error ? e.message : e);
     }
-    const symbols = pickTracked(held.sort(), ETF_BASKET, watched.sort());
+    const symbols = pickTracked(held.sort(), basket, watched.sort());
     trackedCache = { symbols, until: Date.now() + TRACKED_TTL_MS };
     return symbols;
 }

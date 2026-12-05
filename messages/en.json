@@ -877,7 +877,7 @@
     "none": "No policy saved yet: the order card uses its own settings in this browser.",
     "pending": "Cooling off: v{version} takes effect {date} · {summary}",
     "summary": "{symbol}, {orderType}, {shares}, cooling-off {days, plural, one {# day} other {# days}}",
-    "symbol": "ETF",
+    "symbol": "Default ETF",
     "orderType": "Order type",
     "shares": "Shares",
     "coolingDays": "Cooling-off days",
@@ -897,19 +897,29 @@
     "savedLater": "v{version} saved; it takes effect {date}",
     "errors": {
       "reason": "Write a reason (at least 3 characters)",
-      "symbol": "Pick one of the plan's ETFs",
+      "symbol": "Pick the default ETF from the basket",
       "orderType": "Pick an order type",
       "shares": "Pick whole or fractional shares",
       "coolingDays": "Cooling-off must be 0 to 90 days",
       "unchanged": "Nothing changed from the latest version",
       "failed": "Could not save the policy",
       "singleStockLimit": "The single-stock limit must be 1% to 50%",
-      "etfTargets": "Target weights must be for the plan's ETFs and add up to 100%"
+      "etfTargets": "Each ETF once, at most 10, with target weights adding up to 100%",
+      "notEtf": "{symbol} is not a US-listed ETF",
+      "noBars": "Tiingo has no daily bars for {symbol}"
     },
     "summaryMore": "stock limit {limit}% of IBKR · targets {targets}",
     "singleStockLimit": "Single-stock limit",
-    "etfTargets": "Target weights",
-    "weightSum": "total {sum}% (must be 100%)"
+    "etfTargets": "ETF basket",
+    "weightSum": "total {sum}% (must be 100%)",
+    "addEtf": "Add ETF",
+    "addEtfPlaceholder": "Symbol",
+    "addEtfButton": "Check and add",
+    "checkingEtf": "Checking…",
+    "removeEtf": "Remove {symbol}",
+    "weightOf": "Target weight of {symbol} (%)",
+    "legacyHint": "This is the old placeholder (five ETFs at 20% each). Consider changing it to QQQI 100%.",
+    "legacyApply": "Change to QQQI 100%"
   },
   "PendingEvents": {
     "none": "No proposed events. Proposals appear here with the sentence they came from; only the ones you confirm go into the events calendar.",

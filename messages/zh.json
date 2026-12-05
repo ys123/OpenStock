@@ -877,7 +877,7 @@
     "none": "还没有保存策略：下单卡使用这个浏览器里自己的设置。",
     "pending": "冷静期中：v{version} 于 {date} 生效 · {summary}",
     "summary": "{symbol}，{orderType}，{shares}，冷静期 {days, plural, other {# 天}}",
-    "symbol": "ETF",
+    "symbol": "默认 ETF",
     "orderType": "下单方式",
     "shares": "股数",
     "coolingDays": "冷静期天数",
@@ -897,19 +897,29 @@
     "savedLater": "v{version} 已保存，将于 {date} 生效",
     "errors": {
       "reason": "请写理由（至少 3 个字符）",
-      "symbol": "请从计划的 ETF 中选一只",
+      "symbol": "请从篮子里选一只默认 ETF",
       "orderType": "请选择下单方式",
       "shares": "请选择整股或碎股",
       "coolingDays": "冷静期需为 0 到 90 天",
       "unchanged": "与最新版本相比没有改动",
       "failed": "无法保存策略",
       "singleStockLimit": "个股上限需为 1% 到 50%",
-      "etfTargets": "目标权重只能是计划内的 ETF，且合计为 100%"
+      "etfTargets": "每只 ETF 只能出现一次，最多 10 只，目标权重合计为 100%",
+      "notEtf": "{symbol} 不是美国上市的 ETF",
+      "noBars": "Tiingo 没有 {symbol} 的日线"
     },
     "summaryMore": "个股上限为 IBKR 的 {limit}% · 目标 {targets}",
     "singleStockLimit": "个股上限",
-    "etfTargets": "目标权重",
-    "weightSum": "合计 {sum}%（须为 100%）"
+    "etfTargets": "ETF 篮子",
+    "weightSum": "合计 {sum}%（须为 100%）",
+    "addEtf": "添加 ETF",
+    "addEtfPlaceholder": "代码",
+    "addEtfButton": "检查并添加",
+    "checkingEtf": "正在检查…",
+    "removeEtf": "移除 {symbol}",
+    "weightOf": "{symbol} 的目标权重（%）",
+    "legacyHint": "这是旧占位值（5 只 ETF 各 20%），建议改成 QQQI 100%。",
+    "legacyApply": "改成 QQQI 100%"
   },
   "PendingEvents": {
     "none": "没有提议的事件。提议会和它的原文一起出现在这里；只有你确认的才会进入事件日历。",

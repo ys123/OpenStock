@@ -6,6 +6,8 @@ import { requireUserIdForRead } from '@/lib/better-auth/auth';
 import { blocksOf, isOffPlanFill, planBuyDates, summarize, type Block, type BlockEvent, type FocusToggle } from '@/lib/behavior';
 import { nowInNewYork } from '@/lib/nyse-calendar';
 import { readFundingSchedule } from '@/lib/funding';
+import { basketAt } from '@/lib/policy';
+import { readPolicyVersions } from '@/lib/policy-store';
 
 export type BehaviorReview = { blocks: Block[]; summary: ReturnType<typeof summarize>; since: number | null };
 
@@ -20,7 +22,9 @@ export async function getBehaviorReview(): Promise<BehaviorReview> {
 
     const fills = await fillModel(db).find({ userId }, { effectiveDate: 1, symbol: 1, qty: 1 }).lean();
     const dates = planBuyDates(nowInNewYork().date, await readFundingSchedule(userId));
-    const off = fills.filter((f) => isOffPlanFill({ id: String(f._id), date: f.effectiveDate, symbol: f.symbol, qty: f.qty }, dates));
+    const versions = await readPolicyVersions(userId).catch(() => []);
+    // The basket of the version in force at that day's close
+    const off = fills.filter((f) => isOffPlanFill({ id: String(f._id), date: f.effectiveDate, symbol: f.symbol, qty: f.qty }, dates, basketAt(versions, new Date(closeOf(f.effectiveDate)))));
     if (off.length) {
         await Events.bulkWrite(off.map((f) => ({
             updateOne: {

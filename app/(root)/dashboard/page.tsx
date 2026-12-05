@@ -3,7 +3,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import Calculator from '@/components/calculator/Calculator';
 import Panel from '@/components/Panel';
 import { getLedger } from '@/lib/actions/ledger.actions';
-import { ETF_BASKET } from '@/lib/etf/basket';
+import { basketInForce } from '@/lib/market/is-fund';
 import { formatCents } from '@/lib/ledger/money';
 import { getLedgerPrices } from '@/lib/ledger/prices';
 import { valueLedger } from '@/lib/ledger/value';
@@ -30,9 +30,10 @@ export default async function Dashboard() {
     const view = await getLedger().catch(() => null);
     const symbols = view ? Object.keys(view.holdings.positions).sort() : [];
     const held = symbols.filter((s) => view!.holdings.positions[s] !== 0);
+    const basket = await basketInForce();
     const [prices, latest] = await Promise.all([
         symbols.length ? getLedgerPrices(symbols) : null,
-        getStoredLatest([...new Set([...held, ...ETF_BASKET])]),
+        getStoredLatest([...new Set([...held, ...basket])]),
     ]);
     const totals = view && prices ? valueLedger(view.entries, prices.prices).totals : null;
     const fresh = Object.entries(latest).map(([symbol, row]) => ({ symbol, ...assessFreshness(row?.date ?? null) }));

@@ -4,12 +4,11 @@ import { getTranslations } from "next-intl/server";
 import StockHeader, { StockHeaderSkeleton } from "@/components/stocks/StockHeader";
 import StockChart from "@/components/stocks/StockChart";
 import Panel from "@/components/Panel";
-import { isUsEtp } from '@/lib/actions/finnhub.actions';
 import { getEtfProfile, getFinancials, hasFinancialsSource } from '@/lib/actions/fundamentals.actions';
 import { SOURCE_NAMES } from '@/lib/actions/fundamentals.helpers';
 import FinancialsTable from "@/components/stocks/FinancialsTable";
 import { EtfFactsCard, EtfHoldingsCard } from "@/components/stocks/EtfProfileCards";
-import { ETF_BASKET } from '@/lib/etf/basket';
+import { isFund } from '@/lib/market/is-fund';
 import DividendsCard from "@/components/stocks/DividendsCard";
 import { getDividendSummary } from '@/lib/actions/dividends.actions';
 import { hasFinnhubCompanyData } from '@/lib/markets';
@@ -47,7 +46,7 @@ async function Financials({ symbol }: { symbol: string }) {
 // Fundamentals: an ETF gets its top holdings (incl. option legs) beside fund facts and sector weights (Alpha Vantage
 // ETF_PROFILE, cached a week); a stock gets its annual income statement (Alpha Vantage, cached a day).
 async function FundamentalsBand({ symbol }: { symbol: string }) {
-    const isEtf = (ETF_BASKET as readonly string[]).includes(symbol) || await isUsEtp(symbol);
+    const isEtf = await isFund(symbol);
     if (!isEtf) return <Financials symbol={symbol} />;
     const etf = await getEtfProfile(symbol);
     if (!etf) return null;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { basketAt, DEFAULT_POLICY, type PolicyVersion } from '@/lib/policy';
 import { blocksOf, focusShare, isOffPlanFill, planBuyDates, summarize, BLOCK_DAYS, type BlockEvent } from '@/lib/behavior';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -6,15 +7,25 @@ const t0 = Date.UTC(2027, 0, 4);
 
 describe('off-plan fills', () => {
     const dates = planBuyDates('2027-01-20');
+    const basket = ['QQQI', 'VOO'];
     it('accepts a basket buy inside the plan windows', () => {
         expect(dates[0]).toBe('2026-12-09'); // funding day 8 (R9)
-        expect(isOffPlanFill({ id: 'a', date: '2026-12-09', symbol: 'QQQI', qty: 3 }, dates)).toBe(false);
-        expect(isOffPlanFill({ id: 'b', date: '2026-12-16', symbol: 'JEPQ', qty: 1 }, dates)).toBe(false);
+        expect(isOffPlanFill({ id: 'a', date: '2026-12-09', symbol: 'QQQI', qty: 3 }, dates, basket)).toBe(false);
+        expect(isOffPlanFill({ id: 'b', date: '2026-12-16', symbol: 'VOO', qty: 1 }, dates, basket)).toBe(false);
+    });
+    it('judges a fill by the basket in force on its date (R7)', () => {
+        const versions: PolicyVersion[] = [
+            { version: 1, settings: DEFAULT_POLICY, reason: 'start', createdAt: '2026-12-01T00:00:00Z', effectiveAt: '2026-12-01T00:00:00Z' },
+            { version: 2, settings: { ...DEFAULT_POLICY, etfTargets: [{ symbol: 'QQQI', weight: 7000 }, { symbol: 'VOO', weight: 3000 }] }, reason: 'add VOO', createdAt: '2026-12-13T00:00:00Z', effectiveAt: '2026-12-20T00:00:00Z' },
+        ];
+        const at = (date: string) => basketAt(versions, new Date(`${date}T21:00:00Z`));
+        expect(isOffPlanFill({ id: 'f', date: '2026-12-16', symbol: 'VOO', qty: 1 }, dates, at('2026-12-16'))).toBe(true);
+        expect(isOffPlanFill({ id: 'g', date: '2026-12-23', symbol: 'VOO', qty: 1 }, dates, at('2026-12-23'))).toBe(false);
     });
     it('flags sells, other symbols and buys before the plan started', () => {
-        expect(isOffPlanFill({ id: 'c', date: '2026-12-16', symbol: 'QQQI', qty: -1 }, dates)).toBe(true);
-        expect(isOffPlanFill({ id: 'd', date: '2026-12-16', symbol: 'NVDA', qty: 1 }, dates)).toBe(true);
-        expect(isOffPlanFill({ id: 'e', date: '2026-11-20', symbol: 'QQQI', qty: 1 }, dates)).toBe(true);
+        expect(isOffPlanFill({ id: 'c', date: '2026-12-16', symbol: 'QQQI', qty: -1 }, dates, basket)).toBe(true);
+        expect(isOffPlanFill({ id: 'd', date: '2026-12-16', symbol: 'NVDA', qty: 1 }, dates, basket)).toBe(true);
+        expect(isOffPlanFill({ id: 'e', date: '2026-11-20', symbol: 'QQQI', qty: 1 }, dates, basket)).toBe(true);
     });
 });
 

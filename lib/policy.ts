@@ -2,8 +2,6 @@
 // change takes effect only after a cooling-off period, and the old rules keep applying until then. The period is
 // the one in force when the change is made, so shortening it waits out the old period too. Default 7 days; 0 allowed.
 
-import { ETF_BASKET } from '@/lib/etf/basket';
-
 export const DEFAULT_COOLING_DAYS = 7;
 export const MAX_COOLING_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -16,7 +14,7 @@ export type PolicySettings = {
     shares: 'whole' | 'frac';
     coolingDays: number;
     singleStockLimit: number;         // share of the IBKR account one stock may reach (0.15 = 15%)
-    etfTargets: EtfTarget[];          // target weights across the ETF basket
+    etfTargets: EtfTarget[];          // the ETF basket and its target weights (R7): the plan buys only these
 };
 
 export type PolicyVersion = {
@@ -32,8 +30,11 @@ export const MIN_SINGLE_STOCK_LIMIT = 0.01;
 export const MAX_SINGLE_STOCK_LIMIT = 0.5;
 export const FULL_WEIGHT = 10_000;
 
+export const MAX_ETFS = 10;
+const SYMBOL_RE = /^[A-Z][A-Z0-9.\-]{0,9}$/;
+
 /** The basket split evenly, in basis points; the remainder goes to the first ETFs so it adds up to 10000. */
-export function equalTargets(symbols: readonly string[] = ETF_BASKET): EtfTarget[] {
+export function equalTargets(symbols: readonly string[]): EtfTarget[] {
     const each = Math.floor(FULL_WEIGHT / symbols.length);
     const rest = FULL_WEIGHT - each * symbols.length;
     return symbols.map((symbol, i) => ({ symbol, weight: each + (i < rest ? 1 : 0) }));
@@ -41,8 +42,16 @@ export function equalTargets(symbols: readonly string[] = ETF_BASKET): EtfTarget
 
 export const DEFAULT_POLICY: PolicySettings = {
     symbol: 'QQQI', orderType: 'single', shares: 'whole', coolingDays: DEFAULT_COOLING_DAYS,
-    singleStockLimit: DEFAULT_SINGLE_STOCK_LIMIT, etfTargets: equalTargets(),
+    singleStockLimit: DEFAULT_SINGLE_STOCK_LIMIT, etfTargets: [{ symbol: 'QQQI', weight: FULL_WEIGHT }],
 };
+
+/** The ETFs a policy buys: the symbols of its targets (R7). */
+export const basketOf = (s: Pick<PolicySettings, 'etfTargets'>): string[] => s.etfTargets.map((x) => x.symbol);
+
+// The five-ETF, 20%-each split that versions saved before R7 got as a placeholder. It is read as stored, never
+// rewritten; Profile only suggests replacing it.
+const LEGACY_PLACEHOLDER = 'DIVO:2000,JEPI:2000,JEPQ:2000,QQQI:2000,SCHD:2000';
+export const isLegacyPlaceholder = (t: EtfTarget[]) => targetsKey(t) === LEGACY_PLACEHOLDER;
 
 /** Fills in fields an older stored version did not have (R1). History is read this way, never rewritten. */
 export function withDefaults(stored: Partial<PolicySettings> & Pick<PolicySettings, 'symbol' | 'orderType' | 'shares' | 'coolingDays'>): PolicySettings {
@@ -54,20 +63,20 @@ export function withDefaults(stored: Partial<PolicySettings> & Pick<PolicySettin
         singleStockLimit: typeof stored.singleStockLimit === 'number' ? stored.singleStockLimit : DEFAULT_SINGLE_STOCK_LIMIT,
         etfTargets: Array.isArray(stored.etfTargets) && stored.etfTargets.length
             ? stored.etfTargets.map((x) => ({ symbol: x.symbol, weight: x.weight }))
-            : equalTargets(),
+            : DEFAULT_POLICY.etfTargets.map((x) => ({ ...x })),
     };
 }
 
 export type PolicyError = 'reason' | 'symbol' | 'orderType' | 'shares' | 'coolingDays' | 'singleStockLimit' | 'etfTargets' | 'unchanged';
 
 function checkTargets(raw: unknown): EtfTarget[] | null {
-    if (!Array.isArray(raw) || !raw.length) return null;
+    if (!Array.isArray(raw) || !raw.length || raw.length > MAX_ETFS) return null;
     const seen = new Set<string>();
     const out: EtfTarget[] = [];
     for (const x of raw) {
         const symbol = String((x as EtfTarget)?.symbol ?? '').trim().toUpperCase();
         const weight = Number((x as EtfTarget)?.weight);
-        if (!(ETF_BASKET as readonly string[]).includes(symbol) || seen.has(symbol)) return null;
+        if (!SYMBOL_RE.test(symbol) || seen.has(symbol)) return null;
         if (!Number.isInteger(weight) || weight < 0 || weight > FULL_WEIGHT) return null;
         seen.add(symbol);
         out.push({ symbol, weight });
@@ -80,7 +89,6 @@ export function validatePolicy(input: Partial<PolicySettings>, reason: string): 
     const why = String(reason ?? '').trim();
     if (why.length < 3 || why.length > 1000) return { ok: false, error: 'reason' };
     const symbol = String(input.symbol ?? '').trim().toUpperCase();
-    if (!(ETF_BASKET as readonly string[]).includes(symbol)) return { ok: false, error: 'symbol' };
     if (input.orderType !== 'single' && input.orderType !== 'ladder') return { ok: false, error: 'orderType' };
     if (input.shares !== 'whole' && input.shares !== 'frac') return { ok: false, error: 'shares' };
     const days = Number(input.coolingDays);
@@ -89,6 +97,7 @@ export function validatePolicy(input: Partial<PolicySettings>, reason: string): 
     if (!Number.isFinite(limit) || limit < MIN_SINGLE_STOCK_LIMIT || limit > MAX_SINGLE_STOCK_LIMIT) return { ok: false, error: 'singleStockLimit' };
     const etfTargets = checkTargets(input.etfTargets);
     if (!etfTargets) return { ok: false, error: 'etfTargets' };
+    if (!etfTargets.some((x) => x.symbol === symbol)) return { ok: false, error: 'symbol' };
     return {
         ok: true,
         settings: { symbol, orderType: input.orderType, shares: input.shares, coolingDays: days, singleStockLimit: Math.round(limit * 10_000) / 10_000, etfTargets },
@@ -96,7 +105,9 @@ export function validatePolicy(input: Partial<PolicySettings>, reason: string): 
     };
 }
 
-const targetsKey = (t: EtfTarget[]) => [...t].sort((a, b) => a.symbol.localeCompare(b.symbol)).map((x) => `${x.symbol}:${x.weight}`).join(',');
+function targetsKey(t: EtfTarget[]) {
+    return [...t].sort((a, b) => a.symbol.localeCompare(b.symbol)).map((x) => `${x.symbol}:${x.weight}`).join(',');
+}
 
 export const samePolicy = (a: PolicySettings, b: PolicySettings) => policyDiff(a, b).length === 0;
 
@@ -159,9 +170,48 @@ export function policyAt(versions: PolicyVersion[], now: Date): { current: Polic
 
 /** When a change made at `now` takes effect: after the cooling-off period of the policy in force. The very first
  *  version takes effect at once, since there are no old rules to keep. */
+export type EtfCheck = { ok: true; symbol: string } | { ok: false; symbol: string; error: 'notEtf' | 'noBars' };
+
+/** Whether a symbol may join the basket: a US exchange-traded product with daily bars (R7). */
+export async function checkBasketSymbol(raw: string, deps: { isEtp(symbol: string): Promise<boolean>; hasBars(symbol: string): Promise<boolean> }): Promise<EtfCheck> {
+    const symbol = String(raw ?? '').trim().toUpperCase();
+    if (!SYMBOL_RE.test(symbol) || !(await deps.isEtp(symbol))) return { ok: false, symbol, error: 'notEtf' };
+    if (!(await deps.hasBars(symbol))) return { ok: false, symbol, error: 'noBars' };
+    return { ok: true, symbol };
+}
+
+/** ETFs in `next` that no saved version (nor the default) has named: only these are checked again. */
+export function newBasketSymbols(versions: PolicyVersion[], next: PolicySettings): string[] {
+    const known = new Set([...basketOf(DEFAULT_POLICY), ...versions.flatMap((v) => basketOf(v.settings))]);
+    return basketOf(next).filter((s) => !known.has(s));
+}
+
+/** The ETF basket in force at `at`: what the plan bought then (the off-plan check of a past fill uses this). */
+export const basketAt = (versions: PolicyVersion[], at: Date): string[] => basketOf(settingsInForce(policyAt(versions, at).current));
+
 export function effectiveAtFor(versions: PolicyVersion[], now: Date): Date {
     if (!versions.length) return now;
     const { current } = policyAt(versions, now);
     const days = current?.settings.coolingDays ?? DEFAULT_COOLING_DAYS;
     return new Date(now.getTime() + days * DAY_MS);
+}
+
+/**
+ * The ETF the order card opens on (R7). With several ETFs and something held, the most underweight one against the
+ * targets in force; with one ETF, or nothing held yet, the policy's symbol. The user can still switch by hand.
+ */
+export function defaultSymbol(settings: PolicySettings, rows: Allocation[]): string {
+    const basket = basketOf(settings);
+    if (basket.length > 1 && rows.some((r) => r.currentWeight !== null)) {
+        const top = rows.find((r) => basket.includes(r.symbol));
+        if (top) return top.symbol;
+    }
+    return basket.includes(settings.symbol) ? settings.symbol : basket[0];
+}
+
+/** The "most underweight" line on the order card: only with several ETFs, and only for one below its target. */
+export function underweightHint(settings: PolicySettings, rows: Allocation[]): Allocation | null {
+    const basket = basketOf(settings);
+    if (basket.length < 2) return null;
+    return rows.find((r) => basket.includes(r.symbol) && r.gap !== null && r.gap > 0) ?? null;
 }

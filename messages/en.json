@@ -285,7 +285,12 @@
       "closeOf": "close {date}",
       "intraday": "intraday {price}",
       "closeNote": "Valued at the last complete session's close (Tiingo). The intraday price is a reference only.",
-      "staleHint": "Close is more than one session old: market data out of date."
+      "staleHint": "Close is more than one session old: market data out of date.",
+      "totalReturn": "Total return",
+      "split": "price {price} · distributions {dist}",
+      "totalReturnNote": "A high-yield ETF's price drops on each ex-dividend date; the distribution is counted in total return.",
+      "nextEx": "next ex-date {date}",
+      "nextExEstimated": "next ex-date ~{date}"
     }
   },
   "Calculator": {

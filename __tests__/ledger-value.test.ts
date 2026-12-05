@@ -19,6 +19,41 @@ const sell = (date: string, symbol: string, qty: number, amountCents: number): V
 const flow = (date: string, type: string, action: string, amountCents: number, symbol = ''): ValueEntry =>
     ({ kind: 'cash_flow', postedDate: date, effectiveDate: date, type, action, symbol, amountCents });
 
+describe('total return (A6)', () => {
+    // Worked by hand: buy 10 QQQI for $500.00 (+$0.50 fee), sell 4 at $52.00, a $5.00 distribution on the ex-date
+    // with $1.50 NRA withholding, and today's close $49.00 (the price fell on the ex-date).
+    //   cost of the 4 sold = 50050 × 4/10 = 20020 → realized = 20800 − 20020 = 780
+    //   6 left, cost 30030, worth 6 × 49.00 = 29400 → unrealized = −630
+    //   distributions net = 500 − 150 = 350
+    //   total return = −630 + 780 + 350 = 500 cents; bought = 50050 → 500 / 50050
+    const entries = [
+        buy('2026-12-10', 'QQQI', 10, 50050),
+        flow('2026-12-17', 'distribution', 'Qualified Dividend', 500, 'QQQI'),
+        flow('2026-12-17', 'other', 'NRA Tax Adj', -150, 'QQQI'),
+        sell('2026-12-20', 'QQQI', 4, 20800),
+    ];
+
+    it('adds price, sales and distributions after withholding', () => {
+        const v = valueLedger(entries, { QQQI: 49 });
+        const q = v.positions[0];
+        expect(q.realizedCents).toBe(780);
+        expect(q.unrealizedCents).toBe(-630);
+        expect(q.distributionsNetCents).toBe(350);
+        expect(q.boughtCents).toBe(50050);
+        expect(q.totalReturnCents).toBe(500);
+        expect(q.totalReturnPct).toBeCloseTo(500 / 50050, 12);
+        expect(v.totals.totalReturnCents).toBe(500);
+        expect(v.totals.boughtCents).toBe(50050);
+        expect(v.totals.totalReturnPct).toBeCloseTo(500 / 50050, 12);
+    });
+
+    it('is unknown without a price, for the symbol and the total', () => {
+        const v = valueLedger(entries, {});
+        expect(v.positions[0].totalReturnCents).toBeNull();
+        expect(v.totals.totalReturnCents).toBeNull();
+    });
+});
+
 describe('valueLedger', () => {
     it('values the synthetic Schwab export (QQQI 11.77, cash $6.54)', () => {
         const v = valueLedger(sampleRows(), { QQQI: 50 });

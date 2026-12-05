@@ -285,7 +285,12 @@
       "closeOf": "zamknięcie {date}",
       "intraday": "w trakcie sesji {price}",
       "closeNote": "Wycena po zamknięciu ostatniej pełnej sesji (Tiingo). Cena w trakcie sesji jest tylko orientacyjna.",
-      "staleHint": "Zamknięcie starsze niż jedna sesja: dane rynkowe nieaktualne."
+      "staleHint": "Zamknięcie starsze niż jedna sesja: dane rynkowe nieaktualne.",
+      "totalReturn": "Całkowity zwrot",
+      "split": "cena {price} · dywidendy {dist}",
+      "totalReturnNote": "Cena ETF o wysokiej dywidendzie spada w dniu odcięcia; wypłata jest wliczona w całkowity zwrot.",
+      "nextEx": "następne odcięcie {date}",
+      "nextExEstimated": "następne odcięcie ~{date}"
     }
   },
   "Calculator": {

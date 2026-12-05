@@ -22,6 +22,9 @@ import { getOrderGuide, getOrderSettings, markOrderPlaced, saveOrderSettings, ty
 import { DEFAULT_ORDER_SETTINGS, hasUserInput, marketOpenAt, sanitizeOrderSettings, SYMBOL_RE, type OrderSettings } from '@/lib/order-settings';
 import { DEFAULT_POLICY, basketOf, defaultSymbol, underweightHint } from '@/lib/policy';
 import { buyInfoFor } from '@/lib/calendar/month';
+import { getBoundaryChoices, setBoundaryChoice } from '@/lib/actions/boundary.actions';
+import { boundaryLocked, boundaryOf, orderCycle, withMerges, type BoundaryChoice as Choice, type BoundaryChoices } from '@/lib/boundary';
+import BoundaryChoice from '@/components/calculator/BoundaryChoice';
 import MonthCalendar from '@/components/calendar/MonthCalendar';
 
 // The weekly order card (requirements §3.6, §9 "下单卡的界面要求"). The first screen is this week's order with
@@ -165,7 +168,15 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     // The funding day (R9) from Profile, the same schedule the server uses; no dates until it has loaded
     const [funding, setFunding] = useState<FundingSchedule | null>(null);
     useEffect(() => { if (ready) getFundingState().then((f) => setFunding(f.schedule)).catch(() => setFunding([])); }, [ready]);
-    const cyc: Cycle | null = useMemo(() => (today && funding ? currentCycle(today, closed, funding) : null), [today, closed, funding]);
+    // Boundary-week choices (R17): a merged week moves the card on to d1, with both amounts
+    const [choices, setChoices] = useState<BoundaryChoices>({});
+    useEffect(() => { if (synced) getBoundaryChoices().then(setChoices).catch(() => {}); }, [synced]);
+    const cyc: Cycle | null = useMemo(() => (today && funding ? orderCycle(today, closed, funding, choices) : null), [today, closed, funding, choices]);
+    // The boundary week the card's next buy is part of, before any merge (the choice line shows in that week only)
+    const boundary = useMemo(() => {
+        const base = today && funding ? currentCycle(today, closed, funding) : null;
+        return base ? boundaryOf(base.next, closed, funding!) : null;
+    }, [today, closed, funding]);
     const sym = st.sym;
 
     // The three steps on /plan and the amount suggestion (R12), from the server: ledger deposits and fills, and the
@@ -232,7 +243,8 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     const mk = fetched?.markup ?? DEFAULT_MARKUP;
     const cap = P > 0 ? capOf(P, mk) : 0;
 
-    const planFor = useCallback((key: string, dates: string[]) => monthlyPlan(cents(st.month[key]), dates, cap), [st.month, cap]);
+    const basePlanFor = useCallback((key: string, dates: string[]) => monthlyPlan(cents(st.month[key]), dates, cap), [st.month, cap]);
+    const planFor = useMemo(() => withMerges(basePlanFor, closed, funding ?? [], choices), [basePlanFor, closed, funding, choices]);
     const plan = cyc ? planFor(cyc.key, cyc.dates) : {};
     const next = cyc?.next ?? null;
     const me = next ? plan[next] : undefined;
@@ -276,8 +288,9 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     const noteFor = (s: string) => {
         const b = buyInfo(s);
         const h = holidayOn(s);
+        if (b?.skip && b.into) return t('calMerged', { date: fmt(s), d1: fmt(b.into) });
         if (b?.skip) return t('calSkip', { date: fmt(s), k: b.k });
-        if (b) return t('calBuy', { date: fmt(s), month: fmt(ymd(2026, b.month, 1), { month: 'long' }), index: b.index, count: b.count, amount: b.amount ? usd(b.amount) : '—' });
+        if (b) return t('calBuy', { date: fmt(s), month: fmt(ymd(2026, b.month, 1), { month: 'long' }), index: b.index, count: b.count, amount: b.amount ? usd(b.amount) : '—' }) + (b.from ? ' ' + t('calMergedFrom', { last: fmt(b.from) }) : '');
         if (h) return t('calHoliday', { date: fmt(s), name: t(`holidays.${h}`) });
         if (closed.has(s)) return t('calClosed', { date: fmt(s) });
         const w = dayOfWeek(s);
@@ -288,6 +301,29 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
         <MonthCalendar today={today} next={next} closed={closed} buyInfo={buyInfo} noteFor={noteFor} fmt={fmt}
             hint={next ? t('calNext', { date: fmt(next), amount: me ? usd(me.amount) : '—' }) : undefined} />
     ) : null;
+
+    const [choosing, setChoosing] = useState(false);
+    const choose = async (c: Choice) => {
+        if (!boundary) return;
+        setChoosing(true);
+        const res = await setBoundaryChoice(boundary.last, c).catch(() => null);
+        setChoosing(false);
+        if (!res?.ok) return void toast.error(res && !res.ok && res.error === 'locked' ? t('boundaryLocked') : t('saveFailed'));
+        setChoices((m) => ({ ...m, [boundary.last]: c }));
+        loadGuide();
+    };
+    const boundaryRow = boundary && funding ? (() => {
+        const lastAmount = basePlanFor(boundary.lastCycle.key, boundary.lastCycle.dates)[boundary.last]?.amount ?? 0;
+        const d1Amount = basePlanFor(boundary.d1Cycle.key, boundary.d1Cycle.dates)[boundary.d1]?.amount ?? 0;
+        const sg = marketOpenAt(boundary.last);
+        return (
+            <BoundaryChoice last={fmt(boundary.last)} d1={fmt(boundary.d1)}
+                lastLabel={t('boundaryLast', { month: fmt(ymd(boundary.lastCycle.year, boundary.lastCycle.month, 1), { month: 'long' }), amount: lastAmount ? usd(lastAmount) : '—' })}
+                d1Label={t('boundaryFirst', { month: fmt(ymd(boundary.d1Cycle.year, boundary.d1Cycle.month, 1), { month: 'long' }), amount: d1Amount ? usd(d1Amount) : '—' })}
+                choice={choices[boundary.last] ?? 'split'} locked={boundaryLocked(boundary.last, new Date())}
+                lockAt={`${fmt(sg.date)} ${sg.time}`} busy={choosing} onChoose={choose} />
+        );
+    })() : null;
 
     if (!ready) return <div className="card h-64 animate-pulse" aria-busy="true" />;
 
@@ -315,6 +351,7 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                     ))}
                 </ol>
             )}
+            {boundaryRow}
             {/* 1. This week's order: first screen, no scrolling */}
             <section className="hatch">
                 <div className="section-head">

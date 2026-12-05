@@ -6,6 +6,9 @@ import type { OrderSettings } from '@/lib/order-settings';
 export interface IOrderSettings {
     userId: string;
     settings: OrderSettings;
+    // R17: boundary-week choices, keyed by the week's last buy date. Kept apart from `settings`, which the browser
+    // saves whole, so a choice can only change through setBoundaryChoice (and its lock).
+    boundary?: Record<string, { choice: 'split' | 'merge'; at: Date }>;
     updatedAt: Date;
 }
 
@@ -13,6 +16,7 @@ const OrderSettingsSchema = new Schema<IOrderSettings>(
     {
         userId: { type: String, required: true, unique: true },
         settings: { type: Schema.Types.Mixed, required: true },
+        boundary: { type: Schema.Types.Mixed },
     },
     { collection: 'order_settings', versionKey: false, timestamps: { createdAt: false, updatedAt: true }, minimize: false }
 );

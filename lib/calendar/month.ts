@@ -6,9 +6,11 @@ import { addDays, cycleOfDate, dayOfWeek, holidayOn, ymd, type FundingSchedule }
 import type { PlannedBuy } from '@/lib/order-calc';
 import type { EventType } from '@/lib/events/types';
 
+// `into`: a boundary-week last buy merged into that d1 (R17): no order that day, and not a missed buy.
+// `from`: d1 carrying a merged last buy's amount.
 export type BuyInfo =
-    | { skip: true; month: number; k: number }
-    | { skip: false; month: number; index: number; count: number; amount: number };
+    | { skip: true; month: number; k: number; into?: string }
+    | { skip: false; month: number; index: number; count: number; amount: number; from?: string };
 
 /**
  * What the plan does on `s`: a buy (its place in the cycle and amount in cents), a buy date skipped because the month's
@@ -18,16 +20,17 @@ export function buyInfoFor(
     s: string,
     closed: ReadonlySet<string>,
     funding: FundingSchedule | undefined,
-    planFor: (key: string, dates: string[]) => Record<string, PlannedBuy>,
+    planFor: (key: string, dates: string[]) => Record<string, PlannedBuy & { into?: string; from?: string }>,
     over: (s: string) => number | null = () => null,
 ): BuyInfo | null {
     const c = cycleOfDate(s, closed, funding);
     if (!c) return null;
     const plan = planFor(c.key, c.dates);
     const p = plan[s];
+    if (p?.into) return { skip: true, month: c.month, k: Object.keys(plan).length, into: p.into };
     const o = over(s);
     if (!p && o == null) return { skip: true, month: c.month, k: Object.keys(plan).length };
-    return { skip: false, month: c.month, index: p?.index ?? 0, count: p?.count ?? c.dates.length, amount: o ?? p?.amount ?? 0 };
+    return { skip: false, month: c.month, index: p?.index ?? 0, count: p?.count ?? c.dates.length, amount: o ?? p?.amount ?? 0, ...(p?.from ? { from: p.from } : {}) };
 }
 
 export type CalendarEvent = { type: EventType; symbol: string; quote: string; url: string };
@@ -38,11 +41,12 @@ export type CalendarExtras = {
 };
 export const NO_EXTRAS: CalendarExtras = { ex: {}, events: {}, filled: {} };
 
-export type Mark = 'closed' | 'buy' | 'event' | 'ex' | null;
+export type Mark = 'closed' | 'buy' | 'merged' | 'event' | 'ex' | null;
 
 export function markFor(s: string, closed: ReadonlySet<string>, buy: BuyInfo | null, extras: CalendarExtras): Mark {
     if (holidayOn(s) || closed.has(s)) return 'closed';
     if (buy && !buy.skip) return 'buy';
+    if (buy?.skip && buy.into) return 'merged';
     if (extras.events[s]?.length) return 'event';
     if (extras.ex[s]?.length) return 'ex';
     return null;

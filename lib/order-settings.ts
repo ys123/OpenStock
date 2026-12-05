@@ -83,17 +83,20 @@ export function weekBuyDate(today: string, extraClosed?: ReadonlySet<string>, fu
     return currentCycle(today, extraClosed, funding)?.next ?? null;
 }
 
-/** Wall-clock time in `timeZone` when the New York regular session opens (09:30 ET) on `date`. */
-export function marketOpenAt(date: string, timeZone = 'Asia/Singapore'): { date: string; time: string; summer: boolean } {
-    // 09:30 in New York is 13:30 UTC in summer (EDT) and 14:30 UTC in winter (EST): take the one that reads 09:30
+/** The instant the New York regular session opens (09:30 ET) on `date`: 13:30 UTC in summer (EDT), 14:30 UTC in winter. */
+export function marketOpenInstant(date: string): { at: Date; summer: boolean } {
     for (const utcHour of [13, 14]) {
         const at = new Date(`${date}T${String(utcHour).padStart(2, '0')}:30:00Z`);
         const ny = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false }).format(at);
-        if (ny === '09:30') {
-            const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
-                .formatToParts(at).map((x) => [x.type, x.value]));
-            return { date: `${p.year}-${p.month}-${p.day}`, time: `${String(Number(p.hour) % 24).padStart(2, '0')}:${p.minute}`, summer: utcHour === 13 };
-        }
+        if (ny === '09:30') return { at, summer: utcHour === 13 };
     }
-    return { date, time: '', summer: false };
+    return { at: new Date(`${date}T14:30:00Z`), summer: false };
+}
+
+/** Wall-clock time in `timeZone` when the New York regular session opens (09:30 ET) on `date`. */
+export function marketOpenAt(date: string, timeZone = 'Asia/Singapore'): { date: string; time: string; summer: boolean } {
+    const { at, summer } = marketOpenInstant(date);
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+        .formatToParts(at).map((x) => [x.type, x.value]));
+    return { date: `${p.year}-${p.month}-${p.day}`, time: `${String(Number(p.hour) % 24).padStart(2, '0')}:${p.minute}`, summer };
 }

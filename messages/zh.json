@@ -367,7 +367,12 @@
     "stepFilledLink": "去账本导入",
     "prefillDeposit": "本月 Schwab 入金：{amount}（{dates}）。用它作为本月金额？",
     "prefillPrevious": "与上月相同：{amount}，可改。",
-    "prefillConfirm": "确认"
+    "prefillConfirm": "确认",
+    "boundaryLast": "{month}最后一笔 {amount}",
+    "boundaryFirst": "{month}第一笔 {amount}",
+    "boundaryLocked": "已开盘，交界周的选择不能再改",
+    "calMerged": "{date}：已并入 {d1}，这天不下单",
+    "calMergedFrom": "（含并入的 {last}）"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -857,7 +862,21 @@
     },
     "fundingTitle": "到账日修改记录",
     "fundingSub": "每次修改从下个月的买入开始生效",
-    "fundingChange": "{old} 号 → {value} 号，从 {from} 的买入开始"
+    "fundingChange": "{old} 号 → {value} 号，从 {from} 的买入开始",
+    "boundaryTitle": "交界周",
+    "boundarySub": "上一轮最后一笔和下一轮第一笔在同一周时，你的选择，以及事后 5 和 21 个交易日的最大浮亏：合并（全部在 d1 收盘买）对比分开（各自收盘买，按计划金额加权）",
+    "boundaryNone": "还没有经过交界周。",
+    "boundaryWeek": "最后一笔 / d1",
+    "boundaryChoice": "选择",
+    "boundaryMerged": "合并 5 日 · 21 日",
+    "boundarySplit": "分开 5 日 · 21 日",
+    "boundaryChoices": {
+      "split": "分开下",
+      "merge": "合并"
+    },
+    "boundaryPending": "等数据",
+    "boundaryFew": "{n} 周有完整数据，少于 {min} 周：只列数据，不下结论。",
+    "boundaryMean": "{n} 周：合并减分开的 21 日最大浮亏平均 {diff}（t = {t}）。负数表示合并那几周跌得更深。"
   },
   "FocusMode": {
     "label": "专注模式",
@@ -1024,5 +1043,15 @@
     "legendEvent": "事件",
     "legendEx": "除息",
     "legendClosed": "休市"
+  },
+  "Boundary": {
+    "label": "交界周怎么下单",
+    "line": "本周有两笔：{last}（{lastLabel}）和 {d1}（{d1Label}）。",
+    "split": "分开下（默认）",
+    "merge": "合并到 {d1} 一起下",
+    "splitNote": "两天各下一笔。",
+    "mergedNote": "{last} 不下单，{d1} 下两笔之和。",
+    "until": "可以改到 {time}（美股开盘）。",
+    "locked": "{last} 已开盘，不能再改。"
   }
 }

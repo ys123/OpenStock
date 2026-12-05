@@ -8,6 +8,8 @@ import { orderSettingsModel } from '@/database/models/order-settings.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { readPlanSchedule } from '@/lib/plan-schedule';
 import { readOrderSettings } from '@/lib/order-settings-store';
+import { readBoundaryChoices } from '@/lib/boundary-store';
+import { boundaryOf, isMerged, orderCycle } from '@/lib/boundary';
 import { addDays, currentCycle, cycleOfDate, nowInNewYork } from '@/lib/nyse-calendar';
 import { prefillAmount, sanitizeOrderSettings, SYMBOL_RE, weekBuyDate, type OrderSettings, type Prefill } from '@/lib/order-settings';
 
@@ -47,10 +49,13 @@ export async function getOrderGuide(symbol: string): Promise<OrderGuide> {
         const sym = SYMBOL_RE.test(String(symbol)) ? String(symbol) : 'QQQI';
         const db = await connectToDatabase();
         const settings = await readOrderSettings(userId);
-        const { funding, closed } = await readPlanSchedule(userId, settings);
+        const [{ funding, closed }, choices] = await Promise.all([readPlanSchedule(userId, settings), readBoundaryChoices(userId)]);
         const today = nowInNewYork().date;
-        const cyc = currentCycle(today, closed, funding);
-        const buyDate = weekBuyDate(today, closed, funding);
+        // A merged boundary week (R17): the card's cycle and this week's order move to d1
+        const cyc = orderCycle(today, closed, funding, choices);
+        const week = weekBuyDate(today, closed, funding);
+        const b = week ? boundaryOf(week, closed, funding) : null;
+        const buyDate = b && b.last === week && isMerged(b, choices) ? b.d1 : week;
         let prefill: Prefill = null;
         if (cyc) {
             const deposits = await cashFlowModel(db).find({ userId, account: 'schwab', type: 'deposit', effectiveDate: { $gte: `${cyc.key}-01` } }, { effectiveDate: 1, amountCents: 1 }).lean();

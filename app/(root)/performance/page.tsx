@@ -4,6 +4,8 @@ import { MIN_EDGE, MIN_WEEKS } from '@/lib/shadow/gates';
 import { getShadowProgress } from '@/lib/shadow/store';
 import { SHADOW_TESTS } from '@/lib/shadow/signals';
 import { getBehaviorReview } from '@/lib/behavior-review';
+import { getBoundaryReview } from '@/lib/boundary-review';
+import { MIN_BOUNDARY_WEEKS } from '@/lib/ledger/boundary-audit';
 import { getPolicyState } from '@/lib/actions/policy.actions';
 import { getFundingChanges } from '@/lib/actions/funding.actions';
 import { policyDiff, type PolicyChange, type PolicySettings } from '@/lib/policy';
@@ -18,7 +20,7 @@ const pct = (x: number | null, digits = 2) => (x === null ? '—' : `${x > 0 ? '
 // Review page. T9: shadow signals and their pre-registered gates. A signal's suggested price is not shown until it passes.
 export default async function PerformancePage() {
     const t = await getTranslations('Performance');
-    const [progress, behavior, policy, fundingChanges] = await Promise.all([getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges()]);
+    const [progress, behavior, policy, fundingChanges, boundary] = await Promise.all([getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges(), getBoundaryReview().catch(() => null)]);
     const tp = await getTranslations('PolicyCard');
     const fieldValue = (field: Exclude<PolicyChange['field'], 'etfTargets'>, value: string | number) =>
         field === 'orderType' ? tp(`orderTypes.${value as 'single' | 'ladder'}`)
@@ -154,6 +156,37 @@ export default async function PerformancePage() {
                     </div>
                 )}
                 <p className="px-3.5 pb-3 text-[12px] text-faint">{t('behaviorNote')}</p>
+            </Panel>
+            <Panel title={t('boundaryTitle')} sub={t('boundarySub')}>
+                {!boundary || boundary.weeks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('boundaryNone')}</p> : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[560px] text-[13px] tabular-nums">
+                            <thead className="text-[12px] text-faint">
+                                <tr>
+                                    <th className="px-3.5 py-2 text-start font-medium">{t('boundaryWeek')}</th>
+                                    <th className="px-3.5 py-2 text-start font-medium">{t('boundaryChoice')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('boundaryMerged')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('boundarySplit')}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {[...boundary.weeks].reverse().map((w) => (
+                                    <tr key={w.last} className="border-t border-line">
+                                        <td className="px-3.5 py-2">{w.last} / {w.d1} <span className="mono text-faint">{w.symbol}</span></td>
+                                        <td className="px-3.5 py-2">{t(`boundaryChoices.${w.choice}`)}</td>
+                                        <td className="px-3.5 py-2 text-end">{w.merged ? `${pct(w.merged[5])} · ${pct(w.merged[21])}` : t('boundaryPending')}</td>
+                                        <td className="px-3.5 py-2 text-end">{w.split ? `${pct(w.split[5])} · ${pct(w.split[21])}` : t('boundaryPending')}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+                <p className="px-3.5 pb-3 text-[12px] text-faint">
+                    {boundary && boundary.diff21
+                        ? t('boundaryMean', { n: boundary.n, diff: pct(boundary.diff21.mean), t: boundary.diff21.t === null ? '—' : boundary.diff21.t.toFixed(2) })
+                        : t('boundaryFew', { n: boundary?.n ?? 0, min: MIN_BOUNDARY_WEEKS })}
+                </p>
             </Panel>
         </div>
     );

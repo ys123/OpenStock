@@ -53,7 +53,7 @@ const optionalVars = {
 
     // Private instance: refuse new accounts once the owner has one
     'DISABLE_SIGNUP': '"true" refuses new sign-ups (email and social); existing accounts sign in as usual',
-    'CRON_SECRET': 'Secret for the daily IBKR pull (POST /api/ledger/ibkr-sync from the router crontab), at least 16 characters (openssl rand -hex 24)',
+    'CRON_SECRET': 'Secret for the daily IBKR pull and daily-bar fill (POST /api/ledger/ibkr-sync and /api/market/sync-bars from the router crontab), at least 16 characters (openssl rand -hex 24)',
 
     // Docker Compose only
     'MONGO_ROOT_PASSWORD': 'Root password for the Compose MongoDB (use the same one in MONGODB_URI)',

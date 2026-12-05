@@ -10,7 +10,8 @@ export default function DataSourcesCard({ status }: { status: MarketDataStatus }
     const locale = useLocale();
     const when = (iso: string) => new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     const okCount = status.symbols.filter((s) => s.state === 'ok').length;
-    const problems = status.symbols.filter((s) => s.state !== 'ok');
+    // Nothing stored, stale, or the last request failed (R18)
+    const problems = status.symbols.filter((s) => s.state !== 'ok' || s.failure);
     const keyPill = (k: 'user' | 'server' | 'none') => (k === 'user' ? t('keyUser') : k === 'server' ? t('keyServer') : t('keyNone'));
     const lastOk = (iso: string | null) => (iso ? t('lastSuccess', { time: when(iso) }) : t('noSuccessYet'));
     const u = status.tiingoUsage;
@@ -23,9 +24,14 @@ export default function DataSourcesCard({ status }: { status: MarketDataStatus }
     const line = (s: SymbolDataStatus) => (
         <li key={s.symbol} className="flex gap-2" data-symbol={s.symbol}>
             <span className="w-12 flex-none font-semibold">{s.symbol}</span>
-            {s.state === 'empty'
-                ? <span className="text-down">{t('noHistory')}</span>
-                : <span className={s.state === 'stale' ? 'text-down' : 'text-faint'}>{t('lastBar', { date: s.lastDate, close: s.lastClose.toFixed(2), bars: s.bars })}</span>}
+            <span className="min-w-0">
+                {s.state === 'empty'
+                    ? !s.failure && <span className="text-down">{s.requested ? t('noHistory') : t('waitingFill')}</span>
+                    : <span className={s.state === 'stale' ? 'text-down' : 'text-faint'}>{t('lastBar', { date: s.lastDate, close: s.lastClose.toFixed(2), bars: s.bars })}</span>}
+                {s.failure && (
+                    <span className="text-down">{s.state === 'empty' ? '' : ' · '}{t('barFailure', { reason: t(`barReasons.${s.failure.reason}`), time: when(s.failure.at) })}</span>
+                )}
+            </span>
         </li>
     );
 

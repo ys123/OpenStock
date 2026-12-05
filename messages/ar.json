@@ -397,7 +397,16 @@
     "ibkrOk": "آخر سحب ناجح",
     "ibkrFailed": "فشل آخر سحب",
     "barsSummary": "الشموع اليومية {ok}/{total} سليمة",
-    "barsAll": "عرض كل الرموز ({total})"
+    "barsAll": "عرض كل الرموز ({total})",
+    "waitingFill": "بانتظار التعبئة التالية",
+    "barFailure": "آخر فشل: {reason}، {time}",
+    "barReasons": {
+      "notFound": "رمز غير معروف",
+      "noData": "لا بيانات",
+      "rateLimited": "429 طلبات كثيرة",
+      "network": "الشبكة",
+      "invalidKey": "مفتاح غير صالح"
+    }
   },
   "ProfileForm": {
     "nameLabel": "الاسم",

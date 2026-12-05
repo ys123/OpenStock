@@ -6,6 +6,7 @@ import 'server-only';
 
 import { connectToDatabase } from '@/database/mongoose';
 import { fillModel } from '@/database/models/ledger.model';
+import { marketBarStatusModel, type BarFailureReason } from '@/database/models/market-bar-status.model';
 import { watchlistModel } from '@/database/models/watchlist.model';
 import { getStoredLatest, getTrackedSymbols } from '@/lib/market/daily-bars';
 import { readPolicySymbols } from '@/lib/policy-store';
@@ -14,9 +15,12 @@ import { getProviderHealth, type DataProvider, type ProviderHealth } from '@/lib
 import { getTiingoUsage, restoreTiingoBudget } from '@/lib/market/tiingo';
 import { envApiKey, readStoredKey } from '@/lib/secrets/api-keys';
 
+// R18: the last failed request for the symbol, if it is newer than its last success; `requested` false = never asked
+// Tiingo yet (it waits for the next fill run).
+export type BarFailure = { reason: BarFailureReason; at: string };
 export type SymbolDataStatus =
-    | { symbol: string; state: 'ok' | 'stale'; bars: number; lastDate: string; lastClose: number; fetchedAt: string }
-    | { symbol: string; state: 'empty' };
+    | { symbol: string; state: 'ok' | 'stale'; bars: number; lastDate: string; lastClose: number; fetchedAt: string; failure?: BarFailure }
+    | { symbol: string; state: 'empty'; requested: boolean; failure?: BarFailure };
 
 type KeySource = 'user' | 'server' | 'none';
 
@@ -49,22 +53,40 @@ async function ownSymbols(userId: string): Promise<Set<string>> {
     }
 }
 
+type BarStatus = { requested: boolean; failure?: BarFailure };
+async function barStatuses(symbols: string[]): Promise<Record<string, BarStatus>> {
+    const out: Record<string, BarStatus> = {};
+    try {
+        const db = await connectToDatabase();
+        const rows = await marketBarStatusModel(db).find({ symbol: { $in: symbols } }, { _id: 0 }).lean();
+        for (const r of rows) {
+            const failedAt = r.lastError && r.lastErrorAt ? new Date(r.lastErrorAt) : null;
+            const newer = failedAt && (!r.lastSuccessAt || failedAt > new Date(r.lastSuccessAt));
+            out[r.symbol] = { requested: true, ...(newer ? { failure: { reason: r.lastError!, at: failedAt!.toISOString() } } : {}) };
+        }
+    } catch { /* status only */ }
+    return out;
+}
+
 export async function getMarketDataStatus(userId: string): Promise<MarketDataStatus> {
     const [all, own, basket] = await Promise.all([getTrackedSymbols(), ownSymbols(userId), readPolicySymbols(userId)]);
     const tracked = all.filter((s) => own.has(s) || basket.includes(s));
-    const [latest, tiingo, alphavantage, health] = await Promise.all([
+    const [latest, tiingo, alphavantage, health, , notes] = await Promise.all([
         getStoredLatest(tracked),
         keySource(userId, 'tiingo'),
         keySource(userId, 'alphavantage'),
         getProviderHealth(),
         restoreTiingoBudget(),
+        barStatuses(tracked),
     ]);
     const now = new Date();
     const symbols = tracked.map((symbol): SymbolDataStatus => {
         const l = latest[symbol];
-        if (!l) return { symbol, state: 'empty' };
+        const note = notes[symbol];
+        const failure = note?.failure ? { failure: note.failure } : {};
+        if (!l) return { symbol, state: 'empty', requested: !!note?.requested, ...failure };
         const fresh = assessFreshness(l.date, now);
-        return { symbol, state: fresh.stale ? 'stale' : 'ok', bars: l.count, lastDate: l.date, lastClose: l.close, fetchedAt: l.fetchedAt };
+        return { symbol, state: fresh.stale ? 'stale' : 'ok', bars: l.count, lastDate: l.date, lastClose: l.close, fetchedAt: l.fetchedAt, ...failure };
     });
     const finnhub = (process.env.FINNHUB_API_KEYS || process.env.FINNHUB_API_KEY || process.env.NEXT_PUBLIC_FINNHUB_API_KEY || '').trim() ? 'server' : 'none';
     return {

@@ -10,13 +10,15 @@ import 'server-only';
 
 import { connectToDatabase } from '@/database/mongoose';
 import { marketDailyBarModel } from '@/database/models/market-daily-bar.model';
+import { marketBarStatusModel, type BarFailureReason } from '@/database/models/market-bar-status.model';
+import { providerEventModel } from '@/database/models/provider-event.model';
 import { fillModel } from '@/database/models/ledger.model';
 import { watchlistModel } from '@/database/models/watchlist.model';
 import { readPolicySymbols } from '@/lib/policy-store';
 import { addDays } from '@/lib/nyse-calendar';
 import { assessFreshness, lastCompleteSession, type Freshness } from '@/lib/market/freshness';
 import { fetchTiingoHistory, getUnstoredDailyBars } from '@/lib/market/tiingo';
-import { tiingoTicker } from '@/lib/tiingo';
+import { tiingoTicker, type TiingoError } from '@/lib/tiingo';
 
 // date = exchange-local YYYY-MM-DD (also the ex-date of divCash). Raw prices; adjClose is split- and dividend-adjusted.
 export type DailyBar = {
@@ -107,17 +109,46 @@ async function storeBars(symbol: string, bars: readonly DailyBar[], replace: boo
 // ---- sync ------------------------------------------------------------------------------------------------------
 
 const lastAttempt = new Map<string, number>();
-const syncing = new Map<string, Promise<void>>();
+const syncing = new Map<string, Promise<SyncOutcome>>();
+
+/** What one sync of a symbol did. 'budget': Tiingo's hourly/daily cap or the caller's request limit ran out first. */
+export type SyncOutcome =
+    | { status: 'current' | 'throttled' | 'stored' }
+    | { status: 'failed'; reason: BarFailureReason }
+    | { status: 'budget' };
+
+/** Requests a caller allows a run of syncs (POST /api/market/sync-bars passes 20); each Tiingo fetch takes one. */
+export type RequestLimit = { left: number };
+
+const reasonOf = (e: TiingoError): BarFailureReason =>
+    e === 'no-data' ? 'noData' : e === 'quota' ? 'rateLimited' : e === 'invalid' ? 'invalidKey' : 'network';
+
+// Remembers the outcome of a request for Profile (R18). Best effort: the bars matter, the note doesn't.
+async function noteAttempt(symbol: string, at: Date, reason: BarFailureReason | null) {
+    try {
+        const db = await connectToDatabase();
+        await marketBarStatusModel(db).updateOne(
+            { symbol },
+            { $set: reason ? { lastAttemptAt: at, lastError: reason, lastErrorAt: at } : { lastAttemptAt: at, lastSuccessAt: at, lastError: null } },
+            { upsert: true },
+        );
+    } catch { /* status only */ }
+}
 
 // Brings a tracked symbol's bars up to the last complete session. Ten years on first sight; afterwards from the day
 // after the newest stored bar. A split in the new rows changes every older adjClose, so the whole history is
-// fetched again and replaced. Failures are logged and leave the store as it was.
-async function syncSymbol(symbol: string, now = new Date()): Promise<void> {
+// fetched again and replaced. Failures leave the store as it was and are noted with their reason.
+async function syncSymbol(symbol: string, limit?: RequestLimit, now = new Date()): Promise<SyncOutcome> {
+    if (!tiingoTicker(symbol)) {
+        await noteAttempt(symbol, now, 'notFound');
+        return { status: 'failed', reason: 'notFound' };
+    }
     const latest = await latestStoredDate(symbol);
     const expected = lastCompleteSession(now);
-    if (latest && latest >= expected) return;
+    if (latest && latest >= expected) return { status: 'current' };
     const tried = lastAttempt.get(symbol);
-    if (tried && now.getTime() - tried < RETRY_AFTER_MS) return;
+    if (tried && now.getTime() - tried < RETRY_AFTER_MS) return { status: 'throttled' };
+    if (limit && limit.left <= 0) return { status: 'budget' };
     lastAttempt.set(symbol, now.getTime());
 
     const today = now.toISOString().slice(0, 10);
@@ -125,27 +156,85 @@ async function syncSymbol(symbol: string, now = new Date()): Promise<void> {
     // Only finished sessions are stored: a row for a session still trading (or not yet final) would otherwise stay
     // in the store for good, since the next sync starts after the newest stored date.
     const complete = (bars: DailyBar[]) => bars.filter((b) => b.date <= expected);
-    const history = await fetchTiingoHistory(symbol, latest ? addDays(latest, 1) : backfillFrom);
-    if (!history.ok) return;
+    const fetch = async (from: string) => {
+        if (limit) limit.left--;
+        return fetchTiingoHistory(symbol, from);
+    };
+    const failed = async (error: TiingoError | 'budget'): Promise<SyncOutcome> => {
+        if (error === 'budget') {
+            lastAttempt.delete(symbol); // not the symbol's fault: the next run tries again at once
+            return { status: 'budget' };
+        }
+        const reason = reasonOf(error);
+        await noteAttempt(symbol, now, reason);
+        return { status: 'failed', reason };
+    };
+    const history = await fetch(latest ? addDays(latest, 1) : backfillFrom);
+    if (!history.ok) return failed(history.error);
     const fresh = complete(history.bars);
     if (latest && fresh.some((b) => b.splitFactor !== 1)) {
-        const full = await fetchTiingoHistory(symbol, backfillFrom);
-        const bars = full.ok ? complete(full.bars) : [];
+        if (limit && limit.left <= 0) return failed('budget');
+        const full = await fetch(backfillFrom);
+        if (!full.ok) return failed(full.error);
+        const bars = complete(full.bars);
         if (bars.length) await storeBars(symbol, bars, true);
-        return;
+        await noteAttempt(symbol, now, null);
+        return { status: 'stored' };
     }
     await storeBars(symbol, fresh, false);
+    await noteAttempt(symbol, now, latest || fresh.length ? null : 'noData');
     if (fresh.some((b) => b.date >= expected)) lastAttempt.delete(symbol);
+    return latest || fresh.length ? { status: 'stored' } : { status: 'failed', reason: 'noData' };
 }
 
-export async function ensureBars(symbol: string): Promise<void> {
+export async function ensureBars(symbol: string, limit?: RequestLimit, now?: Date): Promise<SyncOutcome> {
     const pending = syncing.get(symbol);
     if (pending) return pending;
-    const run = syncSymbol(symbol)
-        .catch((e) => console.warn('[daily-bars] sync failed', symbol, e instanceof Error ? e.message : e))
+    const run = syncSymbol(symbol, limit, now)
+        .catch((e): SyncOutcome => {
+            console.warn('[daily-bars] sync failed', symbol, e instanceof Error ? e.message : e);
+            return { status: 'failed', reason: 'network' };
+        })
         .finally(() => syncing.delete(symbol));
     syncing.set(symbol, run);
     return run;
+}
+
+// ---- background fill (R18) -----------------------------------------------------------------------------------------
+
+export const SYNC_MAX_REQUESTS = 20;
+export type SyncBarsResult = { tracked: number; behind: number; added: number; updated: number; failed: number; remaining: number; requests: number };
+
+/**
+ * Brings every tracked symbol's stored bars up to date, without waiting for a page to read them (a watchlist-only symbol
+ * was never read, so it was never stored). Symbols with nothing stored go first, then the most out of date. At most
+ * SYNC_MAX_REQUESTS Tiingo requests per run, inside the shared 40/h and 200/day budget; what is left waits for the next
+ * run. Does not widen the tracked set or its 30-symbol cap. The run is logged in provider_events.
+ */
+export async function syncTrackedBars(now = new Date()): Promise<SyncBarsResult> {
+    const symbols = await getTrackedSymbols();
+    const latest = await getStoredLatest(symbols);
+    const expected = lastCompleteSession(now);
+    const behind = symbols
+        .filter((s) => !latest[s] || latest[s]!.date < expected)
+        .sort((a, b) => (latest[a]?.date ?? '').localeCompare(latest[b]?.date ?? '') || a.localeCompare(b));
+    const limit: RequestLimit = { left: SYNC_MAX_REQUESTS };
+    const out: SyncBarsResult = { tracked: symbols.length, behind: behind.length, added: 0, updated: 0, failed: 0, remaining: 0, requests: 0 };
+    let k = 0;
+    for (; k < behind.length; k++) {
+        const s = behind[k];
+        const r = await ensureBars(s, limit, now);
+        if (r.status === 'budget') break;
+        if (r.status === 'stored') { if (latest[s]) out.updated++; else out.added++; }
+        else if (r.status === 'failed') out.failed++;
+    }
+    out.remaining = behind.length - k;
+    out.requests = SYNC_MAX_REQUESTS - limit.left;
+    try {
+        const db = await connectToDatabase();
+        await providerEventModel(db).create({ provider: 'tiingo', job: 'sync-bars', ok: out.failed === 0, added: out.added, failed: out.failed, request: false, at: now });
+    } catch { /* log only */ }
+    return out;
 }
 
 // ---- reads -----------------------------------------------------------------------------------------------------

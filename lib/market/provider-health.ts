@@ -36,7 +36,8 @@ const mongoStore: Store = {
     },
     async latest(provider, ok) {
         const db = await connectToDatabase();
-        return providerEventModel(db).findOne({ provider, ok }, { at: 1, error: 1 }).sort({ at: -1 }).lean();
+        // A background fill run's summary row (R18, job 'sync-bars') is not an answer from the source
+        return providerEventModel(db).findOne({ provider, ok, job: { $exists: false } }, { at: 1, error: 1 }).sort({ at: -1 }).lean();
     },
     async requestTimes(provider, since) {
         const db = await connectToDatabase();

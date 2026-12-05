@@ -397,7 +397,16 @@
     "ibkrOk": "上次拉取成功",
     "ibkrFailed": "上次拉取失败",
     "barsSummary": "日线 {ok}/{total} 正常",
-    "barsAll": "查看全部 {total} 个代码"
+    "barsAll": "查看全部 {total} 个代码",
+    "waitingFill": "等待下次补齐",
+    "barFailure": "上次失败：{reason}，{time}",
+    "barReasons": {
+      "notFound": "无此代码",
+      "noData": "无数据",
+      "rateLimited": "429 请求过多",
+      "network": "网络",
+      "invalidKey": "key 无效"
+    }
   },
   "ProfileForm": {
     "nameLabel": "姓名",

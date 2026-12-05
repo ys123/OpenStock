@@ -19,6 +19,7 @@ import { addDays } from '@/lib/nyse-calendar';
 import { assessFreshness, lastCompleteSession, type Freshness } from '@/lib/market/freshness';
 import { fetchTiingoHistory, getUnstoredDailyBars } from '@/lib/market/tiingo';
 import { tiingoTicker, type TiingoError } from '@/lib/tiingo';
+import { getBackgroundTiingoKey } from '@/lib/secrets/api-keys';
 
 // date = exchange-local YYYY-MM-DD (also the ex-date of divCash). Raw prices; adjClose is split- and dividend-adjusted.
 export type DailyBar = {
@@ -118,7 +119,7 @@ export type SyncOutcome =
     | { status: 'budget' };
 
 /** Requests a caller allows a run of syncs (POST /api/market/sync-bars passes 20); each Tiingo fetch takes one. */
-export type RequestLimit = { left: number };
+export type RequestLimit = { left: number; background?: boolean };
 
 const reasonOf = (e: TiingoError): BarFailureReason =>
     e === 'no-data' ? 'noData' : e === 'quota' ? 'rateLimited' : e === 'invalid' ? 'invalidKey' : 'network';
@@ -162,7 +163,7 @@ async function syncSymbol(symbol: string, limit?: RequestLimit, now = new Date()
     const complete = (bars: DailyBar[]) => bars.filter((b) => b.date <= expected);
     const fetch = async (from: string) => {
         if (limit) limit.left--;
-        const res = await fetchTiingoHistory(symbol, from);
+        const res = await fetchTiingoHistory(symbol, from, !!limit?.background);
         // The shared 40/h, 200/day budget was spent before any request went out: nothing to take from the run's limit
         if (limit && !res.ok && res.error === 'budget') limit.left++;
         return res;
@@ -243,8 +244,15 @@ async function syncTrackedBarsOnce(now: Date): Promise<SyncBarsResult> {
     const behind = symbols
         .filter((s) => !latest[s] || latest[s]!.date < expected)
         .sort((a, b) => (latest[a]?.date ?? '').localeCompare(latest[b]?.date ?? '') || a.localeCompare(b));
-    const limit: RequestLimit = { left: SYNC_MAX_REQUESTS };
+    const limit: RequestLimit = { left: SYNC_MAX_REQUESTS, background: true };
     const out: SyncBarsResult = { tracked: symbols.length, behind: behind.length, added: 0, updated: 0, failed: 0, remaining: 0, requests: 0, failures: {} };
+    // No key at all (none in .env, none saved in Profile): say so once instead of failing every symbol
+    if (behind.length && !(await getBackgroundTiingoKey())) {
+        out.remaining = behind.length;
+        out.stoppedBy = 'invalidKey';
+        console.warn('[sync-bars] no Tiingo key: set TIINGO_API_KEY in .env or save one in Profile → API keys');
+        return out;
+    }
     let k = 0;
     for (; k < behind.length; k++) {
         const s = behind[k];
@@ -259,6 +267,8 @@ async function syncTrackedBarsOnce(now: Date): Promise<SyncBarsResult> {
     }
     out.remaining = behind.length - k;
     out.requests = SYNC_MAX_REQUESTS - limit.left;
+    const why = Object.entries(out.failures).map(([sym, r]) => `${sym}:${r}`).join(',');
+    console.log(`[sync-bars] tracked=${out.tracked} behind=${out.behind} added=${out.added} updated=${out.updated} failed=${out.failed}${why ? ` (${why})` : ''} remaining=${out.remaining} requests=${out.requests}${out.stoppedBy ? ` stoppedBy=${out.stoppedBy}` : ''}`);
     try {
         const db = await connectToDatabase();
         await providerEventModel(db).create({ provider: 'tiingo', job: 'sync-bars', ok: out.failed === 0, added: out.added, failed: out.failed, request: false, at: now });

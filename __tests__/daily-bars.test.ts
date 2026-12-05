@@ -90,7 +90,7 @@ describe('the bars store', () => {
     it('backfills ten years on first sight, then reads the store', async () => {
         h.fetchHistory.mockResolvedValue({ ok: true, bars: [bar('2026-12-03', 50), bar('2026-12-04', 51)] });
         const result = await getDailyBarsResult('QQQI');
-        expect(h.fetchHistory).toHaveBeenCalledWith('QQQI', '2016-12-04');
+        expect(h.fetchHistory).toHaveBeenCalledWith('QQQI', '2016-12-04', false);
         expect(result).toMatchObject({ stored: true, freshness: { lastDate: '2026-12-04', stale: false } });
         expect(result?.bars.map((b) => b.close)).toEqual([50, 51]);
         await getDailyBarsResult('QQQI');
@@ -101,7 +101,7 @@ describe('the bars store', () => {
         h.rows = [{ ...bar('2026-12-02', 49), symbol: 'QQQI' }];
         h.fetchHistory.mockResolvedValue({ ok: true, bars: [bar('2026-12-03', 50), bar('2026-12-04', 51)] });
         const result = await getDailyBarsResult('QQQI', '2026-12-03');
-        expect(h.fetchHistory).toHaveBeenCalledWith('QQQI', '2026-12-03');
+        expect(h.fetchHistory).toHaveBeenCalledWith('QQQI', '2026-12-03', false);
         expect(result?.bars.map((b) => b.date)).toEqual(['2026-12-03', '2026-12-04']);
     });
 
@@ -111,7 +111,7 @@ describe('the bars store', () => {
             .mockResolvedValueOnce({ ok: true, bars: [bar('2026-12-03', 50, 2)] })
             .mockResolvedValueOnce({ ok: true, bars: [bar('2026-12-02', 49), bar('2026-12-03', 50, 2), bar('2026-12-04', 51)] });
         const result = await getDailyBarsResult('QQQI');
-        expect(h.fetchHistory).toHaveBeenLastCalledWith('QQQI', '2016-12-04');
+        expect(h.fetchHistory).toHaveBeenLastCalledWith('QQQI', '2016-12-04', false);
         expect(result?.bars.map((b) => b.close)).toEqual([49, 50, 51]);
     });
 

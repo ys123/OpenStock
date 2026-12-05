@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
     watched: [] as string[],
     basket: [] as string[],
     fetchHistory: vi.fn(),
+    key: 'k',
 }));
 const sorted = (rows: Row[], dir: 1 | -1) => [...rows].sort((a, b) => (a.date < b.date ? -dir : dir));
 vi.mock('@/database/mongoose', () => ({ connectToDatabase: async () => ({}) }));
@@ -41,6 +42,7 @@ vi.mock('@/database/models/market-bar-status.model', () => ({
     }),
 }));
 vi.mock('@/database/models/provider-event.model', () => ({ providerEventModel: () => ({ create: async (r: Record<string, unknown>) => { h.events.push(r); } }) }));
+vi.mock('@/lib/secrets/api-keys', () => ({ getBackgroundTiingoKey: async () => h.key }));
 vi.mock('@/lib/market/tiingo', () => ({ fetchTiingoHistory: h.fetchHistory, getUnstoredDailyBars: vi.fn() }));
 
 import { resetDailyBarsState, syncTrackedBars, SYNC_MAX_REQUESTS } from '@/lib/market/daily-bars';
@@ -55,6 +57,7 @@ beforeEach(() => {
     resetDailyBarsState();
     h.rows = []; h.status.clear(); h.events = []; h.held = []; h.watched = []; h.basket = [];
     h.fetchHistory.mockReset();
+    h.key = 'k';
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -66,7 +69,7 @@ describe('daily-bar fill (R18)', () => {
         h.fetchHistory.mockImplementation(async () => ok());
         const r = await syncTrackedBars(NOW);
         expect(h.fetchHistory).toHaveBeenCalledTimes(1); // QQQI is current
-        expect(h.fetchHistory.mock.calls[0][0]).toBe('VOO');
+        expect(h.fetchHistory.mock.calls[0]).toEqual(['VOO', expect.any(String), true]); // the fill's key path (no session)
         expect(h.rows.filter((x) => x.symbol === 'VOO')).toHaveLength(2);
         expect(r).toMatchObject({ tracked: 2, behind: 1, added: 1, failed: 0, remaining: 0, requests: 1 });
         expect(h.events).toEqual([expect.objectContaining({ provider: 'tiingo', job: 'sync-bars', ok: true, added: 1, failed: 0, request: false })]);
@@ -124,6 +127,14 @@ describe('daily-bar fill (R18)', () => {
             expect(r).toMatchObject({ failed: 1, remaining: 5, requests: 1, stoppedBy: error === 'quota' ? 'rateLimited' : 'invalidKey' });
             expect(Object.values(r.failures)).toEqual([error === 'quota' ? 'rateLimited' : 'invalidKey']);
         }
+    });
+
+    it('without any Tiingo key it sends nothing and says so (router run without a session)', async () => {
+        h.watched = symbolsN(3);
+        h.key = '';
+        const r = await syncTrackedBars(NOW);
+        expect(h.fetchHistory).not.toHaveBeenCalled();
+        expect(r).toMatchObject({ requests: 0, remaining: 3, failed: 0, stoppedBy: 'invalidKey' });
     });
 
     it('a budget refusal takes nothing from the run\'s 20 requests; concurrent runs share one (review)', async () => {

@@ -1,24 +1,12 @@
 // Behaviour measures for the single-person alternating trial (T10): focus mode on for four weeks, off for four, and so
 // on, comparing page views, off-plan fills and regret. Pure functions; the events come from behavior_events.
 
-import { buyDates, FIRST_CYCLE, shiftMonth, type FundingSchedule } from '@/lib/nyse-calendar';
+export { planBuyDates } from '@/lib/plan-dates';
 
 export const BLOCK_DAYS = 28;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type PlanFill = { id: string; date: string; symbol: string; qty: number };
-
-/** Every buy date from the first cycle through the month of `until` (and the next one, for the last window's end). */
-export function planBuyDates(until: string, funding?: FundingSchedule): string[] {
-    const out: string[] = [];
-    let [y, m] = FIRST_CYCLE.split('-').map(Number);
-    const [uy, um] = until.split('-').map(Number);
-    while (y * 12 + m <= uy * 12 + um + 1) {
-        out.push(...buyDates(y, m, undefined, funding));
-        [y, m] = shiftMonth(y, m, 1);
-    }
-    return out;
-}
 
 /**
  * Off plan: a sell (the plan only buys), a symbol that is not one of the plan's ETFs, or a trade date outside every

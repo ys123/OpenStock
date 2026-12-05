@@ -5,7 +5,7 @@ import { connectToDatabase } from '@/database/mongoose';
 import { behaviorEventModel } from '@/database/models/behavior-event.model';
 import { userPrefModel } from '@/database/models/user-pref.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
-import { readFundingSchedule } from '@/lib/funding';
+import { readPlanSchedule } from '@/lib/plan-schedule';
 import { currentCycle, fundingDayFor, nowInNewYork, validFundingDay, withFundingChange, type FundingChange } from '@/lib/nyse-calendar';
 
 export type FundingState = {
@@ -17,11 +17,14 @@ export type FundingState = {
 
 export async function getFundingState(): Promise<FundingState> {
     let schedule: FundingChange[] = [];
+    let closed: ReadonlySet<string> = new Set();
     try {
-        schedule = await readFundingSchedule(await requireUserIdForRead());
+        const plan = await readPlanSchedule(await requireUserIdForRead());
+        schedule = [...plan.funding];
+        closed = plan.closed;
     } catch { /* signed out: default */ }
     const today = nowInNewYork().date;
-    const cyc = currentCycle(today, undefined, schedule);
+    const cyc = currentCycle(today, closed, schedule);
     const key = cyc?.key ?? today.slice(0, 7);
     const pending = schedule.filter((c) => c.from > key).at(-1) ?? null;
     return { schedule, current: fundingDayFor(key, schedule), next: pending?.day ?? fundingDayFor(key, schedule), nextFrom: pending?.from ?? null };
@@ -33,9 +36,9 @@ export async function setFundingDay(day: number): Promise<{ ok: boolean; from?: 
     const userId = await requireUserId();
     const value = validFundingDay(Number(day));
     if (value === null) return { ok: false, error: 'invalid' };
-    const old = await readFundingSchedule(userId);
+    const { funding: old, closed } = await readPlanSchedule(userId);
     const today = nowInNewYork().date;
-    const { schedule, from } = withFundingChange(old, value, today);
+    const { schedule, from } = withFundingChange([...old], value, today, closed);
     const before = fundingDayFor(from, old);
     const db = await connectToDatabase();
     await userPrefModel(db).updateOne({ userId }, { $set: { fundingSchedule: schedule } }, { upsert: true });

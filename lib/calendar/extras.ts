@@ -7,19 +7,22 @@ import { buyWeekEnd, type CalendarExtras } from '@/lib/calendar/month';
 import { basketAt } from '@/lib/policy';
 import { readPolicyVersions } from '@/lib/policy-store';
 import type { EventType } from '@/lib/events/types';
+import { cycleOfDate } from '@/lib/nyse-calendar';
+import { readPlanSchedule } from '@/lib/plan-schedule';
 
 /**
  * Everything the month calendar shows besides the plan (R8), for dates from..to:
  * - ex-dividend dates of the basket ETFs in force, from stored Tiingo bars with divCash > 0. A future ex-date shows only
  *   if the stored data has it; nothing is estimated.
  * - confirmed events from events_calendar (proposals and rejected ones live elsewhere and never show).
- * - for each past buy date given, whether the Schwab ledger has a buy in that week.
+ * - for each past buy date given, whether the Schwab ledger has a buy in that week. Only dates that are buy dates under
+ *   the user's own schedule (funding day + extra closed days, R15) count, whatever the browser sent.
  */
 export async function readCalendarExtras(userId: string, from: string, to: string, buyDates: string[], today: string): Promise<CalendarExtras> {
     const db = await connectToDatabase();
-    const versions = await readPolicyVersions(userId).catch(() => []);
+    const [versions, schedule] = await Promise.all([readPolicyVersions(userId).catch(() => []), readPlanSchedule(userId)]);
     const basket = basketAt(versions, new Date());
-    const past = buyDates.filter((d) => d <= today);
+    const past = buyDates.filter((d) => d <= today && cycleOfDate(d, schedule.closed, schedule.funding)).sort();
     const [bars, events, fills] = await Promise.all([
         marketDailyBarModel(db).find({ symbol: { $in: basket }, date: { $gte: from, $lte: to }, divCash: { $gt: 0 } }, { symbol: 1, date: 1 }).lean(),
         calendarEventModel(db).find({ userId, date: { $gte: from, $lte: to } }, { type: 1, symbol: 1, date: 1, quote: 1, url: 1 }).lean(),

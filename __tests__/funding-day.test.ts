@@ -43,7 +43,7 @@ describe('funding day (R9)', () => {
 
     it('feeds the off-plan check and the order card from the same schedule (B19)', () => {
         const schedule: FundingSchedule = [{ from: '2027-01', day: 15 }];
-        const plan = planBuyDates('2027-01-31', schedule);
+        const plan = planBuyDates('2027-01-31', { funding: schedule, closed: new Set() });
         expect(plan).toContain('2027-01-19');
         expect(plan).not.toContain('2027-01-11');
         expect(currentCycle('2027-01-12', undefined, schedule)).toMatchObject({ key: '2027-01', next: '2027-01-19' });

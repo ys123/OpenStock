@@ -5,7 +5,7 @@ import { fillModel } from '@/database/models/ledger.model';
 import { requireUserIdForRead } from '@/lib/better-auth/auth';
 import { blocksOf, isOffPlanFill, planBuyDates, summarize, type Block, type BlockEvent, type FocusToggle } from '@/lib/behavior';
 import { nowInNewYork } from '@/lib/nyse-calendar';
-import { readFundingSchedule } from '@/lib/funding';
+import { readPlanSchedule } from '@/lib/plan-schedule';
 import { basketAt } from '@/lib/policy';
 import { readPolicyVersions } from '@/lib/policy-store';
 
@@ -22,7 +22,7 @@ export async function getBehaviorReview(): Promise<BehaviorReview> {
 
     // The plan buys ETFs at Schwab; IBKR trades are a separate account and never off-plan fills of this plan (R10)
     const fills = await fillModel(db).find({ userId, account: 'schwab' }, { effectiveDate: 1, symbol: 1, qty: 1 }).lean();
-    const dates = planBuyDates(nowInNewYork().date, await readFundingSchedule(userId));
+    const dates = planBuyDates(nowInNewYork().date, await readPlanSchedule(userId));
     const versions = await readPolicyVersions(userId).catch(() => []);
     // The basket of the version in force at that day's close
     const off = fills.filter((f) => isOffPlanFill({ id: String(f._id), date: f.effectiveDate, symbol: f.symbol, qty: f.qty }, dates, basketAt(versions, new Date(closeOf(f.effectiveDate)))));

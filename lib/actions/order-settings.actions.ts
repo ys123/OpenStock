@@ -6,7 +6,7 @@ import { behaviorEventModel } from '@/database/models/behavior-event.model';
 import { cashFlowModel, fillModel } from '@/database/models/ledger.model';
 import { orderSettingsModel } from '@/database/models/order-settings.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
-import { readFundingSchedule } from '@/lib/funding';
+import { readPlanSchedule } from '@/lib/plan-schedule';
 import { readOrderSettings } from '@/lib/order-settings-store';
 import { addDays, currentCycle, cycleOfDate, nowInNewYork } from '@/lib/nyse-calendar';
 import { prefillAmount, sanitizeOrderSettings, SYMBOL_RE, weekBuyDate, type OrderSettings, type Prefill } from '@/lib/order-settings';
@@ -46,8 +46,8 @@ export async function getOrderGuide(symbol: string): Promise<OrderGuide> {
         const userId = await requireUserIdForRead();
         const sym = SYMBOL_RE.test(String(symbol)) ? String(symbol) : 'QQQI';
         const db = await connectToDatabase();
-        const [settings, funding] = await Promise.all([readOrderSettings(userId), readFundingSchedule(userId)]);
-        const closed = new Set(settings.closed);
+        const settings = await readOrderSettings(userId);
+        const { funding, closed } = await readPlanSchedule(userId, settings);
         const today = nowInNewYork().date;
         const cyc = currentCycle(today, closed, funding);
         const buyDate = weekBuyDate(today, closed, funding);
@@ -79,8 +79,8 @@ export async function markOrderPlaced(buyDate: string, symbol: string): Promise<
     const userId = await requireUserId();
     const date = String(buyDate);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false };
-    const [funding, settings] = await Promise.all([readFundingSchedule(userId), readOrderSettings(userId)]);
-    if (!cycleOfDate(date, new Set(settings.closed), funding)) return { ok: false };
+    const { funding, closed } = await readPlanSchedule(userId);
+    if (!cycleOfDate(date, closed, funding)) return { ok: false };
     const db = await connectToDatabase();
     await behaviorEventModel(db).updateOne(
         { userId, type: 'order_placed', ref: date },

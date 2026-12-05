@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Copy, RefreshCw } from 'lucide-react';
 import { fetchBaseRates, fetchExposure, fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
+import { getRegretPrompt, recordRegret, type RegretPrompt } from '@/lib/actions/behavior.actions';
 import { useLiveQuotes } from '@/hooks/useLiveQuotes';
 import { compareLive, FINNHUB_POLL_MS, isRegularHours, shouldPollFinnhub, STREAM_SILENCE_MS, type LiveSource } from '@/lib/order-live';
 import type { Reference } from '@/lib/market/reference';
@@ -163,6 +164,17 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     }, [ready, sym, isBasket, exposures]);
     const exposure = isBasket ? null : exposures[sym];
 
+    // After a buy shows up in the ledger, one optional question: how it felt (T10). Asked once per fill.
+    const [regret, setRegret] = useState<RegretPrompt | null>(null);
+    useEffect(() => { if (ready) getRegretPrompt().then(setRegret).catch(() => {}); }, [ready]);
+    const answerRegret = async (score: number | null) => {
+        if (!regret) return;
+        const fill = regret;
+        setRegret(null);
+        await recordRegret(fill.id, score).catch(() => toast.error(t('regretFailed')));
+        if (score !== null) toast.success(t('regretSaved'));
+    };
+
     const live = useOrderLivePrice(sym);
     const r = ref[sym];
     const fetched = r && r !== 'loading' ? r : null;
@@ -319,6 +331,19 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                     </p>
                 )}
             </section>
+
+            {regret && (
+                <div className="card flex flex-col gap-2 p-3.5 text-[13px]">
+                    <p>{t('regretAsk', { symbol: regret.symbol, qty: regret.qty, price: regret.price.toFixed(2), date: fmt(regret.date) })}</p>
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('regretScale')}>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                            <button key={n} type="button" className="btn btn-ghost h-8 w-9 num" onClick={() => answerRegret(n)}>{n}</button>
+                        ))}
+                        <span className="text-[12px] text-faint">{t('regretScale')}</span>
+                        <button type="button" className="btn btn-ghost ms-auto h-8" onClick={() => answerRegret(null)}>{t('regretSkip')}</button>
+                    </div>
+                </div>
+            )}
 
             {compact ? (
                 <p className="text-[13px] text-faint">

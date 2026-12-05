@@ -159,7 +159,8 @@
     "apiKeysTitle": "API keys",
     "apiKeysSub": "Keys for the optional cards on stock pages. Saved encrypted and never shown again.",
     "brokerConnectionTitle": "Broker connection",
-    "brokerConnectionSub": "Where account and price data come from, and when they last arrived"
+    "brokerConnectionSub": "Where account and price data come from, and when they last arrived",
+    "focusTitle": "Focus mode"
   },
   "LedgerPage": {
     "metaTitle": "Ledger",
@@ -355,7 +356,12 @@
     "baseRates": "From {symbol}'s last {years, plural, one {# year} other {# years}}: a buy at the close went below its price within a month {touch21} of the time, with a median worst dip of {mae21} along the way. Going below is not a wrong buy.",
     "exposure": "{ibkr} of the IBKR account (limit {limit}) · {look} of all assets, looked through (reference)",
     "exposureNoIbkr": "— (IBKR not connected)",
-    "exposureMissing": "No holdings data for {symbols}."
+    "exposureMissing": "No holdings data for {symbols}.",
+    "regretAsk": "You bought {qty} {symbol} at ${price} on {date}. How do you feel about it now?",
+    "regretScale": "1 calm · 5 regret",
+    "regretSkip": "Skip",
+    "regretSaved": "Noted",
+    "regretFailed": "Could not save the answer"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -786,6 +792,32 @@
     },
     "signalHelp": {
       "ladder": "50% at the rule's limit, 30% at −1%, 20% at −2% until the week's last day, then the rest at +0.5%."
+    },
+    "behaviorTitle": "Focus mode trial",
+    "behaviorSub": "Four-week blocks: page views, off-plan fills, average regret (1–5)",
+    "behaviorNone": "Nothing recorded yet.",
+    "behaviorNote": "Off plan: a sell, a symbol outside the plan's ETFs, or a trade before the first planned buy. Averages use finished blocks only; a block counts as focus on when it was on more than half the time. Recorded on this server only.",
+    "block": "Block",
+    "focus": "Focus mode",
+    "pageViews": "Page views",
+    "offPlan": "Off-plan fills",
+    "regret": "Regret",
+    "average": "Average of {count, plural, one {# block} other {# blocks}}",
+    "running": "(running)",
+    "focusStates": {
+      "on": "On",
+      "off": "Off"
     }
+  },
+  "FocusMode": {
+    "label": "Focus mode",
+    "help": "Hides live prices on the watchlist and stock pages and leaves only this week's order card. Switch it on and off in four-week stretches to see on the review page whether it changes anything.",
+    "on": "On",
+    "off": "Off",
+    "turnedOn": "Focus mode on",
+    "turnedOff": "Focus mode off",
+    "failed": "Could not change focus mode",
+    "notice": "Focus mode is on: live prices are hidden here.",
+    "change": "Change in Profile"
   }
 }

@@ -1,0 +1,45 @@
+import { Schema, model, models, type Model } from 'mongoose';
+import { modelOn, type DbHandle } from '@/database/request-connection';
+
+// Behaviour events (T10), first-party only: nothing goes to a third-party analytics service.
+//   page_view      a signed-in page load (path, time)
+//   off_plan_fill  a ledger fill outside the plan (ref = the fill's id, date = its trade date)
+//   regret_score   1 (calm) to 5 (regret) after a buy, or skipped (score null); ref = the fill's id
+//   rule_change    a change to the rules or to focus mode (data says what)
+export const BEHAVIOR_TYPES = ['page_view', 'off_plan_fill', 'regret_score', 'rule_change'] as const;
+export type BehaviorType = (typeof BEHAVIOR_TYPES)[number];
+
+export interface IBehaviorEvent {
+    userId: string;
+    type: BehaviorType;
+    at: Date;
+    path?: string;
+    ref?: string;
+    date?: string;
+    score?: number | null;
+    data?: Record<string, unknown>;
+}
+
+const BehaviorEventSchema = new Schema<IBehaviorEvent>(
+    {
+        userId: { type: String, required: true, index: true },
+        type: { type: String, enum: BEHAVIOR_TYPES, required: true },
+        at: { type: Date, required: true },
+        path: { type: String },
+        ref: { type: String },
+        date: { type: String },
+        score: { type: Number, default: undefined },
+        data: { type: Schema.Types.Mixed },
+    },
+    { collection: 'behavior_events', versionKey: false }
+);
+
+BehaviorEventSchema.index({ userId: 1, type: 1, at: 1 });
+BehaviorEventSchema.index({ userId: 1, type: 1, ref: 1 }, { unique: true, partialFilterExpression: { ref: { $type: 'string' } } });
+
+const compiled: Model<IBehaviorEvent> =
+    (models?.BehaviorEvent as Model<IBehaviorEvent>) || model<IBehaviorEvent>('BehaviorEvent', BehaviorEventSchema);
+
+export function behaviorEventModel(db: DbHandle): Model<IBehaviorEvent> {
+    return modelOn(db, 'BehaviorEvent', BehaviorEventSchema, compiled);
+}

@@ -159,7 +159,8 @@
     "apiKeysTitle": "Klucze API",
     "apiKeysSub": "Klucze do opcjonalnych kart na stronach akcji. Zapisywane w postaci zaszyfrowanej i nigdy więcej nie pokazywane.",
     "brokerConnectionTitle": "Połączenie z brokerem",
-    "brokerConnectionSub": "Skąd pochodzą dane konta i cen i kiedy ostatnio dotarły"
+    "brokerConnectionSub": "Skąd pochodzą dane konta i cen i kiedy ostatnio dotarły",
+    "focusTitle": "Tryb skupienia"
   },
   "LedgerPage": {
     "metaTitle": "Księga",
@@ -355,7 +356,12 @@
     "baseRates": "Na podstawie {years, plural, one {ostatniego # roku} other {ostatnich # lat}} {symbol}: zakup po zamknięciu spadał poniżej ceny w ciągu miesiąca w {touch21} przypadków, a mediana największego spadku po drodze to {mae21}. Spadek poniżej ceny nie oznacza złego zakupu.",
     "exposure": "{ibkr} konta IBKR (limit {limit}) · {look} wszystkich aktywów po uwzględnieniu ETF (informacyjnie)",
     "exposureNoIbkr": "— (IBKR niepodłączone)",
-    "exposureMissing": "Brak danych o składzie dla {symbols}."
+    "exposureMissing": "Brak danych o składzie dla {symbols}.",
+    "regretAsk": "Kupiłeś {qty} {symbol} po ${price} dnia {date}. Jak się z tym teraz czujesz?",
+    "regretScale": "1 spokój · 5 żal",
+    "regretSkip": "Pomiń",
+    "regretSaved": "Zapisano",
+    "regretFailed": "Nie udało się zapisać odpowiedzi"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -786,6 +792,32 @@
     },
     "signalHelp": {
       "ladder": "50% po limicie reguły, 30% przy −1%, 20% przy −2% do ostatniego dnia tygodnia, potem reszta przy +0,5%."
+    },
+    "behaviorTitle": "Próba trybu skupienia",
+    "behaviorSub": "Bloki czterotygodniowe: odsłony, transakcje poza planem, średni żal (1–5)",
+    "behaviorNone": "Nic jeszcze nie zapisano.",
+    "behaviorNote": "Poza planem: sprzedaż, symbol spoza ETF-ów planu lub transakcja przed pierwszym planowanym zakupem. Średnie tylko z zakończonych bloków; blok liczy się jako tryb skupienia, gdy był włączony ponad połowę czasu. Zapisywane tylko na tym serwerze.",
+    "block": "Blok",
+    "focus": "Tryb skupienia",
+    "pageViews": "Odsłony",
+    "offPlan": "Transakcje poza planem",
+    "regret": "Żal",
+    "average": "Średnia z {count, plural, one {# bloku} other {# bloków}}",
+    "running": "(w toku)",
+    "focusStates": {
+      "on": "Włączony",
+      "off": "Wyłączony"
     }
+  },
+  "FocusMode": {
+    "label": "Tryb skupienia",
+    "help": "Ukrywa bieżące ceny na liście obserwowanych i stronach spółek, zostawiając tylko kartę zlecenia na ten tydzień. Włączaj i wyłączaj na cztery tygodnie, a strona przeglądu pokaże, czy coś to zmienia.",
+    "on": "Włączony",
+    "off": "Wyłączony",
+    "turnedOn": "Tryb skupienia włączony",
+    "turnedOff": "Tryb skupienia wyłączony",
+    "failed": "Nie udało się zmienić trybu skupienia",
+    "notice": "Tryb skupienia jest włączony: bieżące ceny są tu ukryte.",
+    "change": "Zmień w profilu"
   }
 }

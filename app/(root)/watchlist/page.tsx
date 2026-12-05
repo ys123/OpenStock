@@ -16,6 +16,8 @@ import AddToListButton from '@/components/watchlist/AddToListButton';
 import Panel from '@/components/Panel';
 import { LocalizedDataFreshness } from '@/components/DataFreshness';
 import { SearchButton } from '@/components/SearchCommand';
+import FocusNotice from '@/components/FocusNotice';
+import { getFocusMode } from '@/lib/actions/behavior.actions';
 
 const RowsSkeleton = ({ rows = 4 }: { rows?: number }) => (
     <div className="row-list" aria-busy="true">
@@ -40,6 +42,15 @@ async function News({ symbols }: { symbols: string[] }) {
 
 // DB reads render first; everything from Finnhub streams in behind skeletons.
 export default async function WatchlistPage({ searchParams }: { searchParams: Promise<{ list?: string }> }) {
+    if (await getFocusMode()) {
+        const tw = await getTranslations('WatchlistPage');
+        return (
+            <>
+                <header className="page-head"><div><h1 className="page-title">{tw('title')}</h1></div></header>
+                <FocusNotice />
+            </>
+        );
+    }
     const [params, items, alerts, lists, t] = await Promise.all([
         searchParams,
         getUserWatchlist(),

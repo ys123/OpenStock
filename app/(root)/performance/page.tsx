@@ -3,6 +3,7 @@ import Panel from '@/components/Panel';
 import { MIN_EDGE, MIN_WEEKS } from '@/lib/shadow/gates';
 import { getShadowProgress } from '@/lib/shadow/store';
 import { SHADOW_TESTS } from '@/lib/shadow/signals';
+import { getBehaviorReview } from '@/lib/behavior-review';
 
 export async function generateMetadata() {
     const t = await getTranslations('Performance');
@@ -14,7 +15,9 @@ const pct = (x: number | null, digits = 2) => (x === null ? '—' : `${x > 0 ? '
 // Review page. T9: shadow signals and their pre-registered gates. A signal's suggested price is not shown until it passes.
 export default async function PerformancePage() {
     const t = await getTranslations('Performance');
-    const progress = await getShadowProgress().catch(() => []);
+    const [progress, behavior] = await Promise.all([getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null)]);
+    const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+    const num = (x: number | null, d = 1) => (x === null ? '—' : x.toFixed(d));
     return (
         <div className="mx-auto flex w-full max-w-[900px] flex-col gap-3">
             <Panel title={t('shadowTitle')} sub={t('shadowSub', { weeks: MIN_WEEKS, edge: (MIN_EDGE * 100).toFixed(1), tests: SHADOW_TESTS })}>
@@ -55,6 +58,48 @@ export default async function PerformancePage() {
                     </div>
                 )}
                 <p className="px-3.5 pb-3 text-[12px] text-faint">{t('shadowNote')}</p>
+            </Panel>
+
+            <Panel title={t('behaviorTitle')} sub={t('behaviorSub')}>
+                {!behavior || behavior.blocks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('behaviorNone')}</p> : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[560px] text-[13px] tabular-nums">
+                            <thead className="text-[12px] text-faint">
+                                <tr>
+                                    <th className="px-3.5 py-2 text-start font-medium">{t('block')}</th>
+                                    <th className="px-3.5 py-2 text-start font-medium">{t('focus')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('pageViews')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('offPlan')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('regret')}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {(['on', 'off'] as const).map((state) => {
+                                    const s = behavior.summary[state];
+                                    return (
+                                        <tr key={state} className="border-t border-line font-semibold">
+                                            <td className="px-3.5 py-2">{t('average', { count: s.blocks })}</td>
+                                            <td className="px-3.5 py-2">{t(`focusStates.${state}`)}</td>
+                                            <td className="px-3.5 py-2 text-end">{num(s.pageViews)}</td>
+                                            <td className="px-3.5 py-2 text-end">{num(s.offPlanFills)}</td>
+                                            <td className="px-3.5 py-2 text-end">{num(s.regretMean, 2)}</td>
+                                        </tr>
+                                    );
+                                })}
+                                {[...behavior.blocks].reverse().map((b) => (
+                                    <tr key={b.start} className="border-t border-line text-faint">
+                                        <td className="px-3.5 py-2">{day(b.start)} – {day(b.end - 1)}{b.partial ? ` ${t('running')}` : ''}</td>
+                                        <td className="px-3.5 py-2">{t(`focusStates.${b.state}`)} · {Math.round(b.focusShare * 100)}%</td>
+                                        <td className="px-3.5 py-2 text-end">{b.pageViews}</td>
+                                        <td className="px-3.5 py-2 text-end">{b.offPlanFills}</td>
+                                        <td className="px-3.5 py-2 text-end">{num(b.regretMean, 2)}{b.regretCount > 0 && <span className="text-[12px]"> ({b.regretCount})</span>}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+                <p className="px-3.5 pb-3 text-[12px] text-faint">{t('behaviorNote')}</p>
             </Panel>
         </div>
     );

@@ -13,6 +13,8 @@ import { ETF_BASKET } from '@/lib/etf/basket';
 import DividendsCard from "@/components/stocks/DividendsCard";
 import { getDividendSummary } from '@/lib/actions/dividends.actions';
 import { hasFinnhubCompanyData } from '@/lib/markets';
+import FocusNotice from '@/components/FocusNotice';
+import { getFocusMode } from '@/lib/actions/behavior.actions';
 import { formatSymbolForTradingView, isChartEmbeddable, tradingViewSymbolUrl } from '@/lib/utils';
 
 const scriptUrl = `https://s3.tradingview.com/external-embedding/embed-widget-`;
@@ -69,6 +71,15 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
     const symbol = decodeURIComponent(rawSymbol).toUpperCase();
     const tvSymbol = formatSymbolForTradingView(symbol);
     const t = await getTranslations('StockPage');
+
+    if (await getFocusMode()) {
+        return (
+            <>
+                <header className="page-head"><div><h1 className="page-title mono">{symbol}</h1></div></header>
+                <FocusNotice />
+            </>
+        );
+    }
 
     return (
         <>

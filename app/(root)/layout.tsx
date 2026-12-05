@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import HtmlLang from "@/components/HtmlLang";
 import AppShell from "@/components/shell/AppShell";
+import PageViewBeacon from "@/components/PageViewBeacon";
 import { searchStocks } from "@/lib/actions/finnhub.actions";
 import { getUserWatchlist } from "@/lib/actions/watchlist.actions";
 
@@ -27,6 +28,7 @@ const Layout = async ({ children }: { children: React.ReactNode }) => {
     return (
         <NextIntlClientProvider>
             <HtmlLang locale={locale} />
+            <PageViewBeacon />
             <AppShell
                 user={user}
                 watchlist={watchlist.map(({ symbol, company }: { symbol: string; company: string }) => ({ symbol, company }))}

@@ -9,7 +9,11 @@
 // ETF weights are the fund's stock holdings only (Alpha Vantage ETF_PROFILE `holdings`): a covered-call fund's option
 // legs and its cash are not counted.
 
-export const SINGLE_STOCK_LIMIT = 0.15;
+import { DEFAULT_SINGLE_STOCK_LIMIT } from '@/lib/policy';
+
+// Only the default: the limit in force comes from the investment policy version in force (R1), so changing it waits
+// out the cooling-off period like any other rule.
+export const SINGLE_STOCK_LIMIT = DEFAULT_SINGLE_STOCK_LIMIT;
 
 export type Account = { positions: Record<string, number>; cashCents: number }; // symbol -> market value in cents
 export type EtfWeights = Record<string, Record<string, number>>;                // ETF -> stock -> weight (0.05 = 5%)
@@ -19,7 +23,8 @@ export type Exposure = {
     ibkrDirectCents: number;
     ibkrTotalCents: number;
     ibkrShare: number | null;      // null with an empty IBKR account
-    overLimit: boolean;            // the 15% rule, IBKR only
+    limit: number;                 // the single-stock limit applied (policy in force)
+    overLimit: boolean;            // the limit, IBKR only
     directCents: number;           // IBKR + Schwab direct
     viaEtfCents: number;
     viaEtf: { etf: string; weight: number; cents: number }[];
@@ -30,7 +35,7 @@ export type Exposure = {
 
 const total = (a: Account) => Object.values(a.positions).reduce((s, v) => s + v, 0) + a.cashCents;
 
-export function exposureOf(rawSymbol: string, ibkr: Account, schwab: Account, weights: EtfWeights): Exposure {
+export function exposureOf(rawSymbol: string, ibkr: Account, schwab: Account, weights: EtfWeights, limit: number = SINGLE_STOCK_LIMIT): Exposure {
     const symbol = rawSymbol.toUpperCase();
     const ibkrDirectCents = ibkr.positions[symbol] ?? 0;
     const ibkrTotalCents = total(ibkr);
@@ -56,7 +61,8 @@ export function exposureOf(rawSymbol: string, ibkr: Account, schwab: Account, we
         ibkrDirectCents,
         ibkrTotalCents,
         ibkrShare,
-        overLimit: ibkrShare !== null && ibkrShare > SINGLE_STOCK_LIMIT,
+        limit,
+        overLimit: ibkrShare !== null && ibkrShare > limit,
         directCents,
         viaEtfCents,
         viaEtf,

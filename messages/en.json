@@ -366,7 +366,8 @@
     "regretFailed": "Could not save the answer",
     "policyRules": "Order type and shares come from investment policy v{version}.",
     "policyPending": "v{version} takes effect {date}.",
-    "policyEdit": "Change in Profile"
+    "policyEdit": "Change in Profile",
+    "underweight": "Furthest under its target weight: {symbol} ({current}% now, target {target}%)."
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -818,7 +819,16 @@
     "policyNone": "No policy saved yet. Save one in Profile.",
     "inForce": "in force",
     "coolingOff": "cooling off",
-    "versionDates": "saved {created} · effective {effective}"
+    "versionDates": "saved {created} · effective {effective}",
+    "firstVersion": "First version: {summary}",
+    "fields": {
+      "symbol": "ETF",
+      "orderType": "Order type",
+      "shares": "Shares",
+      "coolingDays": "Cooling-off days",
+      "singleStockLimit": "Single-stock limit",
+      "etfTargets": "Target weights"
+    }
   },
   "FocusMode": {
     "label": "Focus mode",
@@ -861,7 +871,13 @@
       "shares": "Pick whole or fractional shares",
       "coolingDays": "Cooling-off must be 0 to 90 days",
       "unchanged": "Nothing changed from the latest version",
-      "failed": "Could not save the policy"
-    }
+      "failed": "Could not save the policy",
+      "singleStockLimit": "The single-stock limit must be 1% to 50%",
+      "etfTargets": "Target weights must be for the plan's ETFs and add up to 100%"
+    },
+    "summaryMore": "stock limit {limit}% of IBKR · targets {targets}",
+    "singleStockLimit": "Single-stock limit",
+    "etfTargets": "Target weights",
+    "weightSum": "total {sum}% (must be 100%)"
   }
 }

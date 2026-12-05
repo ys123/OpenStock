@@ -366,7 +366,8 @@
     "regretFailed": "تعذّر حفظ الإجابة",
     "policyRules": "نوع الأمر والأسهم من سياسة الاستثمار v{version}.",
     "policyPending": "يسري v{version} في {date}.",
-    "policyEdit": "غيّرها من الملف الشخصي"
+    "policyEdit": "غيّرها من الملف الشخصي",
+    "underweight": "الأبعد عن وزنه المستهدف: {symbol} ({current}% الآن، الهدف {target}%)."
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -818,7 +819,16 @@
     "policyNone": "لا توجد سياسة محفوظة بعد. احفظها من الملف الشخصي.",
     "inForce": "سارية",
     "coolingOff": "فترة تهدئة",
-    "versionDates": "حُفظ {created} · يسري {effective}"
+    "versionDates": "حُفظ {created} · يسري {effective}",
+    "firstVersion": "الإصدار الأول: {summary}",
+    "fields": {
+      "symbol": "الصندوق",
+      "orderType": "نوع الأمر",
+      "shares": "الأسهم",
+      "coolingDays": "أيام التهدئة",
+      "singleStockLimit": "حد السهم الواحد",
+      "etfTargets": "الأوزان المستهدفة"
+    }
   },
   "FocusMode": {
     "label": "وضع التركيز",
@@ -861,7 +871,13 @@
       "shares": "اختر أسهمًا كاملة أو أجزاء",
       "coolingDays": "يجب أن تكون التهدئة من 0 إلى 90 يومًا",
       "unchanged": "لا تغيير عن الإصدار الأخير",
-      "failed": "تعذّر حفظ السياسة"
-    }
+      "failed": "تعذّر حفظ السياسة",
+      "singleStockLimit": "يجب أن يكون حد السهم الواحد بين 1% و50%",
+      "etfTargets": "يجب أن تكون الأوزان لصناديق الخطة وأن يكون مجموعها 100%"
+    },
+    "summaryMore": "حد السهم {limit}% من IBKR · الأهداف {targets}",
+    "singleStockLimit": "حد السهم الواحد",
+    "etfTargets": "الأوزان المستهدفة",
+    "weightSum": "المجموع {sum}% (يجب أن يكون 100%)"
   }
 }

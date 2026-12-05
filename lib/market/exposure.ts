@@ -5,11 +5,13 @@ import { ETF_BASKET } from '@/lib/etf/basket';
 import { exposureOf, weightsFromHoldings, type EtfWeights, type Exposure } from '@/lib/exposure';
 import { getLedgerPrices } from '@/lib/ledger/prices';
 import { valueLedger } from '@/lib/ledger/value';
+import { getPolicyState } from '@/lib/actions/policy.actions';
+import { settingsInForce } from '@/lib/policy';
 
 export type ExposureView = Exposure & { ibkrConnected: boolean; missingWeights: string[] };
 
 // Look-through exposure for a stock symbol on the order card. Schwab positions come from the ledger at the last
-// close; IBKR is not connected yet (T12), so its account is empty and the 15% rule has nothing to judge. ETF weights
+// close; IBKR is not connected yet (T12), so its account is empty and the single-stock limit has nothing to judge. ETF weights
 // come from Alpha Vantage ETF_PROFILE (cached seven days) and are asked only for the ETFs actually held, so typing
 // symbols on the card never spends more of the 25-a-day quota.
 export async function getExposure(symbol: string): Promise<ExposureView | null> {
@@ -30,6 +32,8 @@ export async function getExposure(symbol: string): Promise<ExposureView | null> 
         if (profile?.holdings.length) weights[etf] = weightsFromHoldings(profile.holdings);
         else missingWeights.push(etf);
     }));
-    const e = exposureOf(symbol, { positions: {}, cashCents: 0 }, schwab, weights);
+    // The limit of the policy version in force: a change still cooling off does not apply yet
+    const limit = settingsInForce((await getPolicyState()).current).singleStockLimit;
+    const e = exposureOf(symbol, { positions: {}, cashCents: 0 }, schwab, weights, limit);
     return { ...e, ibkrConnected: false, missingWeights: missingWeights.sort() };
 }

@@ -366,7 +366,8 @@
     "regretFailed": "Nie udało się zapisać odpowiedzi",
     "policyRules": "Rodzaj zlecenia i akcje wynikają z polityki inwestycyjnej v{version}.",
     "policyPending": "v{version} obowiązuje od {date}.",
-    "policyEdit": "Zmień w profilu"
+    "policyEdit": "Zmień w profilu",
+    "underweight": "Najbardziej poniżej wagi docelowej: {symbol} ({current}% teraz, cel {target}%)."
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -818,7 +819,16 @@
     "policyNone": "Brak zapisanej polityki. Zapisz ją w profilu.",
     "inForce": "obowiązuje",
     "coolingOff": "karencja",
-    "versionDates": "zapisano {created} · obowiązuje od {effective}"
+    "versionDates": "zapisano {created} · obowiązuje od {effective}",
+    "firstVersion": "Pierwsza wersja: {summary}",
+    "fields": {
+      "symbol": "ETF",
+      "orderType": "Rodzaj zlecenia",
+      "shares": "Akcje",
+      "coolingDays": "Dni karencji",
+      "singleStockLimit": "Limit jednej akcji",
+      "etfTargets": "Wagi docelowe"
+    }
   },
   "FocusMode": {
     "label": "Tryb skupienia",
@@ -861,7 +871,13 @@
       "shares": "Wybierz całe lub ułamkowe akcje",
       "coolingDays": "Karencja musi wynosić od 0 do 90 dni",
       "unchanged": "Nic się nie zmieniło względem ostatniej wersji",
-      "failed": "Nie udało się zapisać polityki"
-    }
+      "failed": "Nie udało się zapisać polityki",
+      "singleStockLimit": "Limit jednej akcji musi wynosić od 1% do 50%",
+      "etfTargets": "Wagi docelowe muszą dotyczyć ETF-ów planu i sumować się do 100%"
+    },
+    "summaryMore": "limit akcji {limit}% IBKR · cele {targets}",
+    "singleStockLimit": "Limit jednej akcji",
+    "etfTargets": "Wagi docelowe",
+    "weightSum": "razem {sum}% (musi być 100%)"
   }
 }

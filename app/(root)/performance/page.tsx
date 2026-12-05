@@ -5,6 +5,7 @@ import { getShadowProgress } from '@/lib/shadow/store';
 import { SHADOW_TESTS } from '@/lib/shadow/signals';
 import { getBehaviorReview } from '@/lib/behavior-review';
 import { getPolicyState } from '@/lib/actions/policy.actions';
+import { policyDiff, type PolicyChange, type PolicySettings } from '@/lib/policy';
 
 export async function generateMetadata() {
     const t = await getTranslations('Performance');
@@ -18,6 +19,18 @@ export default async function PerformancePage() {
     const t = await getTranslations('Performance');
     const [progress, behavior, policy] = await Promise.all([getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState()]);
     const tp = await getTranslations('PolicyCard');
+    const fieldValue = (field: Exclude<PolicyChange['field'], 'etfTargets'>, value: string | number) =>
+        field === 'orderType' ? tp(`orderTypes.${value as 'single' | 'ladder'}`)
+            : field === 'shares' ? tp(`shareModes.${value as 'whole' | 'frac'}`)
+                : field === 'singleStockLimit' ? `${+(Number(value) * 100).toFixed(2)}%`
+                    : String(value);
+    const change = (c: PolicyChange) => c.field === 'etfTargets'
+        ? `${t('fields.etfTargets')}: ${c.changes.map((x) => `${x.symbol} ${+(x.from / 100).toFixed(2)}% → ${+(x.to / 100).toFixed(2)}%`).join(', ')}`
+        : `${t(`fields.${c.field}`)}: ${fieldValue(c.field, c.from)} → ${fieldValue(c.field, c.to)}`;
+    const settingsLine = (s: PolicySettings) => `${tp('summary', { symbol: s.symbol, orderType: tp(`orderTypes.${s.orderType}`), shares: tp(`shareModes.${s.shares}`), days: s.coolingDays })} · ${tp('summaryMore', {
+        limit: +(s.singleStockLimit * 100).toFixed(2),
+        targets: s.etfTargets.map((x) => `${x.symbol} ${+(x.weight / 100).toFixed(2)}%`).join(' / '),
+    })}`;
     const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
     const num = (x: number | null, d = 1) => (x === null ? '—' : x.toFixed(d));
     return (
@@ -65,16 +78,24 @@ export default async function PerformancePage() {
             <Panel title={t('policyTitle')} sub={t('policySub')}>
                 {policy.versions.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('policyNone')}</p> : (
                     <ul className="row-list text-[13px]">
-                        {[...policy.versions].reverse().map((v) => (
+                        {[...policy.versions].reverse().map((v) => {
+                            const prev = policy.versions.find((x) => x.version === v.version - 1);
+                            const changes = prev ? policyDiff(prev.settings, v.settings) : null;
+                            return (
                             <li key={v.version} className="flex flex-col gap-0.5 px-3.5 py-2.5">
                                 <span className="flex flex-wrap items-baseline justify-between gap-2">
                                     <b>v{v.version}{policy.current?.version === v.version ? ` · ${t('inForce')}` : policy.pending.some((p) => p.version === v.version) ? ` · ${t('coolingOff')}` : ''}</b>
                                     <span className="num text-[12px] text-faint">{t('versionDates', { created: day(Date.parse(v.createdAt)), effective: day(Date.parse(v.effectiveAt)) })}</span>
                                 </span>
-                                <span className="text-faint">{tp('summary', { symbol: v.settings.symbol, orderType: tp(`orderTypes.${v.settings.orderType}`), shares: tp(`shareModes.${v.settings.shares}`), days: v.settings.coolingDays })}</span>
+                                {changes ? (
+                                    <ul className="text-faint">{changes.map((c) => <li key={c.field}>{change(c)}</li>)}</ul>
+                                ) : (
+                                    <span className="text-faint">{t('firstVersion', { summary: settingsLine(v.settings) })}</span>
+                                )}
                                 <span dir="auto">{v.reason}</span>
                             </li>
-                        ))}
+                            );
+                        })}
                     </ul>
                 )}
             </Panel>

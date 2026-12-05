@@ -1001,5 +1001,14 @@
       "bad-date": "请填令牌到期日",
       "tooLarge": "文件太大（最大 8 MB）"
     }
+  },
+  "Calendar": {
+    "filled": "已成交",
+    "missed": "未成交",
+    "exDiv": "除息：{symbols}",
+    "legendBuy": "买入",
+    "legendEvent": "事件",
+    "legendEx": "除息",
+    "legendClosed": "休市"
   }
 }

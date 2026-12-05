@@ -1001,5 +1001,14 @@
       "bad-date": "أدخل تاريخ انتهاء الرمز",
       "tooLarge": "الملف كبير جدًا (8 ميغابايت كحد أقصى)"
     }
+  },
+  "Calendar": {
+    "filled": "تم التنفيذ",
+    "missed": "لم يُنفَّذ",
+    "exDiv": "تاريخ استحقاق التوزيعات: {symbols}",
+    "legendBuy": "شراء",
+    "legendEvent": "حدث",
+    "legendEx": "توزيعات",
+    "legendClosed": "مغلق"
   }
 }

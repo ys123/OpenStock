@@ -6,26 +6,6 @@
   "Language": {
     "label": "Language"
   },
-  "Options": {
-    "investmentGoals": {
-      "growth": "Growth",
-      "income": "Income",
-      "balanced": "Balanced",
-      "conservative": "Conservative"
-    },
-    "riskTolerance": {
-      "low": "Low",
-      "medium": "Medium",
-      "high": "High"
-    },
-    "industries": {
-      "technology": "Technology",
-      "healthcare": "Healthcare",
-      "finance": "Finance",
-      "energy": "Energy",
-      "consumerGoods": "Consumer Goods"
-    }
-  },
   "Password": {
     "rules": {
       "min8": "At least 8 characters",
@@ -59,12 +39,6 @@
     "emailRequired": "Email is required",
     "emailInvalid": "Please enter a valid email address"
   },
-  "PreferenceFields": {
-    "country": "Country",
-    "investmentGoal": "Investment goal",
-    "riskTolerance": "Risk tolerance",
-    "preferredIndustry": "Preferred industry"
-  },
   "SignIn": {
     "title": "Welcome back",
     "subtitle": "Sign in to your watchlist and alerts.",
@@ -88,8 +62,6 @@
     "fullNameRequired": "Full name is required",
     "passwordLabel": "Password",
     "passwordPlaceholder": "At least 8 characters",
-    "personalize": "Personalize",
-    "personalizeHint": "Used to tailor your welcome email.",
     "submit": "Create account",
     "submitting": "Creating account",
     "haveAccount": "Already have an account?",
@@ -143,13 +115,8 @@
   },
   "ProfilePage": {
     "metaTitle": "Profile",
-    "memberSince": "member since {date}",
-    "statWatching": "Watching",
-    "statActiveAlerts": "Active alerts",
-    "statPausedAlerts": "Paused alerts",
-    "statSignInMethods": "Sign-in methods",
     "detailsTitle": "Details",
-    "detailsSub": "Your name and investing preferences",
+    "detailsSub": "Your name",
     "signInMethodsTitle": "Sign-in methods",
     "signInMethodsSub": "Ways you can get into this account",
     "methodCredential": "Email and password",
@@ -518,8 +485,6 @@
     "resetEmailFailed": "Unable to send password reset email.",
     "resetLinkInvalid": "Reset link is invalid or expired.",
     "nameLength": "Name must be 2 to 80 characters.",
-    "pickCountry": "Pick a country.",
-    "pickEachOption": "Pick one option in each group.",
     "profileSaveFailed": "Couldn’t save your profile.",
     "passwordChangeFailed": "Current password is incorrect, or the new one is too short.",
     "watchlistFull": "Your watchlist is full ({max} stocks). Remove one to add another.",

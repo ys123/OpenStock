@@ -740,18 +740,6 @@
     .select-trigger {
         @apply w-full !h-12 px-3 py-3 text-base border-line bg-card text-foreground rounded-[11px] focus:!border-brand focus-visible:ring-0;
     }
-    .country-select-trigger {
-        @apply h-12 px-3 py-3 text-base w-full justify-between font-normal border-line bg-card text-foreground rounded-[11px] hover:bg-hover focus:!border-brand;
-    }
-    .country-select-input {
-        @apply !bg-card text-foreground border-0 border-b border-line rounded-none focus:ring-0 placeholder:text-faint;
-    }
-    .country-select-empty {
-        @apply text-faint py-6 text-center !bg-card;
-    }
-    .country-select-item {
-        @apply text-foreground cursor-pointer px-3 py-2 rounded-md bg-card hover:!bg-hover;
-    }
     .footer-link {
         @apply text-muted-foreground font-semibold hover:text-brand-ink transition-colors;
     }

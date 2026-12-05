@@ -3,6 +3,8 @@
 import { requireUserIdForRead } from '@/lib/better-auth/auth';
 import { getReference, type Reference } from '@/lib/market/reference';
 import { getQuote } from '@/lib/actions/finnhub.actions';
+import { getBaseRates } from '@/lib/market/base-rates';
+import type { BaseRates } from '@/lib/base-rates';
 
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
@@ -22,4 +24,12 @@ export async function fetchOrderQuote(symbol: string): Promise<{ c: number; t: n
     if (!SYMBOL.test(s)) return null;
     const q = await getQuote(s, 55);
     return q && typeof q.c === 'number' && q.c > 0 ? { c: q.c, t: typeof q.t === 'number' ? q.t : 0 } : null;
+}
+
+// The one line of base rates under the order card (T5): how often a buy at the close went below its price soon after.
+export async function fetchBaseRates(symbol: string): Promise<BaseRates | null> {
+    await requireUserIdForRead();
+    const s = String(symbol ?? '').trim().toUpperCase();
+    if (!SYMBOL.test(s)) return null;
+    return getBaseRates(s).catch(() => null);
 }

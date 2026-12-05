@@ -1,5 +1,5 @@
 import 'server-only';
-import { baseRates, type BaseRates } from '@/lib/base-rates';
+import { baseRates, estimatedBaseRates, MIN_ESTIMATE_HISTORY, MIN_HISTORY, REFERENCE_SYMBOL, type BaseRates } from '@/lib/base-rates';
 import { getDailyBarsResult, getLatestStoredDate } from '@/lib/market/daily-bars';
 
 // Base rates per symbol, from the whole stored Tiingo history (ten years for tracked symbols, about 400 days for
@@ -20,7 +20,12 @@ export async function getBaseRates(symbol: string): Promise<BaseRates | null> {
     if (!result || !lastDate) return null;
     const again = cache.get(symbol);
     if (again && again.lastDate === lastDate && Date.now() - again.at < DAY_MS) return again.rates;
-    const rates = baseRates(result.bars);
+    let rates = baseRates(result.bars);
+    // R5 (A15): a newly listed stock with 10 to 299 sessions gets QQQ's rates converted by volatility, marked as an estimate
+    if (!rates && symbol !== REFERENCE_SYMBOL && result.bars.length >= MIN_ESTIMATE_HISTORY && result.bars.length < MIN_HISTORY) {
+        const reference = await getDailyBarsResult(REFERENCE_SYMBOL).catch(() => null);
+        if (reference) rates = estimatedBaseRates(result.bars, reference.bars);
+    }
     cache.set(symbol, { lastDate, at: Date.now(), rates });
     return rates;
 }

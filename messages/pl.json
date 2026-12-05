@@ -370,7 +370,8 @@
     "policyRules": "Rodzaj zlecenia i akcje wynikają z polityki inwestycyjnej v{version}.",
     "policyPending": "v{version} obowiązuje od {date}.",
     "policyEdit": "Zmień w profilu",
-    "underweight": "Najbardziej poniżej wagi docelowej: {symbol} ({current}% teraz, cel {target}%)."
+    "underweight": "Najbardziej poniżej wagi docelowej: {symbol} ({current}% teraz, cel {target}%).",
+    "baseRatesEstimated": "Szacunek (QQQ przeliczone według zmienności, k = {k}): {symbol} ma tylko {sessions, plural, one {# sesję} few {# sesje} many {# sesji} other {# sesji}} historii, więc to dane {reference} z {years, plural, one {ostatniego # roku} other {ostatnich # lat}} przeskalowane o k. Zakup po zamknięciu spadał poniżej ceny w ciągu miesiąca w około {touch21} przypadków, a mediana największego spadku to około {mae21}. Spadek poniżej ceny nie oznacza złego zakupu."
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

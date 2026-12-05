@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { baseRates, type RateBar } from '@/lib/base-rates';
+import { baseRates, estimatedBaseRates, scaledTouch, volatilityRatio, type RateBar } from '@/lib/base-rates';
 
 // reference/QQQ.csv from the handoff: datetime;open;high;low;close;volume, newest first, unadjusted
 const qqq: RateBar[] = readFileSync(join(__dirname, 'fixtures/QQQ.csv'), 'utf8')
@@ -36,5 +36,42 @@ describe('base rates (A8)', () => {
         const flat = Array.from({ length: 400 }, (_, i) => ({ date: `2020-01-01+${String(i).padStart(3, '0')}`, close: 100 + (i % 2), low: 99 }));
         const split = flat.map((b, i) => (i < 200 ? b : { ...b, close: b.close / 2, low: b.low / 2, splitFactor: i === 200 ? 2 : 1 }));
         expect(baseRates(split)).toEqual(baseRates(flat));
+    });
+});
+
+// A synthetic new listing with exactly twice QQQ's daily log returns over QQQ's last `days` sessions; its low sits
+// twice as far (in log terms) below its close as QQQ's does.
+function twiceAsVolatile(days: number): RateBar[] {
+    const recent = [...qqq].sort((a, b) => (a.date < b.date ? -1 : 1)).slice(-days);
+    let price = 20;
+    return recent.map((b, i) => {
+        if (i > 0) price *= (b.close / recent[i - 1].close) ** 2;
+        return { date: b.date, close: price, low: price * (b.low / b.close) ** 2 };
+    });
+}
+
+describe('base rates for a newly listed stock (A15, B6)', () => {
+    it('finds k = 2 for a series twice as volatile as QQQ', () => {
+        expect(volatilityRatio(twiceAsVolatile(120), qqq)).toBeCloseTo(2, 6);
+        expect(volatilityRatio(qqq.slice(0, 50), qqq)).toBeCloseTo(1, 6);
+    });
+
+    it('reads QQQ at the threshold divided by k', () => {
+        const est = estimatedBaseRates(twiceAsVolatile(120), qqq)!;
+        const ref = baseRates(qqq)!;
+        expect(est.estimate).toEqual({ k: expect.closeTo(2, 6), sessions: 120, reference: 'QQQ' });
+        expect(est.touch21).toBe(ref.touch21); // a dip of 0% scales to 0%
+        expect(est.medianMae21!).toBeCloseTo(2 * ref.medianMae21!, 6);
+        // "21 sessions, down more than 5%" for the stock is QQQ's "down more than 2.5%"
+        expect(scaledTouch(qqq, est.estimate!.k, 21, 0.05)).toBeCloseTo(scaledTouch(qqq, 1, 21, 0.025)!, 2);
+        expect(scaledTouch(qqq, 1, 21, 0.025)!).toBeLessThan(ref.touch21!);
+        expect(est.to).toBe('2026-12-03');
+    });
+
+    it('shows nothing under 10 sessions and uses its own history from 300', () => {
+        expect(estimatedBaseRates(twiceAsVolatile(9), qqq)).toBeNull();
+        expect(volatilityRatio(twiceAsVolatile(9), qqq)).toBeNull();
+        expect(estimatedBaseRates(twiceAsVolatile(10), qqq)?.estimate?.sessions).toBe(10);
+        expect(estimatedBaseRates(qqq.slice(0, 300), qqq)).toBeNull();
     });
 });

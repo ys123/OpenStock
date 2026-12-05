@@ -370,7 +370,8 @@
     "policyRules": "نوع الأمر والأسهم من سياسة الاستثمار v{version}.",
     "policyPending": "يسري v{version} في {date}.",
     "policyEdit": "غيّرها من الملف الشخصي",
-    "underweight": "الأبعد عن وزنه المستهدف: {symbol} ({current}% الآن، الهدف {target}%)."
+    "underweight": "الأبعد عن وزنه المستهدف: {symbol} ({current}% الآن، الهدف {target}%).",
+    "baseRatesEstimated": "تقدير (QQQ محوّلًا بحسب التقلب، k = {k}): لدى {symbol} {sessions, plural, one {جلسة واحدة} other {# جلسات}} فقط من التاريخ، لذا هذه بيانات {reference} في {years, plural, one {آخر سنة} other {آخر # سنوات}} مضروبة في k. نزل السعر دون سعر الشراء عند الإغلاق خلال شهر في نحو {touch21} من الحالات، ووسيط أكبر هبوط نحو {mae21}. النزول دون سعر الشراء لا يعني أن الشراء كان خطأ."
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

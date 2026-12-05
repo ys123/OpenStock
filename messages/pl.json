@@ -275,7 +275,7 @@
     "pendingEventsSub": "{count, plural, =0 {Nic do potwierdzenia} one {# propozycja ze zdaniem źródłowym} few {# propozycje ze zdaniem źródłowym} many {# propozycji ze zdaniem źródłowym} other {# propozycji ze zdaniem źródłowym}}"
   },
   "Calculator": {
-    "metaTitle": "Kalkulator",
+    "metaTitle": "Zlecenie na ten tydzień",
     "title": "Zlecenie na ten tydzień",
     "when": "{date} · zakup {index} z {count} w tej rundzie",
     "whenSkip": "{date} · w tym tygodniu bez zakupu",
@@ -372,7 +372,22 @@
     "policyPending": "v{version} obowiązuje od {date}.",
     "policyEdit": "Zmień w profilu",
     "underweight": "Najbardziej poniżej wagi docelowej: {symbol} ({current}% teraz, cel {target}%).",
-    "baseRatesEstimated": "Szacunek (QQQ przeliczone według zmienności, k = {k}): {symbol} ma tylko {sessions, plural, one {# sesję} few {# sesje} many {# sesji} other {# sesji}} historii, więc to dane {reference} z {years, plural, one {ostatniego # roku} other {ostatnich # lat}} przeskalowane o k. Zakup po zamknięciu spadał poniżej ceny w ciągu miesiąca w około {touch21} przypadków, a mediana największego spadku to około {mae21}. Spadek poniżej ceny nie oznacza złego zakupu."
+    "baseRatesEstimated": "Szacunek (QQQ przeliczone według zmienności, k = {k}): {symbol} ma tylko {sessions, plural, one {# sesję} few {# sesje} many {# sesji} other {# sesji}} historii, więc to dane {reference} z {years, plural, one {ostatniego # roku} other {ostatnich # lat}} przeskalowane o k. Zakup po zamknięciu spadał poniżej ceny w ciągu miesiąca w około {touch21} przypadków, a mediana największego spadku to około {mae21}. Spadek poniżej ceny nie oznacza złego zakupu.",
+    "saveFailed": "Nie udało się zapisać na serwerze; na razie zachowano w tej przeglądarce",
+    "placeBy": "Złóż je {date} przed otwarciem rynku w USA (przed {time} czasu Singapuru, {season, select, summer {czas letni w USA: 21:30} other {czas zimowy w USA: 22:30}})",
+    "stepsLabel": "Kroki na ten tydzień",
+    "stepAmount": "Potwierdź poniżej kwotę na ten miesiąc",
+    "stepAmountDone": "Kwota na ten miesiąc potwierdzona: {amount}",
+    "stepPlaced": "Złóż zlecenie na ten tydzień w Schwab ({date})",
+    "stepPlacedDone": "Zlecenie na ten tydzień złożone ({date})",
+    "stepPlacedButton": "Złożyłem je",
+    "stepPlacedSaved": "Oznaczono jako złożone",
+    "stepFilled": "Zaimportuj transakcję {symbol}: po realizacji wyeksportuj CSV History ze Schwab",
+    "stepFilledDone": "Transakcja {symbol} z tego tygodnia jest w rejestrze",
+    "stepFilledLink": "Przejdź do rejestru",
+    "prefillDeposit": "Wpłata w Schwab w tym miesiącu: {amount} ({dates}). Użyć jako kwoty na ten miesiąc?",
+    "prefillPrevious": "Tak jak w zeszłym miesiącu: {amount}. Możesz to zmienić.",
+    "prefillConfirm": "Potwierdź"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -540,7 +555,7 @@
     "watchingEmpty": "Oznacz akcję gwiazdką, żeby ją tu przypiąć.",
     "signOut": "Wyloguj się",
     "ledger": "Księga",
-    "calculator": "Kalkulator",
+    "calculator": "Zlecenie na ten tydzień",
     "performance": "Przegląd wyników"
   },
   "TabBar": {
@@ -549,7 +564,7 @@
       "watchlist": "Obserwowane",
       "profile": "Profil",
       "ledger": "Księga",
-      "calculator": "Kalkulator",
+      "calculator": "Zlecenie na ten tydzień",
       "performance": "Przegląd wyników"
     },
     "openMenu": "Otwórz menu",

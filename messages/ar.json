@@ -275,7 +275,7 @@
     "pendingEventsSub": "{count, plural, =0 {لا شيء للتأكيد} one {اقتراح واحد مع جملته الأصلية} other {# اقتراحات، لكل منها جملته الأصلية}}"
   },
   "Calculator": {
-    "metaTitle": "الحاسبة",
+    "metaTitle": "أمر هذا الأسبوع",
     "title": "أمر هذا الأسبوع",
     "when": "{date} · الشراء {index} من {count} في هذه الجولة",
     "whenSkip": "{date} · لا شراء هذا الأسبوع",
@@ -372,7 +372,22 @@
     "policyPending": "يسري v{version} في {date}.",
     "policyEdit": "غيّرها من الملف الشخصي",
     "underweight": "الأبعد عن وزنه المستهدف: {symbol} ({current}% الآن، الهدف {target}%).",
-    "baseRatesEstimated": "تقدير (QQQ محوّلًا بحسب التقلب، k = {k}): لدى {symbol} {sessions, plural, one {جلسة واحدة} other {# جلسات}} فقط من التاريخ، لذا هذه بيانات {reference} في {years, plural, one {آخر سنة} other {آخر # سنوات}} مضروبة في k. نزل السعر دون سعر الشراء عند الإغلاق خلال شهر في نحو {touch21} من الحالات، ووسيط أكبر هبوط نحو {mae21}. النزول دون سعر الشراء لا يعني أن الشراء كان خطأ."
+    "baseRatesEstimated": "تقدير (QQQ محوّلًا بحسب التقلب، k = {k}): لدى {symbol} {sessions, plural, one {جلسة واحدة} other {# جلسات}} فقط من التاريخ، لذا هذه بيانات {reference} في {years, plural, one {آخر سنة} other {آخر # سنوات}} مضروبة في k. نزل السعر دون سعر الشراء عند الإغلاق خلال شهر في نحو {touch21} من الحالات، ووسيط أكبر هبوط نحو {mae21}. النزول دون سعر الشراء لا يعني أن الشراء كان خطأ.",
+    "saveFailed": "تعذّر الحفظ على الخادم؛ حُفظ في هذا المتصفح مؤقتًا",
+    "placeBy": "ضعه يوم {date} قبل افتتاح السوق الأمريكية (قبل {time} بتوقيت سنغافورة، {season, select, summer {التوقيت الصيفي الأمريكي: 21:30} other {التوقيت الشتوي الأمريكي: 22:30}})",
+    "stepsLabel": "خطوات هذا الأسبوع",
+    "stepAmount": "أكّد مبلغ هذا الشهر أدناه",
+    "stepAmountDone": "تم تأكيد مبلغ هذا الشهر: {amount}",
+    "stepPlaced": "ضع أمر هذا الأسبوع في Schwab ({date})",
+    "stepPlacedDone": "تم وضع أمر هذا الأسبوع ({date})",
+    "stepPlacedButton": "وضعته",
+    "stepPlacedSaved": "تم التعليم كموضوع",
+    "stepFilled": "استورد تنفيذ {symbol}: صدّر ملف History CSV من Schwab بعد التنفيذ",
+    "stepFilledDone": "تنفيذ {symbol} لهذا الأسبوع موجود في الدفتر",
+    "stepFilledLink": "اذهب إلى الدفتر",
+    "prefillDeposit": "إيداع Schwab هذا الشهر: {amount} ({dates}). استخدامه كمبلغ هذا الشهر؟",
+    "prefillPrevious": "مثل الشهر الماضي: {amount}. يمكنك تغييره.",
+    "prefillConfirm": "تأكيد"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -540,7 +555,7 @@
     "watchingEmpty": "ضع نجمة على سهم لتثبيته هنا.",
     "signOut": "تسجيل الخروج",
     "ledger": "دفتر الحسابات",
-    "calculator": "الحاسبة",
+    "calculator": "أمر هذا الأسبوع",
     "performance": "المراجعة"
   },
   "TabBar": {
@@ -549,7 +564,7 @@
       "watchlist": "قائمة المتابعة",
       "profile": "الملف الشخصي",
       "ledger": "دفتر الحسابات",
-      "calculator": "الحاسبة",
+      "calculator": "أمر هذا الأسبوع",
       "performance": "المراجعة"
     },
     "openMenu": "افتح القائمة",

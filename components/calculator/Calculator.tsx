@@ -19,38 +19,25 @@ import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, typ
 import { addDays, currentCycle, cycleOfDate, dayOfWeek, fundingDayFor, holidayOn, isTradingDay, nowInNewYork, shiftMonth, ymd, type Cycle, type FundingSchedule } from '@/lib/nyse-calendar';
 import { ETF_BASKET } from '@/lib/etf/basket';
 import { cn } from '@/lib/utils';
+import { getOrderGuide, getOrderSettings, markOrderPlaced, saveOrderSettings, type OrderGuide } from '@/lib/actions/order-settings.actions';
+import { DEFAULT_ORDER_SETTINGS, hasUserInput, marketOpenAt, sanitizeOrderSettings, SYMBOL_RE, type OrderSettings } from '@/lib/order-settings';
 
 // The weekly order card (requirements §3.6, §9 "下单卡的界面要求"). The first screen is this week's order with
 // Symbol / Quantity / Limit as copy buttons; the only number typed in is this month's amount. Everything else is
-// worked out (buy dates, markup) or fetched (the At Close price). Inputs are remembered in this browser only.
+// worked out (buy dates, markup) or fetched (the At Close price). Inputs are kept on the server per user (R12), so
+// every browser shows the same order; this browser keeps a copy for offline use and the first load migrates it.
 
-type Settings = {
-    month: Record<string, string>;   // cycle key -> monthly amount, dollars as typed
-    over: Record<string, string>;    // buy date -> account cash typed on the last buy
-    sym: string;
-    manual: Record<string, string>;  // symbol -> At Close typed by hand (wins until refreshed)
-    plan: 'single' | 'ladder';
-    mode: 'whole' | 'frac';
-    closed: string[];                // extra NYSE closures added by hand
-    recent: string[];
-};
+type Settings = OrderSettings;
 const KEY = 'openstock.calculator.v1';
-const DEFAULTS: Settings = { month: {}, over: {}, sym: 'QQQI', manual: {}, plan: 'single', mode: 'whole', closed: [], recent: [] };
-const SYM = /^[A-Z][A-Z0-9.-]{0,9}$/;
+const DEFAULTS: Settings = DEFAULT_ORDER_SETTINGS;
+const SYM = SYMBOL_RE;
 const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
 const cents = (v: string | undefined) => (v && Number(v) > 0 ? Math.round(Number(v) * 100) : 0);
+const SAVE_DELAY_MS = 800;
 
-function load(): Settings {
+function loadLocal(): Settings {
     try {
-        const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-        if (!s || typeof s !== 'object') return DEFAULTS;
-        const merged = { ...DEFAULTS, ...s } as Settings;
-        if (!SYM.test(merged.sym)) merged.sym = 'QQQI';
-        if (merged.mode !== 'whole' && merged.mode !== 'frac') merged.mode = 'whole';
-        if (merged.plan !== 'single' && merged.plan !== 'ladder') merged.plan = 'single';
-        merged.closed = Array.isArray(merged.closed) ? merged.closed.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) : [];
-        merged.recent = Array.isArray(merged.recent) ? merged.recent.filter((x) => SYM.test(x)).slice(0, 4) : [];
-        return merged;
+        return sanitizeOrderSettings(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
     } catch {
         return DEFAULTS;
     }
@@ -127,20 +114,38 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     const [closedInput, setClosedInput] = useState('');
     const [today, setToday] = useState<string | null>(null);
 
-    useEffect(() => { setSt(load()); setToday(nowInNewYork().date); setReady(true); }, []);
+    // The browser copy first (instant, offline), then the server's. With nothing on the server yet, the browser copy
+    // is migrated up once. Every change is kept locally at once and saved to the server shortly after.
+    const [synced, setSynced] = useState(false);
+    useEffect(() => {
+        const local = loadLocal();
+        setSt(local);
+        setToday(nowInNewYork().date);
+        setReady(true);
+        getOrderSettings().then((server) => {
+            if (server) setSt(server);
+            else if (hasUserInput(local)) saveOrderSettings(local).catch(() => {});
+        }).catch(() => {}).finally(() => setSynced(true));
+    }, []);
     useEffect(() => { if (ready) try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* storage off */ } }, [st, ready]);
-    const update = (patch: Partial<Settings>) => setSt((s) => ({ ...s, ...patch }));
+    const dirty = useRef(false);
+    useEffect(() => {
+        if (!synced || !dirty.current) return;
+        const timer = setTimeout(() => { dirty.current = false; saveOrderSettings(st).catch(() => toast.error(t('saveFailed'))); }, SAVE_DELAY_MS);
+        return () => clearTimeout(timer);
+    }, [st, synced, t]);
+    const update = (patch: Partial<Settings>) => { dirty.current = true; setSt((s) => ({ ...s, ...patch })); };
 
     // The investment policy in force (T11) decides the order type and share mode, and the symbol the card opens on.
     // A change saved in Profile waits out its cooling-off period; until then the old version keeps applying here.
     const [policy, setPolicy] = useState<PolicyState | null>(null);
     useEffect(() => {
-        if (!ready) return;
+        if (!synced) return;
         getPolicyState().then((p) => {
             setPolicy(p);
             if (p.current) setSt((s) => ({ ...s, sym: p.current!.settings.symbol }));
         }).catch(() => {});
-    }, [ready]);
+    }, [synced]);
     const ruled = policy?.current ?? null;
     // Target weights of the policy in force (R1): the most underweight ETF, as information next to the order
     const [allocation, setAllocation] = useState<AllocationView | null>(null);
@@ -154,6 +159,18 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     useEffect(() => { if (ready) getFundingState().then((f) => setFunding(f.schedule)).catch(() => setFunding([])); }, [ready]);
     const cyc: Cycle | null = useMemo(() => (today && funding ? currentCycle(today, closed, funding) : null), [today, closed, funding]);
     const sym = st.sym;
+
+    // The three steps on /plan and the amount suggestion (R12), from the server: ledger deposits and fills, and the
+    // "order placed" mark. Read again when the card's symbol or this cycle's amount changes.
+    const [guide, setGuide] = useState<OrderGuide | null>(null);
+    const cycleAmount = cyc ? st.month[cyc.key] ?? '' : '';
+    const loadGuide = useCallback(() => { getOrderGuide(sym).then(setGuide).catch(() => {}); }, [sym]);
+    useEffect(() => { if (synced) loadGuide(); }, [synced, loadGuide, cycleAmount]);
+    const placeOrder = async () => {
+        if (!guide?.buyDate) return;
+        const res = await markOrderPlaced(guide.buyDate, sym).catch(() => ({ ok: false }));
+        if (res.ok) { toast.success(t('stepPlacedSaved')); loadGuide(); } else toast.error(t('saveFailed'));
+    };
 
     const load1 = useCallback(async (s: string) => {
         setRef((r) => ({ ...r, [s]: r[s] && r[s] !== 'loading' ? r[s] : 'loading' }));
@@ -273,8 +290,30 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
 
     if (!ready) return <div className="card h-64 animate-pulse" aria-busy="true" />;
 
+    const steps = !compact && cyc ? [
+        { key: 'amount', done: M > 0, text: M > 0 ? t('stepAmountDone', { amount: usd(M) }) : t('stepAmount') },
+        { key: 'placed', done: !!guide?.placed, text: guide?.placed ? t('stepPlacedDone', { date: guide.buyDate ? fmt(guide.buyDate) : '' }) : t('stepPlaced', { date: guide?.buyDate ? fmt(guide.buyDate) : '' }) },
+        { key: 'filled', done: !!guide?.filled, text: guide?.filled ? t('stepFilledDone', { symbol: sym }) : t('stepFilled', { symbol: sym }) },
+    ] : [];
+
     return (
         <div className="flex flex-col gap-3">
+            {steps.length > 0 && (
+                <ol className="card flex flex-col gap-1.5 p-3.5 text-[13px]" aria-label={t('stepsLabel')}>
+                    {steps.map((step, i) => (
+                        <li key={step.key} className={cn('flex flex-wrap items-center gap-2', step.done ? 'text-up' : '')}>
+                            <span aria-hidden className="num w-5">{step.done ? '✓' : `${i + 1}.`}</span>
+                            <span>{step.text}</span>
+                            {step.key === 'placed' && !step.done && M > 0 && guide?.buyDate && (
+                                <button type="button" className="btn btn-ghost h-7" onClick={placeOrder}>{t('stepPlacedButton')}</button>
+                            )}
+                            {step.key === 'filled' && !step.done && guide?.placed && (
+                                <Link href="/ledger" className="underline">{t('stepFilledLink')}</Link>
+                            )}
+                        </li>
+                    ))}
+                </ol>
+            )}
             {/* 1. This week's order: first screen, no scrolling */}
             <section className="hatch">
                 <div className="section-head">
@@ -283,6 +322,10 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                         <p className="section-sub">
                             {!next ? '' : me || over != null ? t('when', { date: fmt(next), index: me?.index ?? '?', count: me?.count ?? cyc!.dates.length }) : t('whenSkip', { date: fmt(next) })}
                         </p>
+                        {next && (me || over != null) && (() => {
+                            const sg = marketOpenAt(next);
+                            return <p className="section-sub num">{t('placeBy', { date: fmt(next), time: sg.time, season: sg.summer ? 'summer' : 'winter' })}</p>;
+                        })()}
                     </div>
                 </div>
                 <div className="flex flex-col gap-2.5" aria-live="polite">
@@ -386,6 +429,7 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                     <label className="flex flex-col gap-1">
                         <span className="text-faint">{t('monthlyAmount', { month: cyc ? fmt(ymd(cyc.year, cyc.month, 1), { month: 'long' }) : '' })}</span>
                         <input className="num h-10 rounded-md border border-input bg-transparent px-3 text-[16px]" type="number" inputMode="decimal" min={0} step="0.01"
+                            placeholder={guide?.prefill && cyc && guide.cycleKey === cyc.key ? guide.prefill.amount : undefined}
                             value={cyc ? st.month[cyc.key] ?? '' : ''} onChange={(e) => cyc && update({ month: { ...st.month, [cyc.key]: e.target.value } })} />
                     </label>
                     <label className="flex flex-col gap-1">
@@ -395,6 +439,14 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                             onChange={(e) => update({ manual: { ...st.manual, [sym]: e.target.value } })} />
                     </label>
                 </div>
+                {cyc && !(M > 0) && guide?.prefill && guide.cycleKey === cyc.key && (
+                    <p className="flex flex-wrap items-center gap-2 text-faint">
+                        {guide.prefill.source === 'deposit'
+                            ? t('prefillDeposit', { amount: `$${guide.prefill.amount}`, dates: (guide.prefill.dates ?? []).map((d) => fmt(d)).join(', ') })
+                            : t('prefillPrevious', { amount: `$${guide.prefill.amount}` })}
+                        <button type="button" className="btn btn-primary h-7" onClick={() => update({ month: { ...st.month, [cyc.key]: guide.prefill!.amount } })}>{t('prefillConfirm')}</button>
+                    </p>
+                )}
                 {(isLast && (me?.count ?? 0) > 1) || over != null ? (
                     <label className="flex flex-col gap-1">
                         <span className="text-faint">{t('accountCash')}</span>

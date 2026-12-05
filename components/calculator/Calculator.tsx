@@ -1,13 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { ChevronLeft, ChevronRight, Copy, RefreshCw } from 'lucide-react';
-import { fetchReference } from '@/lib/actions/calculator.actions';
+import { fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
+import { useLiveQuotes } from '@/hooks/useLiveQuotes';
+import { compareLive, FINNHUB_POLL_MS, isRegularHours, shouldPollFinnhub, STREAM_SILENCE_MS, type LiveSource } from '@/lib/order-live';
 import type { Reference } from '@/lib/market/reference';
 import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
-import { addDays, currentCycle, cycleOfDate, dayOfWeek, holidayOn, nowInNewYork, shiftMonth, ymd, type Cycle } from '@/lib/nyse-calendar';
+import { addDays, currentCycle, cycleOfDate, dayOfWeek, holidayOn, isTradingDay, nowInNewYork, shiftMonth, ymd, type Cycle } from '@/lib/nyse-calendar';
 import { ETF_BASKET } from '@/lib/etf/basket';
 import { cn } from '@/lib/utils';
 
@@ -45,6 +47,45 @@ function load(): Settings {
     } catch {
         return DEFAULTS;
     }
+}
+
+// The live price for the symbol on the card (T2): Tiingo's stream, else Finnhub's /quote once a minute when the stream
+// has been silent for two minutes in regular hours. Only a hint: it never changes the limit or the quantity.
+function useOrderLivePrice(symbol: string): { price: number; source: LiveSource } | null {
+    const live = useLiveQuotes(symbol ? [symbol] : []);
+    const streamed = live[symbol];
+    const lastStreamAt = useRef<number | null>(null);
+    const [finnhub, setFinnhub] = useState<{ symbol: string; price: number; at: number } | null>(null);
+    const [, rerender] = useState(0);
+
+    useEffect(() => {
+        if (streamed?.src === 'tiingo' && streamed.c) lastStreamAt.current = Date.now();
+    }, [streamed?.c, streamed?.t, streamed?.src]);
+
+    useEffect(() => {
+        lastStreamAt.current = null;
+        const mountedAt = Date.now();
+        let lastPoll = 0;
+        let cancelled = false;
+        const tick = async () => {
+            const ny = nowInNewYork();
+            const now = Date.now();
+            rerender((n) => n + 1); // re-check whether the streamed price is still fresh
+            if (!shouldPollFinnhub({ now, mountedAt, lastStreamAt: lastStreamAt.current, marketOpen: isRegularHours(ny.minutes, isTradingDay(ny.date)) })) return;
+            if (now - lastPoll < FINNHUB_POLL_MS) return;
+            lastPoll = now;
+            const q = await fetchOrderQuote(symbol).catch(() => null);
+            if (q && !cancelled) setFinnhub({ symbol, price: q.c, at: now });
+        };
+        const timer = setInterval(tick, 15_000);
+        return () => { cancelled = true; clearInterval(timer); };
+    }, [symbol]);
+
+    const streamFresh = lastStreamAt.current !== null && Date.now() - lastStreamAt.current <= STREAM_SILENCE_MS;
+    if (streamed?.src === 'tiingo' && streamed.c && streamFresh) return { price: streamed.c, source: 'tiingo' };
+    if (finnhub && finnhub.symbol === symbol && Date.now() - finnhub.at <= 3 * FINNHUB_POLL_MS) return { price: finnhub.price, source: 'finnhub' };
+    if (streamed?.src === 'tiingo' && streamed.c) return { price: streamed.c, source: 'tiingo' };
+    return null;
 }
 
 function CopyField({ label, value, big }: { label: string; value: string; big?: boolean }) {
@@ -99,6 +140,7 @@ export default function Calculator() {
         return () => { document.removeEventListener('visibilitychange', again); clearInterval(timer); };
     }, [sym, load1]);
 
+    const live = useOrderLivePrice(sym);
     const r = ref[sym];
     const fetched = r && r !== 'loading' ? r : null;
     const manual = st.manual[sym];
@@ -135,6 +177,9 @@ export default function Calculator() {
     const reserved = okOrders.reduce((s, o) => s + o.reserved, 0);
     const lines = okOrders.map((o) => orderLine(sym, o, isLadder && o.leg !== 1 ? 'GTC' : 'Day'));
     const nextBuy = cyc?.dates.find((d) => d > (next ?? '') && plan[d]);
+    // Against the highest limit on the card (leg 1 of a ladder): would the order fill at today's price?
+    const topLimit = okOrders.reduce((m, o) => Math.max(m, o.L), 0);
+    const liveCmp = live && topLimit ? compareLive(Math.round(live.price * 100), topLimit) : null;
 
     const pick = (raw: string) => {
         const s = raw.trim().toUpperCase();
@@ -217,6 +262,14 @@ export default function Calculator() {
                                     </div>
                                 );
                             })}
+                            {liveCmp && (
+                                <p className={cn('card p-3 text-[13px] num', liveCmp.kind === 'fills' ? 'text-faint' : 'text-down')}>
+                                    {liveCmp.kind === 'fills'
+                                        ? t('liveFills', { price: usd(liveCmp.priceCents), limit: usd(liveCmp.limitCents) })
+                                        : t('liveAbove', { price: usd(liveCmp.priceCents), limit: usd(liveCmp.limitCents), pct: (liveCmp.pct * 100).toFixed(2) })}
+                                    <span className="text-faint"> · {live!.source === 'tiingo' ? t('liveViaTiingo') : t('liveViaFinnhub')}</span>
+                                </p>
+                            )}
                             {isLadder && orders.length < 3 && <div className="card p-3 text-[13px] text-faint">{t('ladderMerged', { count: orders.length })}</div>}
                             {isLadder && <div className="card p-3 text-[13px] text-faint">{t('ladderSweep')}</div>}
                             {lines.length > 1 && (

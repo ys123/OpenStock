@@ -367,7 +367,11 @@
     "rule3": "Floor ladder: 50% at +markup (Day), 30% at −1% and 20% at −2% (GTC to the last trading day of the week); cancel unfilled legs that morning and buy the rest at At Close × 1.005.",
     "rule4": "Buy dates: the first trading day from the 10th, then the first trading day of each week until next month's first buy. Each buy = this month's amount ÷ buys; if that is under 1 share, fewer buys on evenly spread dates.",
     "rule5": "At Close is the last complete session's close, from Tiingo daily bars. A price you type wins until you press Refresh.",
-    "stale": "Market data out of date: last updated {date} (Tiingo). No limit or quantity until it updates, or type the At Close price below."
+    "stale": "Market data out of date: last updated {date} (Tiingo). No limit or quantity until it updates, or type the At Close price below.",
+    "liveFills": "Now {price} · limit {limit} · fills at today's price",
+    "liveAbove": "Now {price} is {pct}% over the limit {limit}: may not fill. The limit stays as the rules set it.",
+    "liveViaTiingo": "live, Tiingo",
+    "liveViaFinnhub": "Finnhub, every 60 s (Tiingo stream down)"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

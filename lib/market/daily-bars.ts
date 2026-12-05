@@ -140,6 +140,10 @@ async function noteAttempt(symbol: string, at: Date, reason: BarFailureReason | 
 // fetched again and replaced. Failures leave the store as it was and are noted with their reason.
 async function syncSymbol(symbol: string, limit?: RequestLimit, now = new Date()): Promise<SyncOutcome> {
     if (!tiingoTicker(symbol)) {
+        // Noted once an hour, not on every page read that tracks it
+        const t = lastAttempt.get(symbol);
+        if (t && now.getTime() - t < RETRY_AFTER_MS) return { status: 'throttled' };
+        lastAttempt.set(symbol, now.getTime());
         await noteAttempt(symbol, now, 'notFound');
         return { status: 'failed', reason: 'notFound' };
     }
@@ -158,7 +162,10 @@ async function syncSymbol(symbol: string, limit?: RequestLimit, now = new Date()
     const complete = (bars: DailyBar[]) => bars.filter((b) => b.date <= expected);
     const fetch = async (from: string) => {
         if (limit) limit.left--;
-        return fetchTiingoHistory(symbol, from);
+        const res = await fetchTiingoHistory(symbol, from);
+        // The shared 40/h, 200/day budget was spent before any request went out: nothing to take from the run's limit
+        if (limit && !res.ok && res.error === 'budget') limit.left++;
+        return res;
     };
     const failed = async (error: TiingoError | 'budget'): Promise<SyncOutcome> => {
         if (error === 'budget') {
@@ -211,7 +218,19 @@ export type SyncBarsResult = { tracked: number; behind: number; added: number; u
  * SYNC_MAX_REQUESTS Tiingo requests per run, inside the shared 40/h and 200/day budget; what is left waits for the next
  * run. Does not widen the tracked set or its 30-symbol cap. The run is logged in provider_events.
  */
-export async function syncTrackedBars(now = new Date()): Promise<SyncBarsResult> {
+// One run at a time: a second crontab line or a retry while a run is going waits for that run (each would otherwise
+// take its own 20 requests from the shared budget).
+let fillRun: Promise<SyncBarsResult> | null = null;
+export function syncTrackedBars(now = new Date()): Promise<SyncBarsResult> {
+    fillRun ??= syncTrackedBarsOnce(now).finally(() => { fillRun = null; });
+    return fillRun;
+}
+
+// A failure that every other symbol would meet as well (Tiingo's 429, a bad or missing key): the run stops there
+// instead of spending its remaining requests on the same answer.
+const STOPS_RUN: ReadonlySet<BarFailureReason> = new Set(['rateLimited', 'invalidKey']);
+
+async function syncTrackedBarsOnce(now: Date): Promise<SyncBarsResult> {
     const symbols = await getTrackedSymbols();
     const latest = await getStoredLatest(symbols);
     const expected = lastCompleteSession(now);
@@ -226,7 +245,10 @@ export async function syncTrackedBars(now = new Date()): Promise<SyncBarsResult>
         const r = await ensureBars(s, limit, now);
         if (r.status === 'budget') break;
         if (r.status === 'stored') { if (latest[s]) out.updated++; else out.added++; }
-        else if (r.status === 'failed') out.failed++;
+        else if (r.status === 'failed') {
+            out.failed++;
+            if (STOPS_RUN.has(r.reason)) { k++; break; }
+        }
     }
     out.remaining = behind.length - k;
     out.requests = SYNC_MAX_REQUESTS - limit.left;
@@ -316,4 +338,5 @@ export function resetDailyBarsState() {
     trackedCache = null;
     lastAttempt.clear();
     syncing.clear();
+    fillRun = null;
 }

@@ -9,6 +9,7 @@ import { BOUNDARY_CHOICES, boundaryLocked, boundaryOf, type BoundaryChoice, type
 import { readBoundaryChoices } from '@/lib/boundary-store';
 import { sanitizeOrderSettings } from '@/lib/order-settings';
 import { readPlanSchedule } from '@/lib/plan-schedule';
+import { isRateLimited } from '@/lib/rate-limit';
 
 // R17: the boundary-week choice. It reads the calendar only: no price, return or indicator goes into it.
 
@@ -20,7 +21,7 @@ export async function getBoundaryChoices(): Promise<BoundaryChoices> {
     }
 }
 
-export type BoundaryChoiceResult = { ok: true } | { ok: false; error: 'invalid' | 'notBoundary' | 'locked' };
+export type BoundaryChoiceResult = { ok: true } | { ok: false; error: 'invalid' | 'notBoundary' | 'locked' | 'rateLimited' };
 
 /** Saves "split" or "merge" for the boundary week whose last buy is `last`, until that day's New York open. */
 export async function setBoundaryChoice(last: string, choice: BoundaryChoice): Promise<BoundaryChoiceResult> {
@@ -32,6 +33,9 @@ export async function setBoundaryChoice(last: string, choice: BoundaryChoice): P
     if (!b || b.last !== date) return { ok: false, error: 'notBoundary' };
     const now = new Date();
     if (boundaryLocked(date, now)) return { ok: false, error: 'locked' };
+    // The same choice again changes nothing and is not a new event (the review counts choices, not clicks)
+    if ((await readBoundaryChoices(userId))[date] === choice) return { ok: true };
+    if (await isRateLimited(`boundary:${userId}`, 20, 600)) return { ok: false, error: 'rateLimited' };
     const db = await connectToDatabase();
     await orderSettingsModel(db).updateOne(
         { userId },

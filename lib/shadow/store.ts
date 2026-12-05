@@ -38,20 +38,25 @@ export async function syncShadow(schedule: PlanSchedule = DEFAULT_SCHEDULE): Pro
         for (const signal of SHADOW_SIGNALS) {
             const rows = await Shadow.find({ signal, symbol }).lean();
             const have = new Map(rows.map((r) => [r.weekStart, r]));
+            // Weeks to settle, each on the buy date it was predicted for: a row recorded before a schedule change
+            // (or whose week the schedule no longer has) is settled as recorded, never against a different day
+            const open = new Map<string, string>();
+            for (const r of rows) if (!r.settledAt) open.set(r.weekStart, r.buyDate);
             for (const buyDate of dates) {
                 const weekStart = weekStartOf(buyDate);
-                const row = have.get(weekStart);
-                if (!row) {
-                    const p = predictWeek(bars, buyDate);
-                    if (!p) continue;
-                    await Shadow.updateOne(
-                        { signal, symbol, weekStart },
-                        { $setOnInsert: { buyDate, predictedLimit: p.predictedLimit, predictedLadder: p.predictedLadder, ruleFillPrice: null, shadowFillPrice: null, createdAt: new Date(), settledAt: null } },
-                        { upsert: true },
-                    );
-                } else if (row.settledAt) continue;
+                if (have.has(weekStart)) continue;
+                const p = predictWeek(bars, buyDate);
+                if (!p) continue;
+                const res = await Shadow.updateOne(
+                    { signal, symbol, weekStart },
+                    { $setOnInsert: { buyDate, predictedLimit: p.predictedLimit, predictedLadder: p.predictedLadder, ruleFillPrice: null, shadowFillPrice: null, createdAt: new Date(), settledAt: null } },
+                    { upsert: true },
+                );
+                if (res.upsertedCount) open.set(weekStart, buyDate); // else another request recorded it first: settle it next read
+            }
+            for (const [weekStart, buyDate] of open) {
                 const f = settleWeek(bars, buyDate);
-                if (f) await Shadow.updateOne({ signal, symbol, weekStart }, { $set: { ruleFillPrice: f.ruleFill, shadowFillPrice: f.shadowFill, settledAt: new Date() } });
+                if (f) await Shadow.updateOne({ signal, symbol, weekStart, settledAt: null }, { $set: { ruleFillPrice: f.ruleFill, shadowFillPrice: f.shadowFill, settledAt: new Date() } });
             }
         }
     }

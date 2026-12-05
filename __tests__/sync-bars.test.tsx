@@ -104,13 +104,39 @@ describe('daily-bar fill (R18)', () => {
 
     it('remembers why a symbol failed (B48)', async () => {
         h.watched = ['VOO', 'TLT', 'XYZQ'];
-        h.fetchHistory.mockImplementation(async (s: string) => (s === 'VOO' ? { ok: false, error: 'quota' } : s === 'TLT' ? { ok: false, error: 'other' } : { ok: false, error: 'no-data' }));
+        h.fetchHistory.mockImplementation(async (s: string) => (s === 'XYZQ' ? { ok: false, error: 'quota' } : s === 'TLT' ? { ok: false, error: 'other' } : { ok: false, error: 'no-data' }));
         const r = await syncTrackedBars(NOW);
         expect(r).toMatchObject({ failed: 3, added: 0 });
-        expect(h.status.get('VOO')).toMatchObject({ lastError: 'rateLimited', lastErrorAt: NOW });
+        expect(h.status.get('XYZQ')).toMatchObject({ lastError: 'rateLimited', lastErrorAt: NOW });
         expect(h.status.get('TLT')).toMatchObject({ lastError: 'network' });
-        expect(h.status.get('XYZQ')).toMatchObject({ lastError: 'noData' });
+        expect(h.status.get('VOO')).toMatchObject({ lastError: 'noData' });
         expect(h.events.at(-1)).toMatchObject({ ok: false, failed: 3 });
+    });
+
+    it('stops the run at a 429 or a bad key instead of spending the rest of its requests (review)', async () => {
+        for (const error of ['quota', 'invalid']) {
+            resetDailyBarsState();
+            h.rows = []; h.status.clear(); h.fetchHistory.mockReset();
+            h.watched = symbolsN(6);
+            h.fetchHistory.mockImplementation(async () => ({ ok: false, error }));
+            const r = await syncTrackedBars(NOW);
+            expect(h.fetchHistory).toHaveBeenCalledTimes(1);
+            expect(r).toMatchObject({ failed: 1, remaining: 5, requests: 1 });
+        }
+    });
+
+    it('a budget refusal takes nothing from the run\'s 20 requests; concurrent runs share one (review)', async () => {
+        h.watched = symbolsN(3);
+        h.fetchHistory.mockImplementation(async () => ({ ok: false, error: 'budget' }));
+        const r = await syncTrackedBars(NOW);
+        expect(r).toMatchObject({ requests: 0, remaining: 3 });
+
+        resetDailyBarsState();
+        h.fetchHistory.mockReset();
+        h.fetchHistory.mockImplementation(async () => ok());
+        const [a, b] = await Promise.all([syncTrackedBars(NOW), syncTrackedBars(NOW)]);
+        expect(a).toBe(b);
+        expect(h.fetchHistory).toHaveBeenCalledTimes(3);
     });
 
     it('shows the reason and time, or "waiting for the next fill" in Profile (B48)', async () => {

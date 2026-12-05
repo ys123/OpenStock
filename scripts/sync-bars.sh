@@ -4,4 +4,6 @@
 # requests a run; whatever is left is filled by the next run. Same settings as ibkr-sync.sh (ENV_FILE, APP_URL).
 #
 #   0 6 * * * /mnt/nvme0n1p1/openstock/scripts/sync-bars.sh >> /mnt/nvme0n1p1/openstock/backups/sync-bars.log 2>&1
-ENDPOINT=/api/market/sync-bars NAME=sync-bars exec "$(dirname "$0")/ibkr-sync.sh"
+# Exported first: a prefix assignment on `exec` (a special built-in) is not passed on by every POSIX shell
+export ENDPOINT=/api/market/sync-bars NAME=sync-bars
+exec "$(dirname "$0")/ibkr-sync.sh"

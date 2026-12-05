@@ -1,0 +1,45 @@
+import 'server-only';
+import { connectToDatabase } from '@/database/mongoose';
+import { behaviorEventModel } from '@/database/models/behavior-event.model';
+import { fillModel } from '@/database/models/ledger.model';
+import { requireUserIdForRead } from '@/lib/better-auth/auth';
+import { blocksOf, isOffPlanFill, planBuyDates, summarize, type Block, type BlockEvent, type FocusToggle } from '@/lib/behavior';
+import { nowInNewYork } from '@/lib/nyse-calendar';
+
+export type BehaviorReview = { blocks: Block[]; summary: ReturnType<typeof summarize>; since: number | null };
+
+// A fill's time for the blocks: its trade date at the 16:00 New York close (21:00 UTC, near enough in summer too)
+const closeOf = (date: string) => Date.parse(`${date}T21:00:00Z`);
+
+// Brings off_plan_fill events up to date with the ledger, then builds the four-week blocks for the review page.
+export async function getBehaviorReview(): Promise<BehaviorReview> {
+    const userId = await requireUserIdForRead();
+    const db = await connectToDatabase();
+    const Events = behaviorEventModel(db);
+
+    const fills = await fillModel(db).find({ userId }, { effectiveDate: 1, symbol: 1, qty: 1 }).lean();
+    const dates = planBuyDates(nowInNewYork().date);
+    const off = fills.filter((f) => isOffPlanFill({ id: String(f._id), date: f.effectiveDate, symbol: f.symbol, qty: f.qty }, dates));
+    if (off.length) {
+        await Events.bulkWrite(off.map((f) => ({
+            updateOne: {
+                filter: { userId, type: 'off_plan_fill', ref: String(f._id) },
+                update: { $setOnInsert: { at: new Date(closeOf(f.effectiveDate)), date: f.effectiveDate, data: { symbol: f.symbol, qty: f.qty } } },
+                upsert: true,
+            },
+        })), { ordered: false });
+    }
+
+    const rows = await Events.find({ userId }, { type: 1, at: 1, score: 1, data: 1 }).sort({ at: 1 }).lean();
+    const toggles: FocusToggle[] = rows
+        .filter((r) => r.type === 'rule_change' && (r.data as { setting?: string })?.setting === 'focusMode')
+        .map((r) => ({ at: new Date(r.at).getTime(), on: !!(r.data as { value?: boolean }).value }));
+    const events: BlockEvent[] = rows
+        .filter((r) => r.type !== 'rule_change')
+        .map((r) => ({ at: new Date(r.at).getTime(), type: r.type as BlockEvent['type'], score: r.score ?? null }));
+    // The trial starts with the first page view or focus switch; older off-plan fills are history, not the trial
+    const starts = [...rows.filter((r) => r.type === 'page_view' || r.type === 'rule_change').map((r) => new Date(r.at).getTime())];
+    const since = starts.length ? Math.min(...starts) : null;
+    const blocks = since === null ? [] : blocksOf(events, toggles, since, Date.now());
+    return { blocks, summary: summarize(blocks), since };
+}

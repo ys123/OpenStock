@@ -6,7 +6,6 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import HtmlLang from "@/components/HtmlLang";
 import {getSession} from "@/lib/better-auth/auth";
-import ProductPreview from "@/components/landing/ProductPreview";
 import { SocialProvidersProvider } from "@/components/forms/SocialAuthButtons";
 
 const Layout = async ({ children }: { children : React.ReactNode }) => {
@@ -51,11 +50,6 @@ const Layout = async ({ children }: { children : React.ReactNode }) => {
                                 <Image src="/assets/icons/star.svg" alt={t('starAlt')} key={star} width={20} height={20} className="w-4 h-4"/>
                             ))}
                         </div>
-                    </div>
-                </div>
-                <div className="relative flex-1" aria-hidden>
-                    <div className="auth-dashboard-preview absolute top-0">
-                        <ProductPreview />
                     </div>
                 </div>
             </section>

@@ -2,12 +2,14 @@ import 'server-only';
 // Tiingo requests, with the key from Profile -> API keys (else TIINGO_API_KEY). The key travels in the
 // Authorization header and is never logged; cache entries are keyed by an 8-hex fingerprint of it.
 //
-// The free plan allows 50 requests an hour and 1,000 a day, so every answer is cached in memory and the server
-// stops itself short of both limits: Tiingo is a fallback, and a spent allowance should cost a fallback, not an error page.
+// The free plan allows 50 requests an hour and 1,000 a day. Daily bars are stored in Mongo (market_daily_bars,
+// lib/market/daily-bars.ts), so after a symbol's ten-year backfill each trading day costs one small request; the
+// server caps itself at 40 an hour and 200 a day (acceptance A4) so a bug or a restart loop can't spend the plan.
 
 import { createHash } from 'node:crypto';
 import type { DailyBar } from '@/lib/market/daily-bars';
 import { getApiKey } from '@/lib/secrets/api-keys';
+import { markFailure, markSuccess } from '@/lib/market/provider-health';
 import {
     TIINGO_URL,
     barsFromTiingo,
@@ -15,19 +17,19 @@ import {
     quotesFromTiingoIex,
     tiingoError,
     tiingoTicker,
-    tiingoTtmYield,
     type QuoteLike,
     type TiingoError,
     type TiingoPayout,
 } from '@/lib/tiingo';
 
 const FETCH_TIMEOUT_MS = 6000;
-const HOURLY_BUDGET = 45;
-const DAILY_BUDGET = 900;
+export const HOURLY_BUDGET = 40;
+export const DAILY_BUDGET = 200;
 const MAX_CACHE_ENTRIES = 500;
 
-// End-of-day rows only change once a day, after the close; an hour keeps the order calculator's "last close" fresh.
-const EOD_TTL_MS = 3600_000;
+// Bars for a symbol outside the tracked set (not held, not in the basket or a watchlist) aren't stored; they are
+// kept in memory for six hours instead.
+const EOD_TTL_MS = 6 * 3600_000;
 const IEX_TTL_MS = 10 * 60_000;
 const FAILURE_TTL_MS: Record<TiingoError | 'budget', number> = {
     invalid: 3600_000,
@@ -55,6 +57,7 @@ function takeBudget(now = Date.now()): boolean {
 
 function remember(key: string, outcome: Outcome, ttlMs: number) {
     cache.delete(key);
+    if (outcome.ok && ttlMs <= 0) return; // stored by the caller instead
     if (cache.size >= MAX_CACHE_ENTRIES) cache.delete(cache.keys().next().value!);
     cache.set(key, { outcome, until: Date.now() + (outcome.ok ? ttlMs : FAILURE_TTL_MS[outcome.error]) });
 }
@@ -71,11 +74,16 @@ async function request(apiKey: string, url: string): Promise<Outcome> {
         const error = tiingoError(res.status, body);
         if (error) {
             console.warn(`[tiingo] ${new URL(url).pathname} failed status=${res.status} error=${error}`);
+            // An unknown ticker is an answer, not an outage
+            if (error === 'no-data') markSuccess('tiingo');
+            else markFailure('tiingo', error);
             return { ok: false, error };
         }
+        markSuccess('tiingo');
         return { ok: true, body };
     } catch (e) {
         console.warn(`[tiingo] ${new URL(url).pathname} unreachable: ${e instanceof Error ? e.message : e}`);
+        markFailure('tiingo', 'unreachable');
         return { ok: false, error: 'other' };
     }
 }
@@ -103,28 +111,33 @@ async function get(path: string, params: Record<string, string>, ttlMs: number):
 
 const isoDaysAgo = (days: number, now = new Date()) => new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
 
-// Thirteen months of daily rows: covers six months of bars for the order calculator, SMA 200, and a trailing
-// year of dividends, so all three share one request per symbol per hour. The start date is rounded to the day,
-// so the cache key holds all day.
-async function getYearOfRows(symbol: string): Promise<unknown | null> {
+export type TiingoHistory = { ok: true; bars: DailyBar[] } | { ok: false; error: TiingoError | 'budget' };
+
+// Daily rows from startDate (YYYY-MM-DD) to today, oldest first, uncached: the caller stores them. One request.
+export async function fetchTiingoHistory(symbol: string, startDate: string): Promise<TiingoHistory> {
+    const ticker = tiingoTicker(symbol);
+    if (!ticker) return { ok: false, error: 'no-data' };
+    const outcome = await get(`/tiingo/daily/${encodeURIComponent(ticker)}/prices`, { startDate }, 0);
+    if (!outcome.ok) return outcome;
+    const bars = barsFromTiingo(outcome.body);
+    return bars ? { ok: true, bars } : { ok: false, error: 'other' };
+}
+
+// A year and a month of bars for a symbol that isn't stored, cached six hours (the start date is rounded to the
+// day, so the cache key holds all day). null = no key, no data or Tiingo unreachable.
+export async function getUnstoredDailyBars(symbol: string): Promise<DailyBar[] | null> {
     const ticker = tiingoTicker(symbol);
     if (!ticker) return null;
     const outcome = await get(`/tiingo/daily/${encodeURIComponent(ticker)}/prices`, { startDate: isoDaysAgo(400) }, EOD_TTL_MS);
-    return outcome.ok ? outcome.body : null;
+    const bars = outcome.ok ? barsFromTiingo(outcome.body) : null;
+    return bars?.length ? bars : null;
 }
 
-// Daily bars oldest first, for when Yahoo can't be reached. null = no key, no data or Tiingo unreachable.
-export async function getTiingoDailyBars(symbol: string, sinceDays = 400): Promise<DailyBar[] | null> {
-    const bars = barsFromTiingo(await getYearOfRows(symbol));
-    if (!bars?.length) return null;
-    const since = isoDaysAgo(sinceDays);
-    return bars.filter((b) => b.date >= since);
-}
-
-// Trailing twelve-month dividend yield in percent, from the same rows. null without a key or data.
-export async function getTiingoDividendYield(symbol: string): Promise<number | null> {
-    const rows = await getYearOfRows(symbol);
-    return rows ? tiingoTtmYield(rows) : null;
+// Requests made in the last hour and the last 24 hours, against the caps above.
+export function getTiingoUsage(now = Date.now()) {
+    const day = spent.filter((t) => t > now - 24 * 3600_000).length;
+    const hour = spent.filter((t) => t > now - 3600_000).length;
+    return { hour, day, hourlyBudget: HOURLY_BUDGET, dailyBudget: DAILY_BUDGET };
 }
 
 // Five years of ex-dates and cash amounts, newest first, for a dividend history card. The daily rows carry each

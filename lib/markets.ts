@@ -3,9 +3,8 @@
 //   - TradingView embeds: US, crypto, forex live; TSX + ASX delayed; BSE + XETRA end-of-day.
 //     NSE and TVC indices (NIFTY, FTSE, DAX, N225, HSI) are blocked in embeds; LSE, Tokyo, Hong Kong and
 //     others block only the candle chart (see CHART_BLOCKED_EXCHANGES in lib/utils.ts).
-//   - Tadawul is blocked in embeds and on Finnhub free, so Saudi tiles and tables are priced from Yahoo Finance (lib/yahoo.ts).
-//   - GPW (Warsaw) stocks, indices and charts render in embeds, but end of day only, so Polish tiles and tables use Yahoo's
-//     ~15-minute delayed quotes too.
+//   - Tadawul is blocked in embeds and on Finnhub free; GPW (Warsaw) renders end of day only. Neither has a native
+//     price source any more.
 // Adding a market = adding an entry here with symbols from an exchange that renders in embeds.
 
 import { isInternationalSymbol } from "@/lib/utils";
@@ -24,8 +23,6 @@ export type Market = {
     feed: 'Live' | 'Delayed' | 'End of day';
     // Tiles on the dashboard. `finnhub` set = native tile with our own cached quote; otherwise a TradingView quote.
     pulse: { symbol: string; label: string; finnhub?: string }[];
-    // Priced from Yahoo instead of TradingView: tiles, leaders and quotes are our own components
-    yahoo?: true;
     groups: { title: string; symbols: [symbol: string, name: string][] }[];
     heatmap?: 'stocks' | 'crypto';
     news: 'stock' | 'crypto' | 'forex';
@@ -110,7 +107,7 @@ export const MARKETS: Market[] = [
         news: 'stock',
     },
     {
-        id: 'sa', name: 'Saudi Arabia', short: 'SA', timeZone: 'Asia/Riyadh', hours: { open: hm(10), close: hm(15) }, tradingDays: [0, 1, 2, 3, 4], feed: 'Delayed', yahoo: true,
+        id: 'sa', name: 'Saudi Arabia', short: 'SA', timeZone: 'Asia/Riyadh', hours: { open: hm(10), close: hm(15) }, tradingDays: [0, 1, 2, 3, 4], feed: 'Delayed',
         pulse: [
             { symbol: 'TADAWUL:TASI', label: 'TASI' },
             { symbol: 'TADAWUL:2222', label: 'Aramco' },
@@ -125,7 +122,7 @@ export const MARKETS: Market[] = [
         news: 'stock',
     },
     {
-        id: 'pl', name: 'Poland', short: 'PL', timeZone: 'Europe/Warsaw', hours: { open: hm(9), close: hm(17) }, feed: 'Delayed', yahoo: true,
+        id: 'pl', name: 'Poland', short: 'PL', timeZone: 'Europe/Warsaw', hours: { open: hm(9), close: hm(17) }, feed: 'Delayed',
         pulse: [
             { symbol: 'GPW:WIG20', label: 'WIG20' },
             { symbol: 'GPW:WIG', label: 'WIG' },

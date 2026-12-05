@@ -1,15 +1,9 @@
-import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { getLocale, getTranslations } from "next-intl/server";
 import type { Messages } from "next-intl";
 import TradingViewWidget from "@/components/TradingViewWidget";
 import Panel from "@/components/Panel";
-import IndexPulse, { PulseSkeleton } from "@/components/IndexPulse";
-import { LocalizedDataFreshness } from "@/components/DataFreshness";
 import MarketSwitcher from "@/components/MarketSwitcher";
-import YahooQuotesTable, { YahooMovers } from "@/components/YahooQuotes";
-import TopStories, { TopStoriesSkeleton } from "@/components/TopStories";
-import { getTopStories } from "@/lib/actions/news.actions";
 import {
     CRYPTO_HEATMAP_CONFIG,
     STOCK_HEATMAP_CONFIG,
@@ -25,11 +19,7 @@ const scriptUrl = `https://s3.tradingview.com/external-embedding/embed-widget-`;
 type GroupKey = keyof Messages['Markets']['groups'];
 type FeedKey = keyof Messages['Markets']['feed'];
 
-async function Stories({ category }: { category: 'stock' | 'crypto' | 'forex' }) {
-    return <TopStories stories={await getTopStories(category).catch(() => ({ watchlist: [], market: [] }))} />;
-}
-
-// Widgets come from TradingView (live, no Finnhub quota) and render immediately; the tiles stream in.
+// Interim Overview (T1): TradingView widgets only. T4 replaces it with "this week's order".
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ market?: string }> }) {
     const { market: requested } = await searchParams;
     // Explicit choice, then the remembered one, then the market of the user's country
@@ -42,8 +32,6 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     const groups = market.groups.map((g) => ({ ...g, title: tm(`groups.${toMessageKey(g.title) as GroupKey}`) }));
     const expandLabels = { fullScreen: tw('fullScreen'), exitFullScreen: tw('exitFullScreen'), exitFullScreenHint: tw('exitFullScreenHint') };
     const open = isMarketOpen(market);
-    const native = market.pulse.some((p) => p.finnhub);
-    const pulseSub = native ? t('pulseSubFinnhub') : market.yahoo ? t('pulseSubYahoo') : t('pulseSubTradingView', { feed });
     const heatmap = market.heatmap === 'stocks'
         ? { script: 'stock-heatmap.js', config: { ...STOCK_HEATMAP_CONFIG, locale }, title: t('stockHeatmapTitle') }
         : market.heatmap === 'crypto'
@@ -61,56 +49,27 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
             <MarketSwitcher active={market.id} openIds={MARKETS.filter((m) => isMarketOpen(m)).map((m) => m.id)} />
 
-            <section className="hatch">
-                <div className="section-head">
-                    <div>
-                        <h2 className="section-title">{t('pulseTitle')}</h2>
-                        <p className="section-sub">{pulseSub}</p>
-                    </div>
-                    {native && <LocalizedDataFreshness />}
-                </div>
-                {/* Keyed so switching markets swaps the tiles instead of reusing old widgets */}
-                <Suspense key={market.id} fallback={<PulseSkeleton />}>
-                    <IndexPulse market={market} locale={locale} />
-                </Suspense>
-            </section>
-
             <div key={market.id} className="flex flex-col gap-3">
                 <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                    {market.yahoo ? (
-                        <Panel title={t('moversTitle')} sub={t('moversSub')}>
-                            <YahooMovers market={market} />
-                        </Panel>
-                    ) : (
-                        <Panel title={t('leadersTitle')} sub={t('leadersSub')}>
-                            <TradingViewWidget scriptUrl={`${scriptUrl}market-overview.js`} config={marketOverviewConfig(groups, locale)} height={560} />
-                        </Panel>
-                    )}
+                    <Panel title={t('leadersTitle')} sub={t('leadersSub')}>
+                        <TradingViewWidget scriptUrl={`${scriptUrl}market-overview.js`} config={marketOverviewConfig(groups, locale)} height={560} />
+                    </Panel>
                     {heatmap ? (
                         <Panel title={heatmap.title} sub={t('heatmapSub')}>
                             <TradingViewWidget scriptUrl={`${scriptUrl}${heatmap.script}`} config={heatmap.config} height={560} allowExpand labels={expandLabels} />
                         </Panel>
                     ) : (
                         <Panel title={t('quotesTitle')} sub={t('quotesSub', { market: name })}>
-                            {market.yahoo
-                                ? <YahooQuotesTable market={market} />
-                                : <TradingViewWidget scriptUrl={`${scriptUrl}market-quotes.js`} config={marketQuotesConfig(groups, locale)} height={560} />}
+                            <TradingViewWidget scriptUrl={`${scriptUrl}market-quotes.js`} config={marketQuotesConfig(groups, locale)} height={560} />
                         </Panel>
                     )}
                 </div>
 
-                <div className="grid gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                    {heatmap && (
-                        <Panel title={t('quotesTitle')} sub={t('quotesSub', { market: name })}>
-                            <TradingViewWidget scriptUrl={`${scriptUrl}market-quotes.js`} config={marketQuotesConfig(groups, locale)} height={560} />
-                        </Panel>
-                    )}
-                    <Panel title={t('storiesTitle')} sub={t('storiesSub', { kind: market.news })} className={heatmap ? '' : 'xl:col-span-2'}>
-                        <Suspense fallback={<TopStoriesSkeleton />}>
-                            <Stories category={market.news} />
-                        </Suspense>
+                {heatmap && (
+                    <Panel title={t('quotesTitle')} sub={t('quotesSub', { market: name })}>
+                        <TradingViewWidget scriptUrl={`${scriptUrl}market-quotes.js`} config={marketQuotesConfig(groups, locale)} height={560} />
                     </Panel>
-                </div>
+                )}
             </div>
         </>
     );

@@ -8,44 +8,21 @@ import { getCompanyProfile, getLiveQuotes, isUsEtp } from "@/lib/actions/finnhub
 import { getEtfProfile } from "@/lib/actions/fundamentals.actions";
 import { formatCompactMoney } from "@/lib/actions/fundamentals.helpers";
 import { ETF_BASKET } from "@/lib/etf/basket";
-import { formatNumber, formatPrice, formatSymbolForTradingView, isChartEmbeddable } from "@/lib/utils";
+import { formatNumber, formatPrice, formatSymbolForTradingView } from "@/lib/utils";
 import { hasFinnhubQuotes } from "@/lib/markets";
-import { symbolInfoConfig } from "@/lib/constants";
-import TradingViewWidget from "@/components/TradingViewWidget";
-import ChangePill from "@/components/ChangePill";
-import { getYahooDailyQuotes } from "@/lib/actions/yahoo.actions";
-import { isYahooSymbol } from "@/lib/yahoo";
 
-// Symbols Finnhub's free plan can't price (most non-US listings) use TradingView's quote panel instead.
-// TradingView blocks Tadawul quotes in embeds and has Warsaw only end of day, so those show a delayed Yahoo price
-// and skip TradingView's panel, which would show a second, older price for Warsaw. If Yahoo has no quote,
-// Warsaw falls back to that panel; Tadawul's is blocked either way.
-async function TradingViewHeader({ symbol }: { symbol: string }) {
-    const yahooPriced = isYahooSymbol(symbol);
-    const [isInWatchlist, yahoo, t, locale] = await Promise.all([
-        isStockInWatchlist(symbol),
-        yahooPriced ? getYahooDailyQuotes([symbol]) : null,
-        getTranslations('StockHeader'),
-        getLocale(),
-    ]);
-    const quote = yahoo?.[symbol];
+// Symbols Finnhub's free plan can't price (non-US listings): the symbol and its exchange, with no price. The only
+// TradingView embed left on the page is the chart below.
+async function UnpricedHeader({ symbol }: { symbol: string }) {
+    const [isInWatchlist, t] = await Promise.all([isStockInWatchlist(symbol), getTranslations('StockHeader')]);
     const tvSymbol = formatSymbolForTradingView(symbol);
-    const hidePanel = quote || (yahooPriced && !isChartEmbeddable(tvSymbol));
     return (
         <section className="hatch">
             <div className="card flex flex-wrap items-center justify-between gap-4 p-4">
                 <div className="min-w-0">
                     <h1 className="mono truncate text-xl font-bold tracking-[-0.02em]">{symbol}</h1>
-                    <p className="text-[12.5px] text-faint">
-                        {[tvSymbol.split(':')[0], quote?.name, yahooPriced ? t('quoteViaYahoo') : t('quoteViaTradingView')].filter(Boolean).join(' · ')}
-                    </p>
+                    <p className="text-[12.5px] text-faint">{[tvSymbol.split(':')[0], t('noQuote')].join(' · ')}</p>
                 </div>
-                {quote && (
-                    <div className="flex items-center gap-3">
-                        <p className="num text-2xl font-bold tracking-[-0.03em]">{formatPrice(quote.price, quote.currency)}</p>
-                        <ChangePill value={quote.changePercent} />
-                    </div>
-                )}
                 <div className="flex flex-wrap items-center gap-2">
                     <WatchlistButton symbol={symbol} company={symbol} isInWatchlist={isInWatchlist} />
                     <span className="pill h-9 px-3" title={t('alertsHint')}>
@@ -53,11 +30,6 @@ async function TradingViewHeader({ symbol }: { symbol: string }) {
                     </span>
                 </div>
             </div>
-            {!hidePanel && (
-                <div className="card mt-[3px] p-1">
-                    <TradingViewWidget scriptUrl="https://s3.tradingview.com/external-embedding/embed-widget-symbol-info.js" config={symbolInfoConfig(tvSymbol, locale)} height={180} />
-                </div>
-            )}
         </section>
     );
 }
@@ -70,7 +42,7 @@ async function getFundNetAssets(symbol: string): Promise<number | null> {
 }
 
 export default async function StockHeader({ symbol }: { symbol: string }) {
-    if (!hasFinnhubQuotes(symbol)) return <TradingViewHeader symbol={symbol} />;
+    if (!hasFinnhubQuotes(symbol)) return <UnpricedHeader symbol={symbol} />;
 
     const [isInWatchlist, quotes, profile, t] = await Promise.all([
         isStockInWatchlist(symbol),

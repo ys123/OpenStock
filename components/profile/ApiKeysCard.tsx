@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { Coins, Gauge, Landmark, LineChart, Newspaper, Sheet, TriangleAlert, Waypoints } from 'lucide-react';
+import { Coins, LineChart, TriangleAlert, Waypoints } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import {
@@ -17,12 +17,8 @@ import {
 } from '@/lib/actions/api-keys.actions';
 
 const PROVIDERS = {
-    adanos: { name: 'Adanos', purposeKey: 'purposeAdanos', icon: Gauge },
-    alphai: { name: 'AlphAI', purposeKey: 'purposeAlphai', icon: Newspaper },
-    twelvedata: { name: 'Twelve Data', purposeKey: 'purposeTwelvedata', icon: Sheet },
-    businessquant: { name: 'Business Quant', purposeKey: 'purposeBusinessquant', icon: Landmark },
-    alphavantage: { name: 'Alpha Vantage', purposeKey: 'purposeAlphavantage', icon: Coins },
     tiingo: { name: 'Tiingo', purposeKey: 'purposeTiingo', icon: Waypoints },
+    alphavantage: { name: 'Alpha Vantage', purposeKey: 'purposeAlphavantage', icon: Coins },
 } as const;
 
 type Mode = { provider: ApiKeyProviderStatus['provider']; action: 'save' | 'remove' } | null;

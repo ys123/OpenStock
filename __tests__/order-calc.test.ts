@@ -122,16 +122,18 @@ describe('helpers', () => {
 });
 
 import { referenceFromBars } from '@/lib/market/reference';
+import { assessFreshness } from '@/lib/market/freshness';
 describe('reference close', () => {
+    const fresh = assessFreshness('2026-12-02', new Date('2026-12-03T12:00:00Z'));
     const bars = Array.from({ length: 30 }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, '0')}`, open: 50.05, close: 50 }))
         .concat([{ date: '2026-12-01', open: 50.1, close: 50.1 }, { date: '2026-12-02', open: 50, close: 49.75 }]);
     it('skips the bar still forming during the session', () => {
         const during = new Date('2026-12-02T18:00:00Z'); // 13:00 New York
-        expect(referenceFromBars('QQQI', bars, 'yahoo', during)).toMatchObject({ date: '2026-12-01', closeCents: 5010 });
+        expect(referenceFromBars('QQQI', bars, fresh, during)).toMatchObject({ date: '2026-12-01', closeCents: 5010 });
         const after = new Date('2026-12-02T21:10:00Z');  // 16:10 New York
-        expect(referenceFromBars('QQQI', bars, 'yahoo', after)).toMatchObject({ date: '2026-12-02', closeCents: 4975 });
+        expect(referenceFromBars('QQQI', bars, fresh, after)).toMatchObject({ date: '2026-12-02', closeCents: 4975 });
     });
     it('computes the markup from the gaps', () => {
-        expect(referenceFromBars('QQQI', bars, 'yahoo', new Date('2026-12-03T12:00:00Z'))).toMatchObject({ markup: 0.003, gaps: 31 });
+        expect(referenceFromBars('QQQI', bars, fresh, new Date('2026-12-03T12:00:00Z'))).toMatchObject({ markup: 0.003, gaps: 31 });
     });
 });

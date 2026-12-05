@@ -9,11 +9,10 @@ import {
     quoteFromTiingoIex,
     quotesFromTiingoIex,
     tiingoError,
+    payoutsFromBars,
     tiingoTicker,
-    tiingoTtmYield,
 } from '@/lib/tiingo';
-import { getTiingoDailyBars, getTiingoDividends, getTiingoDividendYield, getTiingoQuotes, resetTiingoState } from '@/lib/market/tiingo';
-import { getDailyBarsWithSource } from '@/lib/market/daily-bars';
+import { fetchTiingoHistory, getTiingoDividends, getTiingoQuotes, getTiingoUsage, getUnstoredDailyBars, resetTiingoState } from '@/lib/market/tiingo';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -39,9 +38,18 @@ describe('tiingo parsers', () => {
     });
 
     it('reads daily bars oldest first with exchange dates', () => {
-        const bars = barsFromTiingo([EOD[5], EOD[4], { date: 'bad', open: 1, close: 1 }, { ...EOD[3], open: 0 }]);
-        expect(bars).toEqual([{ date: '2026-11-20', open: 53.5, close: 54 }, { date: '2026-12-03', open: 54.5, close: 55 }]);
+        const at = '2026-12-04T22:00:00.000Z';
+        const bars = barsFromTiingo([EOD[5], EOD[4], { date: 'bad', open: 1, close: 1 }, { ...EOD[3], open: 0 }], at);
+        expect(bars).toEqual([
+            { date: '2026-11-20', open: 53.5, high: 55, low: 53, close: 54, adjClose: 54, divCash: 0.5, splitFactor: 1, source: 'tiingo', fetchedAt: at },
+            { date: '2026-12-03', open: 54.5, high: 56, low: 54, close: 55, adjClose: 55, divCash: 0, splitFactor: 1, source: 'tiingo', fetchedAt: at },
+        ]);
         expect(barsFromTiingo({ detail: 'Not found.' })).toBeNull();
+    });
+
+    it('fills a missing high or low from the open and close', () => {
+        const [bar] = barsFromTiingo([{ date: '2026-12-03', open: 10, close: 11 }])!;
+        expect([bar.high, bar.low, bar.adjClose, bar.divCash, bar.splitFactor]).toEqual([11, 10, 11, 0, 1]);
     });
 
     it('lists cash distributions newest first', () => {
@@ -50,11 +58,8 @@ describe('tiingo parsers', () => {
         expect(payouts).toHaveLength(5);
     });
 
-    it('works out the trailing twelve-month yield over the last close', () => {
-        // 0.4 + 0.4 + 0.4 + 0.5 = 1.7 over 55
-        expect(tiingoTtmYield(EOD, NOW)).toBeCloseTo((1.7 / 55) * 100, 6);
-        expect(tiingoTtmYield([], NOW)).toBeNull();
-        expect(tiingoTtmYield([row('2026-12-03', 20)], NOW)).toBe(0);
+    it('lists the same distributions from stored bars', () => {
+        expect(payoutsFromBars(barsFromTiingo(EOD)!)).toEqual(payoutsFromTiingo(EOD));
     });
 
     it('turns an IEX row into the Finnhub quote shape', () => {
@@ -92,9 +97,9 @@ describe('tiingo requests', () => {
     it('sends the key in the Authorization header, never in the URL, and shares one request per symbol', async () => {
         const fetchMock = vi.mocked(fetch);
         fetchMock.mockImplementation(async () => json(EOD));
-        const [bars, yieldPct] = await Promise.all([getTiingoDailyBars('SCHD'), getTiingoDividendYield('schd')]);
-        expect(bars?.at(-1)).toEqual({ date: '2026-12-03', open: 54.5, close: 55 });
-        expect(yieldPct).toBeCloseTo((1.7 / 55) * 100, 6);
+        const [bars, again] = await Promise.all([getUnstoredDailyBars('SCHD'), getUnstoredDailyBars('schd')]);
+        expect(bars?.at(-1)?.close).toBe(55);
+        expect(again).toEqual(bars);
         expect(fetchMock).toHaveBeenCalledTimes(1);
         const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
         expect(url).toBe('https://api.tiingo.com/tiingo/daily/SCHD/prices?startDate=2025-10-30');
@@ -104,7 +109,8 @@ describe('tiingo requests', () => {
 
     it('does nothing without a key', async () => {
         h.key = '';
-        await expect(getTiingoDailyBars('SCHD')).resolves.toBeNull();
+        await expect(getUnstoredDailyBars('SCHD')).resolves.toBeNull();
+        await expect(fetchTiingoHistory('SCHD', '2016-12-01')).resolves.toEqual({ ok: false, error: 'invalid' });
         await expect(getTiingoQuotes(['SCHD'])).resolves.toEqual({});
         expect(fetch).not.toHaveBeenCalled();
     });
@@ -130,51 +136,28 @@ describe('tiingo requests', () => {
     it('remembers a failure instead of asking again', async () => {
         const fetchMock = vi.mocked(fetch);
         fetchMock.mockImplementation(async () => json({ detail: 'Invalid token.' }, 401));
-        await expect(getTiingoDailyBars('SCHD')).resolves.toBeNull();
-        await expect(getTiingoDailyBars('SCHD')).resolves.toBeNull();
+        await expect(getUnstoredDailyBars('SCHD')).resolves.toBeNull();
+        await expect(getUnstoredDailyBars('SCHD')).resolves.toBeNull();
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
-    it('stops short of the free plan\'s 50 requests an hour', async () => {
+    it('fetches a history from a start date without caching it', async () => {
+        const fetchMock = vi.mocked(fetch);
+        fetchMock.mockImplementation(async () => json(EOD));
+        const a = await fetchTiingoHistory('SCHD', '2026-11-01');
+        const b = await fetchTiingoHistory('SCHD', '2026-11-01');
+        expect(a.ok && a.bars.length).toBe(6);
+        expect(b.ok).toBe(true);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock.mock.calls[0][0]).toBe('https://api.tiingo.com/tiingo/daily/SCHD/prices?startDate=2026-11-01');
+    });
+
+    it('stops at 40 requests an hour (A4) and counts them', async () => {
         const fetchMock = vi.mocked(fetch);
         fetchMock.mockImplementation(async () => json(EOD));
         const symbols = Array.from({ length: 60 }, (_, i) => `T${i}`);
-        for (const s of symbols) await getTiingoDailyBars(s);
-        expect(fetchMock).toHaveBeenCalledTimes(45);
-    });
-});
-
-describe('getDailyBarsWithSource', () => {
-    beforeEach(async () => {
-        h.key = 'tiingo-key-1234';
-        await resetTiingoState();
-        vi.stubGlobal('fetch', vi.fn());
-    });
-    afterEach(() => vi.unstubAllGlobals());
-
-    it('uses Yahoo when it answers', async () => {
-        vi.mocked(fetch).mockImplementation(async () => json({
-            chart: { result: [{ meta: { gmtoffset: -18000 }, timestamp: [1764772200], indicators: { quote: [{ open: [27], close: [27.5] }] } }] },
-        }));
-        const result = await getDailyBarsWithSource('SCHD');
-        expect(result?.source).toBe('yahoo');
-        expect(fetch).toHaveBeenCalledTimes(1);
-    });
-
-    it('falls back to Tiingo when Yahoo is unreachable', async () => {
-        vi.mocked(fetch).mockImplementation(async (input) => {
-            const url = String(input);
-            if (url.includes('yahoo.com')) throw new TypeError('fetch failed');
-            return json([row('2026-12-02', 27), row('2026-12-03', 27.5)]);
-        });
-        const result = await getDailyBarsWithSource('SCHD', '3mo');
-        expect(result?.source).toBe('tiingo');
-        expect(result?.bars.at(-1)?.close).toBe(27.5);
-    });
-
-    it('keeps Yahoo\'s "no history" answer without asking Tiingo', async () => {
-        vi.mocked(fetch).mockImplementation(async () => new Response('', { status: 404 }));
-        await expect(getDailyBarsWithSource('ZZZZQ')).resolves.toEqual({ bars: [], source: 'yahoo' });
-        expect(fetch).toHaveBeenCalledTimes(1);
+        for (const s of symbols) await getUnstoredDailyBars(s);
+        expect(fetchMock).toHaveBeenCalledTimes(40);
+        expect(getTiingoUsage()).toMatchObject({ hour: 40, day: 40, hourlyBudget: 40, dailyBudget: 200 });
     });
 });

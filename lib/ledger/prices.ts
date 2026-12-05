@@ -1,23 +1,39 @@
 import 'server-only';
 
 import { getLiveQuotes } from '@/lib/actions/finnhub.actions';
-import { getDailyBars } from '@/lib/market/daily-bars';
+import { daysAgo, getDailyBarsResult } from '@/lib/market/daily-bars';
+import { lastCompleteIndex } from '@/lib/market/reference';
 
-export type LedgerPrices = { prices: Record<string, number | null>; delayed: string[] };
+// Holdings are valued at the last complete session's close (Tiingo, from the stored bars): the main numbers on
+// /ledger and the Overview don't move with every tick. Finnhub's live quote rides along as an intraday reference
+// only, shown in small type.
+export type LedgerPrices = {
+    prices: Record<string, number | null>;   // close used for valuation
+    asOf: Record<string, string>;            // that close's date
+    intraday: Record<string, number | null>; // Finnhub live quote, reference only
+    stale: string[];                         // symbols whose close is more than one session old
+};
 
-// Live Finnhub quotes for what the ledger holds; a symbol Finnhub can't price falls back to Yahoo's last daily
-// close, listed in `delayed` so the page can say so.
 export async function getLedgerPrices(symbols: string[]): Promise<LedgerPrices> {
-    if (!symbols.length) return { prices: {}, delayed: [] };
-    const quotes = await getLiveQuotes(symbols);
-    const delayed: string[] = [];
-    const prices = Object.fromEntries(await Promise.all(symbols.map(async (s) => {
+    if (!symbols.length) return { prices: {}, asOf: {}, intraday: {}, stale: [] };
+    const [quotes, closes] = await Promise.all([
+        getLiveQuotes(symbols).catch(() => ({} as Record<string, { c?: number }>)),
+        Promise.all(symbols.map(async (s) => {
+            const daily = await getDailyBarsResult(s, daysAgo(20));
+            const i = daily ? lastCompleteIndex(daily.bars) : -1;
+            return [s, i >= 0 ? daily!.bars[i] : null, daily?.freshness.stale ?? true] as const;
+        })),
+    ]);
+    const prices: Record<string, number | null> = {};
+    const asOf: Record<string, string> = {};
+    const intraday: Record<string, number | null> = {};
+    const stale: string[] = [];
+    for (const [s, bar, isStale] of closes) {
+        prices[s] = bar?.close ?? null;
+        if (bar) asOf[s] = bar.date;
+        if (bar && isStale) stale.push(s);
         const live = quotes[s]?.c;
-        if (live) return [s, live] as const;
-        const bars = await getDailyBars(s, '3mo');
-        const close = bars?.at(-1)?.close ?? null;
-        if (close) delayed.push(s);
-        return [s, close] as const;
-    })));
-    return { prices, delayed: delayed.sort() };
+        intraday[s] = typeof live === 'number' && live > 0 ? live : null;
+    }
+    return { prices, asOf, intraday, stale: stale.sort() };
 }

@@ -30,7 +30,7 @@ export default async function LedgerPage() {
         <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
             <div className="flex min-w-0 flex-col gap-3">
                 <Panel title={t('holdingsTitle')} sub={t('holdingsSub')}>
-                    <ValueTable value={value} delayed={prices.delayed} />
+                    <ValueTable value={value} prices={prices} />
                 </Panel>
 
                 <Panel title={t('reconcileTitle')} sub={view.statement ? t('reconcileSub', { date: view.statement.asOf }) : t('reconcileNone')}>

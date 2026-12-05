@@ -67,15 +67,14 @@
 ## 🔋 Features <a name="features"></a>
 
 **Markets**
-- A dashboard for nine markets: US, India, Germany, Canada, Australia, Saudi Arabia, Poland, Crypto and Forex, with an index pulse and top stories, plus a heatmap and market leaders, or for Saudi Arabia and Poland today's movers and a quotes table priced from Yahoo Finance.
+- A dashboard for nine markets with TradingView's heatmap, market leaders and quotes.
 - Search every exchange Finnhub covers with **⌘K**, and keep stocks open as browser-style tabs.
 
 **Stock pages**
 - TradingView candles with drawing tools (trend lines, Fibonacci, shapes, text) and fullscreen.
 - Pick indicators once (SMA, EMA, Bollinger Bands, VWAP, RSI, MACD, Stochastic, ATR) and they stay on every chart.
-- Financials, technicals, the company profile and the dividend yield.
-- Sentiment from Reddit, X, news and Polymarket (with an Adanos key, saved in Profile → API keys).
-- Recent news rated 1 to 10 for relevance, with what each story means for the stock (with an AlphAI key, saved in Profile → API keys).
+- Dividend history from Tiingo; for an ETF its holdings and fund facts, for a stock its annual income statement (Alpha Vantage).
+- No technical indicators, sentiment or scored news: nothing that points attention at short-term price moves.
 
 **Watchlist and alerts**
 - A starred watchlist of up to 50 stocks, plus up to 10 named lists of 50, saved to your account. File a stock into a list from any watchlist row or straight from search.
@@ -83,7 +82,7 @@
 
 **Accounts**
 - Email and password, plus Google and GitHub sign-in when configured; password reset and a profile page.
-- Your own Adanos and AlphAI keys in Profile → API keys, stored encrypted (see [API keys](#api-keys)).
+- Your own Tiingo and Alpha Vantage keys in Profile → API keys, stored encrypted (see [API keys](#api-keys)).
 - Rate-limited sign-in, sign-up and password reset; resetting your password signs out your other devices.
 
 **Languages and devices**
@@ -99,7 +98,6 @@ Charts come from TradingView: live for most markets, end of day for some. Quotes
 | **Community**: [openstock-ods.vercel.app](https://openstock-ods.vercel.app) | Every hour, shared by everyone | No | Free |
 | **Self-hosted** | Every hour, or every 15 seconds with `NEXT_PUBLIC_OPENSTOCK_DATA_MODE=realtime` and your own Finnhub keys | Paused (nothing checks prices) | Free |
 
-Saudi and Polish prices come from Yahoo Finance, delayed, on every deployment, because TradingView embeds block Tadawul and show Warsaw only end of day.
 
 ## ⚙️ Tech stack <a name="tech-stack"></a>
 
@@ -107,7 +105,7 @@ Saudi and Polish prices come from Yahoo Finance, delayed, on every deployment, b
 |---|---|
 | App | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui and Radix, next-intl (English, Polish, Arabic) |
 | Accounts and data | Better Auth, MongoDB with Mongoose |
-| Market data | Finnhub, TradingView widgets, Yahoo Finance (Saudi and Polish quotes), Adanos (sentiment), AlphAI (scored news) |
+| Market data | Tiingo (daily bars, dividends, live prices), Finnhub (search, profiles, quotes), Alpha Vantage (ETF holdings, financials), one TradingView price chart |
 | Email | Nodemailer (Gmail), for password reset only |
 | Hosting | Vercel; a Docker image on GitHub Container Registry for self-hosting |
 
@@ -140,10 +138,8 @@ Every variable is listed with comments in [`.env.example`](.env.example). The on
 | `NEXT_PUBLIC_OPENSTOCK_DATA_MODE` | No | `cached` (hourly, the default) or `realtime` (every 15 seconds). Fixed when the app is built: rebuild after changing it |
 | `NODEMAILER_EMAIL`, `NODEMAILER_PASSWORD` | No | Password reset emails through Gmail, with an app password. Without them, "Forgot password" is turned off |
 | `SECRETS_ENCRYPTION_KEY` | No | Encrypts the keys saved in Profile → API keys. 32 random bytes as base64: `openssl rand -base64 32`. Without it, keys can't be saved there |
-| `ADANOS_API_KEY` | No | Server-wide fallback key for the sentiment card, used when a user hasn't saved their own |
-| `ALPHAI_API_KEY` | No | Server-wide fallback key for the scored news card, used when a user hasn't saved their own |
-| `TWELVE_DATA_API_KEY`, `BUSINESS_QUANT_API_KEY`, `ALPHA_VANTAGE_API_KEY` | No | Server-wide fallback keys for the dividend yield and Financials, used when a user hasn't saved their own |
-| `TIINGO_API_KEY` | No | Server-wide Tiingo key: daily bars when Yahoo can't be reached, quotes when Finnhub can't price a US symbol, dividend yield. Free plan: 50 requests an hour. With a key, on-screen US prices also stream live from Tiingo's IEX WebSocket (one shared server-side connection, relayed to the browser as Server-Sent Events) |
+| `ALPHA_VANTAGE_API_KEY` | No | Server-wide fallback Alpha Vantage key (ETF holdings weekly, annual income statements), used when a user hasn't saved their own. Free plan: 25 requests a day |
+| `TIINGO_API_KEY` | Yes (for the order card) | Server-wide Tiingo key: the one source of daily bars and dividends, stored in MongoDB (`market_daily_bars`: ten years per tracked symbol, then one request a trading day), and quotes Finnhub can't give. Free plan: 50 requests an hour; the server caps itself at 40 an hour and 200 a day. With a key, on-screen US prices also stream live from Tiingo's IEX WebSocket (one shared server-side connection, relayed to the browser as Server-Sent Events) |
 | `TIINGO_WS_THRESHOLD` | No | Tiingo WebSocket level: `6` (default, Tiingo reference price, free accounts) or `5`/`0` (IEX trades/quotes, need IEX's data agreement on the Tiingo account) |
 | `DISABLE_SIGNUP` | No | `true` refuses new accounts (email and social). Existing accounts sign in as usual. For a private instance, set it once your own account exists |
 | `GOOGLE_CLIENT_ID` / `_SECRET`, `GITHUB_CLIENT_ID` / `_SECRET` | No | Social sign-in. Callbacks: `<BETTER_AUTH_URL>/api/auth/callback/google` and `/github` |
@@ -152,14 +148,14 @@ Every variable is listed with comments in [`.env.example`](.env.example). The on
 
 ### API keys <a name="api-keys"></a>
 
-The sentiment card (Adanos) and the scored news card (AlphAI) on stock pages need an API key. Each user enters their own in **Profile → API keys**:
+Tiingo (daily bars, dividends, live prices) and Alpha Vantage (ETF holdings, financials) need an API key. Each user can enter their own in **Profile → API keys**:
 
 - Saving or removing a key asks for your password. The key is tried once against the provider first: a key it rejects (401/403) isn't saved; if the provider can't be reached or is out of quota, the key is saved anyway and marked as unchecked.
 - Keys are encrypted with AES-256-GCM under `SECRETS_ENCRYPTION_KEY` and stored in the `user_secrets` collection (ciphertext, IV, tag and, for keys of 16+ characters, the last four characters). The key itself is never stored, logged or sent back to the browser, and is put in a URL only for Alpha Vantage, which accepts it nowhere else (that URL is never logged).
-- A card uses your own key first, then the server's `ADANOS_API_KEY` / `ALPHAI_API_KEY` from `.env`, and stays hidden when neither is set.
+- Your own key is used first, then the server's `TIINGO_API_KEY` / `ALPHA_VANTAGE_API_KEY` from `.env`.
 - Changing `SECRETS_ENCRYPTION_KEY` makes saved keys unreadable; Profile says so and the keys have to be entered again.
 - Finnhub (market data) stays a server key in `.env`; Profile only shows whether it's configured.
-- Twelve Data and Alpha Vantage fill in the dividend yield when Finnhub has none (ETFs such as SCHD) and replace TradingView's Financials widget with an annual income statement. Order: Finnhub, then Twelve Data, then Alpha Vantage. Twelve Data's `/statistics` and `/income_statement` need its Pro plan; on a free key it's skipped. Alpha Vantage's free key works (25 requests a day): each symbol is asked once a day, and a dividend yield there is the dividends paid in the last 12 months over today's price.
+- Alpha Vantage has two jobs: an ETF's holdings (`ETF_PROFILE`, cached a week) and a stock's annual income statement (cached a day).
 - Over plain HTTP the card still saves keys but warns that they cross your network unencrypted.
 
 ## 🐳 Self-hosting <a name="self-hosting"></a>
@@ -227,7 +223,7 @@ app/
 components/       shell/ (sidebar, tabs), stocks/, watchlist/, profile/, forms/, ui/ (shadcn)
 database/         MongoDB connection and models (watchlist, named lists, alert, user secret)
 lib/
-  actions/        server actions: auth, profile, API keys, watchlist, named lists, alerts, Finnhub, Yahoo, sentiment, scored news
+  actions/        server actions: auth, profile, API keys, watchlist, named lists, alerts, Finnhub, dividends, fundamentals, ledger
   better-auth/    auth setup (connects to MongoDB on first use, so builds need no database)
   secrets/        encryption of saved API keys, and picking the key a card uses
   nodemailer/     the password reset email
@@ -242,10 +238,9 @@ __tests__/        Vitest tests
 ## 📡 How it works <a name="data--integrations"></a>
 
 - **Finnhub**: search, quotes, company profiles and news. Responses are cached and shared (for an hour, or 15 seconds in realtime mode), with timeouts and a key pool, so a slow upstream never hangs a page.
-- **TradingView**: the chart, heatmap, financials, technicals and profile widgets.
-- **Yahoo Finance**: delayed quotes for Saudi Arabia and Poland on the dashboard, stock pages and watchlist.
-- **Adanos** (optional): the sentiment card, with the user's key from Profile or the server's.
-- **AlphAI** (optional): the scored news card, with the user's key from Profile or the server's.
+- **Tiingo**: daily bars and dividends, stored in MongoDB (`market_daily_bars`), and live prices over its IEX WebSocket.
+- **Alpha Vantage**: ETF holdings and annual income statements.
+- **TradingView**: the price chart on stock pages.
 - **Better Auth with MongoDB**: accounts and sessions. Pages and server actions check the session on the server; the middleware only redirects signed-out visitors.
 - **Email**: Nodemailer (Gmail) sends only the password reset email. There are no background jobs: no welcome email, no digest, and price alerts are paused.
 
@@ -257,8 +252,8 @@ __tests__/        Vitest tests
 | Crypto (Binance pairs) | Live | Yes |
 | Forex | Live | No |
 | 🇨🇦 Canada, 🇦🇺 Australia | Delayed | No |
-| 🇸🇦 Saudi Arabia (Tadawul) | Blocked; delayed Yahoo Finance quotes instead | No |
-| 🇵🇱 Poland (GPW Warsaw) | End of day; delayed Yahoo Finance quotes on the dashboard | No |
+| 🇸🇦 Saudi Arabia (Tadawul) | Blocked | No |
+| 🇵🇱 Poland (GPW Warsaw) | End of day | No |
 | 🇮🇳 India (BSE; `.NS` symbols chart on BSE), 🇩🇪 Germany | End of day | No |
 | London, Tokyo, Hong Kong, Korea and others | Candles blocked; financials, technicals and profile work | No |
 
@@ -391,8 +386,7 @@ Because the future belongs to those who build it openly.
 ## 🙏 Acknowledgements <a name="acknowledgements"></a>
 
 - [Finnhub](https://finnhub.io) for accessible market data, and [TradingView](https://www.tradingview.com) for embeddable charts and widgets
-- [Adanos](https://adanos.org) for sentiment data
-- [AlphAI](https://alphai.io) for scored financial news
+- [Tiingo](https://www.tiingo.com) for daily bars, dividends and live prices, and [Alpha Vantage](https://www.alphavantage.co) for ETF holdings
 - shadcn/ui, Radix UI, Tailwind CSS and the Next.js community
 - [Better Auth](https://www.better-auth.com) for simple, secure authentication
 - [Adrian Hajdin (JavaScript Mastery)](https://github.com/adrianhajdin), whose [Stock Market App tutorial](https://www.youtube.com/watch?v=gu4pafNCXng) was where OpenStock started

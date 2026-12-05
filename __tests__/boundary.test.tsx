@@ -4,14 +4,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { NextIntlClientProvider } from 'next-intl';
 
-const h = vi.hoisted(() => ({ updates: [] as unknown[], events: [] as Record<string, unknown>[] }));
+const h = vi.hoisted(() => ({ updates: [] as unknown[], events: [] as Record<string, unknown>[], stored: {} as Record<string, string> }));
 vi.mock('@/lib/better-auth/auth', () => ({ requireUserId: async () => 'u1', requireUserIdForRead: async () => 'u1' }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/database/mongoose', () => ({ connectToDatabase: async () => ({}) }));
 vi.mock('@/database/models/order-settings.model', () => ({ orderSettingsModel: () => ({ updateOne: async (...a: unknown[]) => { h.updates.push(a); } }) }));
 vi.mock('@/database/models/behavior-event.model', () => ({ behaviorEventModel: () => ({ create: async (r: Record<string, unknown>) => { h.events.push(r); } }) }));
 vi.mock('@/lib/plan-schedule', () => ({ readPlanSchedule: async () => ({ funding: [], closed: new Set() }) }));
-vi.mock('@/lib/boundary-store', () => ({ readBoundaryChoices: async () => ({}) }));
+vi.mock('@/lib/boundary-store', () => ({ readBoundaryChoices: async () => ({ ...h.stored }) }));
+vi.mock('@/lib/rate-limit', () => ({ isRateLimited: async () => false }));
 
 import { boundaryWeek, buyDates, currentCycle } from '@/lib/nyse-calendar';
 import { boundaryLocked, boundaryOf, boundaryWeeks, orderCycle, withMerges, type BoundaryChoices } from '@/lib/boundary';
@@ -26,7 +27,7 @@ const none = new Set<string>();
 const month: Record<string, number> = { '2027-01': 500_00, '2027-02': 400_00 };
 const planFor = (key: string, dates: string[]) => monthlyPlan(month[key] ?? 0, dates, 0);
 const merged: BoundaryChoices = { '2027-02-08': 'merge' };
-afterEach(() => { vi.useRealTimers(); h.updates = []; h.events = []; });
+afterEach(() => { vi.useRealTimers(); h.updates = []; h.events = []; h.stored = {}; });
 
 describe('boundary weeks (R17)', () => {
     it('finds the weeks where a cycle\'s last buy and the next d1 meet, with the 8th as funding day (B43)', () => {
@@ -99,6 +100,10 @@ describe('boundary weeks (R17)', () => {
         await expect(setBoundaryChoice('2027-02-09', 'merge')).resolves.toEqual({ ok: false, error: 'notBoundary' });
         await expect(setBoundaryChoice('2027-01-25', 'merge')).resolves.toEqual({ ok: false, error: 'notBoundary' });
         await expect(setBoundaryChoice('2027-02-08', 'later' as never)).resolves.toEqual({ ok: false, error: 'invalid' });
+        // the same choice again writes nothing and records no second event (review)
+        h.stored = { '2027-02-08': 'merge' };
+        await expect(setBoundaryChoice('2027-02-08', 'merge')).resolves.toEqual({ ok: true });
+        expect(h.updates).toHaveLength(1);
         vi.setSystemTime(new Date('2027-02-08T14:31:00Z'));
         await expect(setBoundaryChoice('2027-02-08', 'split')).resolves.toEqual({ ok: false, error: 'locked' });
         expect(h.events).toHaveLength(1);

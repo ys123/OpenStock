@@ -69,7 +69,14 @@ export function withMerges(
     funding: FundingSchedule,
     choices: BoundaryChoices,
 ): (key: string, dates: string[]) => Record<string, BoundaryBuy> {
+    // Nothing merged (the default): the plan as it was, without the calendar work below
+    if (!Object.values(choices).includes('merge')) return planFor;
+    // The month calendar asks for the same cycle once per day cell: work it out once per cycle
+    const memo = new Map<string, Record<string, BoundaryBuy>>();
     return (k, dates) => {
+        const id = `${k}:${dates.join(',')}`;
+        const hit = memo.get(id);
+        if (hit) return hit;
         const plan: Record<string, BoundaryBuy> = { ...planFor(k, dates) };
         const last = dates.at(-1);
         const out = last ? boundaryOf(last, closed, funding) : null;
@@ -80,6 +87,7 @@ export function withMerges(
             const carried = planFor(inn.lastCycle.key, inn.lastCycle.dates)[inn.last];
             if (carried) plan[d1] = { ...plan[d1], amount: plan[d1].amount + carried.amount, from: inn.last };
         }
+        memo.set(id, plan);
         return plan;
     };
 }

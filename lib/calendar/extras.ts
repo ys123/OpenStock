@@ -8,6 +8,7 @@ import { basketAt } from '@/lib/policy';
 import { readPolicyVersions } from '@/lib/policy-store';
 import type { EventType } from '@/lib/events/types';
 import { cycleOfDate } from '@/lib/nyse-calendar';
+import { boundaryOf } from '@/lib/boundary';
 import { readPlanSchedule } from '@/lib/plan-schedule';
 
 /**
@@ -33,6 +34,11 @@ export async function readCalendarExtras(userId: string, from: string, to: strin
     const out: CalendarExtras = { ex: {}, events: {}, filled: {} };
     for (const b of bars) (out.ex[b.date] ??= []).push(b.symbol);
     for (const e of events) (out.events[e.date] ??= []).push({ type: e.type as EventType, symbol: e.symbol, quote: e.quote, url: e.url });
-    for (const d of past) out.filled[d] = fills.some((f) => f.effectiveDate >= d && f.effectiveDate < buyWeekEnd(d));
+    for (const d of past) {
+        // In a boundary week (R17) the last buy's window ends at d1, so a fill made for d1 does not tick both days
+        const b = boundaryOf(d, schedule.closed, schedule.funding);
+        const end = b && b.last === d ? b.d1 : buyWeekEnd(d);
+        out.filled[d] = fills.some((f) => f.effectiveDate >= d && f.effectiveDate < end);
+    }
     return out;
 }

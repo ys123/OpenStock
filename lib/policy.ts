@@ -53,6 +53,13 @@ export const basketOf = (s: Pick<PolicySettings, 'etfTargets'>): string[] => s.e
 const LEGACY_PLACEHOLDER = 'DIVO:2000,JEPI:2000,JEPQ:2000,QQQI:2000,SCHD:2000';
 export const isLegacyPlaceholder = (t: EtfTarget[]) => targetsKey(t) === LEGACY_PLACEHOLDER;
 
+/** R14: true when the version in force at `now` holds the placeholder and `next` replaces it. The placeholder was
+ *  never a rule the user set, so replacing it skips the cooling-off period (this once). */
+export function leavesPlaceholder(versions: PolicyVersion[], now: Date, next: Pick<PolicySettings, 'etfTargets'>): boolean {
+    const current = policyAt(versions, now).current;
+    return !!current && isLegacyPlaceholder(current.settings.etfTargets) && !isLegacyPlaceholder(next.etfTargets);
+}
+
 /** Fills in fields an older stored version did not have (R1). History is read this way, never rewritten. */
 export function withDefaults(stored: Partial<PolicySettings> & Pick<PolicySettings, 'symbol' | 'orderType' | 'shares' | 'coolingDays'>): PolicySettings {
     return {
@@ -189,8 +196,9 @@ export const basketAt = (versions: PolicyVersion[], at: Date): string[] => baske
 
 /** When a change made at `now` takes effect: after the cooling-off period of the policy in force. The very first
  *  version takes effect at once, since there are no old rules to keep. */
-export function effectiveAtFor(versions: PolicyVersion[], now: Date): Date {
+export function effectiveAtFor(versions: PolicyVersion[], now: Date, next?: Pick<PolicySettings, 'etfTargets'>): Date {
     if (!versions.length) return now;
+    if (next && leavesPlaceholder(versions, now, next)) return now;
     const { current } = policyAt(versions, now);
     const days = current?.settings.coolingDays ?? DEFAULT_COOLING_DAYS;
     return new Date(now.getTime() + days * DAY_MS);
@@ -201,6 +209,8 @@ export function effectiveAtFor(versions: PolicyVersion[], now: Date): Date {
  * targets in force; with one ETF, or nothing held yet, the policy's symbol. The user can still switch by hand.
  */
 export function defaultSymbol(settings: PolicySettings, rows: Allocation[]): string {
+    // R14: the placeholder is read as one ETF, so it can't pick JEPQ or DIVO just because only QQQI is held
+    if (isLegacyPlaceholder(settings.etfTargets)) return settings.symbol || DEFAULT_POLICY.symbol;
     const basket = basketOf(settings);
     if (basket.length > 1 && rows.some((r) => r.currentWeight !== null)) {
         const top = rows.find((r) => basket.includes(r.symbol));
@@ -211,6 +221,7 @@ export function defaultSymbol(settings: PolicySettings, rows: Allocation[]): str
 
 /** The "most underweight" line on the order card: only with several ETFs, and only for one below its target. */
 export function underweightHint(settings: PolicySettings, rows: Allocation[]): Allocation | null {
+    if (isLegacyPlaceholder(settings.etfTargets)) return null;
     const basket = basketOf(settings);
     if (basket.length < 2) return null;
     return rows.find((r) => basket.includes(r.symbol) && r.gap !== null && r.gap > 0) ?? null;

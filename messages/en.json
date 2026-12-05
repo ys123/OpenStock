@@ -892,7 +892,8 @@
       "singleStockLimit": "The single-stock limit must be 1% to 50%",
       "etfTargets": "Each ETF once, at most 10, with target weights adding up to 100%",
       "notEtf": "{symbol} is not a US-listed ETF",
-      "noBars": "Tiingo has no daily bars for {symbol}"
+      "noBars": "Tiingo has no daily bars for {symbol}",
+      "rateLimited": "Too many ETF checks: try again in a few minutes"
     },
     "summaryMore": "stock limit {limit}% of IBKR · targets {targets}",
     "singleStockLimit": "Single-stock limit",

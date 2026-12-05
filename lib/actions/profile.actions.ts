@@ -10,7 +10,7 @@ export type ProfileInput = { name: string };
 // Every call acts on the signed-in user's own session; nothing here takes a user id from the client.
 export async function updateProfile(input: ProfileInput) {
     const t = await getTranslations('Errors');
-    const name = input.name.trim();
+    const name = typeof input?.name === 'string' ? input.name.trim() : '';
     if (name.length < 2 || name.length > 80) return { success: false, error: t('nameLength') };
 
     try {

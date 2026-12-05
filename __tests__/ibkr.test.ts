@@ -66,6 +66,25 @@ describe('Flex XML parser (B22, B23)', () => {
         expect(flexDate('2026-12-03, 10:15:00')).toBe('2026-12-03');
         expect(flexDate('')).toBe('');
     });
+
+    it("reads a '>' inside a quoted value, single quotes, and leaves a bad character reference alone", () => {
+        const xml = `<FlexQueryResponse><FlexStatements><FlexStatement accountId="U1" toDate="20261207"><Trades>
+            <Trade tradeID='9001' symbol="SPY" description="S&amp;P 500 &gt; ETF a>b" tradeDate="20261202" quantity="2" tradePrice="600" netCash="-1200" currency="USD" buySell="BUY" levelOfDetail="EXECUTION"/>
+            </Trades><CashTransactions>
+            <CashTransaction transactionID="9002" type="Dividends" symbol="SPY" amount="1.5" currency="USD" dateTime="20261203" description="bad &#99999999; ref" levelOfDetail="DETAIL"/>
+            </CashTransactions></FlexStatement></FlexStatements></FlexQueryResponse>`;
+        const r = parseFlexXml(xml);
+        if (!r.ok) throw new Error('parse failed');
+        expect(r.rows.find((x) => x.sourceRef === 'ibkr:trade:9001')).toMatchObject({ symbol: 'SPY', qty: 2, amountCents: -120000, description: 'S&P 500 > ETF a>b' });
+        expect(r.rows.find((x) => x.sourceRef === 'ibkr:cash:9002')).toMatchObject({ amountCents: 150, description: 'bad &#99999999; ref' });
+    });
+
+    it('stays fast on a large malformed file', () => {
+        const xml = `<FlexQueryResponse><FlexStatement accountId="U1"><Trade${' a="1"'.repeat(200_000)} b`;
+        const t0 = performance.now();
+        expect(parseFlexXml(xml).ok).toBe(true);
+        expect(performance.now() - t0).toBeLessThan(2_000);
+    });
 });
 
 // A fake IBKR: scripted answers, recorded URLs and sleeps, a clock that advances with each sleep

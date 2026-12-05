@@ -892,7 +892,8 @@
       "singleStockLimit": "يجب أن يكون حد السهم الواحد بين 1% و50%",
       "etfTargets": "كل صندوق مرة واحدة، 10 كحد أقصى، ومجموع الأوزان المستهدفة 100%",
       "notEtf": "{symbol} ليس صندوق ETF مدرجًا في الولايات المتحدة",
-      "noBars": "لا تتوفر لدى Tiingo بيانات يومية لـ {symbol}"
+      "noBars": "لا تتوفر لدى Tiingo بيانات يومية لـ {symbol}",
+      "rateLimited": "عدد كبير جدًا من عمليات التحقق من ETF: حاول بعد بضع دقائق"
     },
     "summaryMore": "حد السهم {limit}% من IBKR · الأهداف {targets}",
     "singleStockLimit": "حد السهم الواحد",

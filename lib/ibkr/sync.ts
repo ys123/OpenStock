@@ -95,8 +95,20 @@ export async function runIbkrSync(userId: string, upload?: { fileName: string; x
     }
 }
 
-/** The daily pull for every user with a saved connection, one after the other (IBKR limits requests per token). */
-export async function syncAllIbkr(): Promise<{ users: number; synced: number; added: number; errors: string[] }> {
+type SyncAllResult = { users: number; synced: number; added: number; errors: string[] };
+let running: Promise<SyncAllResult> | null = null;
+
+/**
+ * The daily pull for every user with a saved connection, one after the other (IBKR limits requests per token). A call
+ * that arrives while a pull is running (a cron retry, two crontab lines) waits for that one instead of starting a
+ * second: two at once would spend IBKR's ten requests a minute twice and race on the same rows.
+ */
+export function syncAllIbkr(): Promise<SyncAllResult> {
+    running ??= syncAllOnce().finally(() => { running = null; });
+    return running;
+}
+
+async function syncAllOnce(): Promise<SyncAllResult> {
     const db = await connectToDatabase();
     const users = await ibkrConnectionModel(db).distinct('userId') as string[];
     const out = { users: users.length, synced: 0, added: 0, errors: [] as string[] };

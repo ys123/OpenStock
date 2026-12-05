@@ -168,9 +168,7 @@ export function policyAt(versions: PolicyVersion[], now: Date): { current: Polic
     return { current, pending };
 }
 
-/** When a change made at `now` takes effect: after the cooling-off period of the policy in force. The very first
- *  version takes effect at once, since there are no old rules to keep. */
-export type EtfCheck = { ok: true; symbol: string } | { ok: false; symbol: string; error: 'notEtf' | 'noBars' };
+export type EtfCheck = { ok: true; symbol: string } | { ok: false; symbol: string; error: 'notEtf' | 'noBars' | 'rateLimited' };
 
 /** Whether a symbol may join the basket: a US exchange-traded product with daily bars (R7). */
 export async function checkBasketSymbol(raw: string, deps: { isEtp(symbol: string): Promise<boolean>; hasBars(symbol: string): Promise<boolean> }): Promise<EtfCheck> {
@@ -189,6 +187,8 @@ export function newBasketSymbols(versions: PolicyVersion[], next: PolicySettings
 /** The ETF basket in force at `at`: what the plan bought then (the off-plan check of a past fill uses this). */
 export const basketAt = (versions: PolicyVersion[], at: Date): string[] => basketOf(settingsInForce(policyAt(versions, at).current));
 
+/** When a change made at `now` takes effect: after the cooling-off period of the policy in force. The very first
+ *  version takes effect at once, since there are no old rules to keep. */
 export function effectiveAtFor(versions: PolicyVersion[], now: Date): Date {
     if (!versions.length) return now;
     const { current } = policyAt(versions, now);

@@ -1,0 +1,12 @@
+Excerpt of Nasdaq press release "Annual Changes to the Nasdaq-100 Index®", Dec. 12, 2025
+https://www.nasdaq.com/press-release/annual-changes-nasdaq-100-indexr-2025-12-13
+The dateline, the two list introductions and each "Company (Nasdaq: TICKER)" item are the release's wording; the
+items are joined here with commas and a final "and", the release's own joining words were not copied.
+
+Annual Changes to the Nasdaq-100 Index®
+
+NEW YORK, Dec. 12, 2025 (GLOBE NEWSWIRE) -- Nasdaq (Nasdaq: NDAQ) today announced the results of the annual reconstitution of the Nasdaq-100 Index® (NDX®), which will become effective prior to market open on Monday, December 22, 2025.
+
+The following six companies will be added to the Index: Alnylam Pharmaceuticals, Inc. (Nasdaq: ALNY), Ferrovial SE (Nasdaq: FER), Insmed Incorporated (Nasdaq: INSM), Monolithic Power Systems, Inc. (Nasdaq: MPWR), Seagate Technology Holdings plc (Nasdaq: STX), and Western Digital Corp. (Nasdaq: WDC).
+
+As a result of the reconstitution, the following six companies will be removed from the Index: Biogen Inc. (Nasdaq: BIIB), CDW Corporation (Nasdaq: CDW), GlobalFoundries Inc. (Nasdaq: GFS), Lululemon Athletica Inc. (Nasdaq: LULU), ON Semiconductor Corporation (Nasdaq: ON), and The Trade Desk, Inc. (Nasdaq: TTD).

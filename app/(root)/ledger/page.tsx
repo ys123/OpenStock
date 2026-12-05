@@ -6,6 +6,8 @@ import ManualEntryForm from '@/components/ledger/ManualEntryForm';
 import EntryList from '@/components/ledger/EntryList';
 import ValueTable from '@/components/ledger/ValueTable';
 import EntryAuditCard from '@/components/ledger/EntryAuditCard';
+import PendingEventsCard from '@/components/ledger/PendingEventsCard';
+import { getPendingEvents } from '@/lib/actions/events.actions';
 import { getEntryAudit } from '@/lib/market/entry-audit';
 import { getLedger } from '@/lib/actions/ledger.actions';
 import { ETF_BASKET } from '@/lib/etf/basket';
@@ -27,7 +29,7 @@ export default async function LedgerPage() {
     const r = view.reconcile;
     const held = symbols.filter((s) => view.holdings.positions[s] !== 0);
     const fills = view.entries.flatMap((e) => (e.kind === 'fill' ? [{ date: e.effectiveDate, symbol: e.symbol, price: e.price, qty: e.qty }] : []));
-    const [prices, dividends, audit] = await Promise.all([getLedgerPrices(symbols), getDividendSnapshots(held).catch(() => ({})), getEntryAudit(fills)]);
+    const [prices, dividends, audit, pendingEvents] = await Promise.all([getLedgerPrices(symbols), getDividendSnapshots(held).catch(() => ({})), getEntryAudit(fills), getPendingEvents()]);
     const value = valueLedger(view.entries, prices.prices);
     // Next ex-date per holding, from the stored Tiingo history (estimated from the usual gap unless already listed)
     const nextEx = Object.fromEntries(held.map((s) => {
@@ -70,6 +72,9 @@ export default async function LedgerPage() {
             </div>
 
             <div className="flex min-w-0 flex-col gap-3">
+                <Panel title={t('pendingEventsTitle')} sub={t('pendingEventsSub', { count: pendingEvents.length })}>
+                    <PendingEventsCard events={pendingEvents} />
+                </Panel>
                 <Panel
                     title={t('importTitle')}
                     sub={view.lastImport ? t('lastImport', { time: when(view.lastImport.at), added: view.lastImport.added, skipped: view.lastImport.skipped }) : t('neverImported')}

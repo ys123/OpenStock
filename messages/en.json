@@ -162,7 +162,8 @@
     "brokerConnectionSub": "Where account and price data come from, and when they last arrived",
     "focusTitle": "Focus mode",
     "policyTitle": "Investment policy",
-    "policySub": "The weekly plan's rules, versioned, with a cooling-off period"
+    "policySub": "The weekly plan's rules, versioned, with a cooling-off period",
+    "secEmailTitle": "SEC contact email"
   },
   "LedgerPage": {
     "metaTitle": "Ledger",
@@ -268,7 +269,9 @@
       "diff21": "Worst dip in 21 sessions, yours − random",
       "note": "Negative means your buy was followed by a deeper dip than the week's average day. The verdict uses 21 sessions and needs t ≤ −2.",
       "pending": "{count, plural, one {# buy is} other {# buys are}} not counted yet (under 21 sessions old, or no stored bars)."
-    }
+    },
+    "pendingEventsTitle": "Pending events",
+    "pendingEventsSub": "{count, plural, =0 {Nothing to confirm} one {# proposal, with its source sentence} other {# proposals, each with its source sentence}}"
   },
   "Calculator": {
     "metaTitle": "Calculator",
@@ -879,5 +882,32 @@
     "singleStockLimit": "Single-stock limit",
     "etfTargets": "Target weights",
     "weightSum": "total {sum}% (must be 100%)"
+  },
+  "PendingEvents": {
+    "none": "No proposed events. Proposals appear here with the sentence they came from; only the ones you confirm go into the events calendar.",
+    "confirm": "Confirm",
+    "reject": "Reject",
+    "confirmed": "Added to the events calendar",
+    "rejected": "Rejected. It will not be proposed again.",
+    "failed": "Could not save that decision",
+    "source": "Source",
+    "types": {
+      "lockup_expiry": "Lock-up ends",
+      "form144": "Form 144 (proposed sale)",
+      "form4": "Form 4 (insider trade)",
+      "index_add": "Added to index",
+      "index_remove": "Removed from index",
+      "earnings": "Earnings"
+    }
+  },
+  "SecEmail": {
+    "help": "SEC asks every automated EDGAR client to name a contact. Event collection sends this address to sec.gov in the User-Agent header and makes no SEC requests without it.",
+    "label": "SEC contact email",
+    "placeholder": "you@example.com",
+    "save": "Save",
+    "saved": "Saved",
+    "cleared": "Cleared. No SEC requests will be made.",
+    "invalid": "That is not an email address",
+    "failed": "Could not save"
   }
 }

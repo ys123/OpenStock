@@ -1001,5 +1001,14 @@
       "bad-date": "Enter the token's expiry date",
       "tooLarge": "File too large (max 8 MB)"
     }
+  },
+  "Calendar": {
+    "filled": "Filled",
+    "missed": "Not filled",
+    "exDiv": "Ex-dividend: {symbols}",
+    "legendBuy": "Buy",
+    "legendEvent": "Event",
+    "legendEx": "Ex-dividend",
+    "legendClosed": "Closed"
   }
 }

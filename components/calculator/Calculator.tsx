@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Copy, RefreshCw } from 'lucide-react';
+import { Copy, RefreshCw } from 'lucide-react';
 import { fetchAllocation, fetchBaseRates, fetchExposure, fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
 import type { AllocationView } from '@/lib/market/allocation';
 import { getRegretPrompt, recordRegret, type RegretPrompt } from '@/lib/actions/behavior.actions';
@@ -16,11 +16,13 @@ import type { Reference } from '@/lib/market/reference';
 import type { BaseRates } from '@/lib/base-rates';
 import type { ExposureView } from '@/lib/market/exposure';
 import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
-import { addDays, currentCycle, cycleOfDate, dayOfWeek, fundingDayFor, holidayOn, isTradingDay, nowInNewYork, shiftMonth, ymd, type Cycle, type FundingSchedule } from '@/lib/nyse-calendar';
+import { currentCycle, dayOfWeek, fundingDayFor, holidayOn, isTradingDay, nowInNewYork, ymd, type Cycle, type FundingSchedule } from '@/lib/nyse-calendar';
 import { cn } from '@/lib/utils';
 import { getOrderGuide, getOrderSettings, markOrderPlaced, saveOrderSettings, type OrderGuide } from '@/lib/actions/order-settings.actions';
 import { DEFAULT_ORDER_SETTINGS, hasUserInput, marketOpenAt, sanitizeOrderSettings, SYMBOL_RE, type OrderSettings } from '@/lib/order-settings';
 import { DEFAULT_POLICY, basketOf, defaultSymbol, underweightHint } from '@/lib/policy';
+import { buyInfoFor } from '@/lib/calendar/month';
+import MonthCalendar from '@/components/calendar/MonthCalendar';
 
 // The weekly order card (requirements §3.6, §9 "下单卡的界面要求"). The first screen is this week's order with
 // Symbol / Quantity / Limit as copy buttons; the only number typed in is this month's amount. Everything else is
@@ -269,18 +271,8 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
         setSymInput('');
     };
 
-    // ---- calendar ----
-    const [cal, setCal] = useState<[number, number] | null>(null);
-    const [sel, setSel] = useState<string | null>(null);
-    const [cy, cm] = cal ?? (next ? [Number(next.slice(0, 4)), Number(next.slice(5, 7))] : today ? [Number(today.slice(0, 4)), Number(today.slice(5, 7))] : [2026, 12]);
-    const buyInfo = (s: string) => {
-        const c = cycleOfDate(s, closed, funding ?? undefined);
-        if (!c) return null;
-        const p = planFor(c.key, c.dates)[s];
-        const o = st.over[s] ? cents(st.over[s]) : null;
-        if (!p && o == null) return { skip: true as const, month: c.month, k: Object.keys(planFor(c.key, c.dates)).length };
-        return { skip: false as const, month: c.month, index: p?.index ?? 0, count: p?.count ?? c.dates.length, amount: o ?? p?.amount ?? 0 };
-    };
+    // ---- calendar (R8: the shared month calendar; the same functions as the order above) ----
+    const buyInfo = (s: string) => buyInfoFor(s, closed, funding ?? undefined, planFor, (d) => (st.over[d] ? cents(st.over[d]) : null));
     const noteFor = (s: string) => {
         const b = buyInfo(s);
         const h = holidayOn(s);
@@ -291,9 +283,11 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
         const w = dayOfWeek(s);
         return w === 0 || w === 6 ? t('calWeekend', { date: fmt(s) }) : t('calTrading', { date: fmt(s) });
     };
-    const firstDow = (dayOfWeek(ymd(cy, cm, 1)) + 6) % 7;
-    const days = new Date(Date.UTC(cy, cm, 0)).getUTCDate();
-    const weekdays = Array.from({ length: 7 }, (_, i) => fmt(addDays('2026-11-30', i), { weekday: 'narrow' }));
+
+    const calendar = today && funding ? (
+        <MonthCalendar today={today} next={next} closed={closed} buyInfo={buyInfo} noteFor={noteFor} fmt={fmt}
+            hint={next ? t('calNext', { date: fmt(next), amount: me ? usd(me.amount) : '—' }) : undefined} />
+    ) : null;
 
     if (!ready) return <div className="card h-64 animate-pulse" aria-busy="true" />;
 
@@ -424,12 +418,13 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                 </div>
             )}
 
-            {compact ? (
+            {compact ? (<>
                 <p className="text-[13px] text-faint">
                     {M > 0 ? t('summary', { amount: usd(M), k, n: cyc?.dates.length ?? 0 }) : t('summaryEmpty')}{' '}
                     <Link href="/plan" className="underline">{t('openPlan')}</Link>
                 </p>
-            ) : <>
+                {calendar && <div className="card p-4">{calendar}</div>}
+            </>) : <>
             {/* 2. The one input */}
             <div className="card flex flex-col gap-3 p-4 text-[13px]">
                 <div className="grid grid-cols-2 gap-3">
@@ -487,31 +482,8 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
             {/* 3. Collapsed by default: calendar, settings, rules */}
             <details className="card p-4 text-[13px]">
                 <summary className="cursor-pointer font-semibold">{t('calendar')}</summary>
-                <div className="mt-3 flex flex-col gap-2">
-                    <div className="flex items-center justify-between">
-                        <button type="button" className="icon-btn" aria-label={t('prevMonth')} onClick={() => { setCal(shiftMonth(cy, cm, -1)); setSel(null); }}><ChevronLeft className="rtl:rotate-180" /></button>
-                        <b className="num">{fmt(ymd(cy, cm, 1), { year: 'numeric', month: 'long' })}</b>
-                        <button type="button" className="icon-btn" aria-label={t('nextMonth')} onClick={() => { setCal(shiftMonth(cy, cm, 1)); setSel(null); }}><ChevronRight className="rtl:rotate-180" /></button>
-                    </div>
-                    <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-faint">{weekdays.map((w, i) => <span key={i}>{w}</span>)}</div>
-                    <div className="grid grid-cols-7 gap-1">
-                        {Array.from({ length: firstDow }, (_, i) => <span key={`x${i}`} />)}
-                        {Array.from({ length: days }, (_, i) => {
-                            const s = ymd(cy, cm, i + 1);
-                            const b = buyInfo(s);
-                            const off = !!holidayOn(s) || closed.has(s);
-                            const we = dayOfWeek(s) % 6 === 0;
-                            return (
-                                <button key={s} type="button" onClick={() => setSel(sel === s ? null : s)}
-                                    className={cn('flex h-11 flex-col items-center justify-center rounded-lg text-[13px]', (we || off) && 'text-faint', off && 'line-through',
-                                        b && !b.skip && 'bg-brand-soft font-semibold text-brand-ink', s === next && 'ring-2 ring-brand', s === today && 'underline', s === sel && 'outline outline-1')}>
-                                    {i + 1}
-                                    {b && !b.skip && <span className="num text-[10px]">{b.amount ? `$${Math.round(b.amount / 100)}` : `${b.index}/${b.count}`}</span>}
-                                </button>
-                            );
-                        })}
-                    </div>
-                    <p className="text-faint">{sel ? noteFor(sel) : nextBuy || next ? t('calNext', { date: fmt(next!), amount: me ? usd(me.amount) : '—' }) : ''}</p>
+                <div className="mt-3">
+                    {calendar}
                 </div>
             </details>
 

@@ -1001,5 +1001,14 @@
       "bad-date": "Wpisz datę wygaśnięcia tokenu",
       "tooLarge": "Plik za duży (maks. 8 MB)"
     }
+  },
+  "Calendar": {
+    "filled": "Zrealizowane",
+    "missed": "Niezrealizowane",
+    "exDiv": "Dzień ustalenia dywidendy: {symbols}",
+    "legendBuy": "Zakup",
+    "legendEvent": "Zdarzenie",
+    "legendEx": "Dywidenda",
+    "legendClosed": "Zamknięte"
   }
 }

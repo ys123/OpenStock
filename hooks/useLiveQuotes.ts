@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { isRealtime } from "@/lib/market-data";
 
-export type LiveQuote = { c?: number; d?: number; dp?: number; h?: number; l?: number; o?: number; pc?: number; t?: number };
+// src: 'tiingo' on prices that came over the Tiingo stream (the order card says where its live price is from)
+export type LiveQuote = { c?: number; d?: number; dp?: number; h?: number; l?: number; o?: number; pc?: number; t?: number; src?: 'tiingo' };
 type Quotes = Record<string, LiveQuote | null>;
 
 // After the server closes or refuses a stream (204 when no Tiingo key is set), try again this long later, and give
@@ -19,7 +20,8 @@ export function mergeQuotes(previous: Quotes, next: Quotes): Quotes {
         if (prev?.c && quote?.c && (prev.t ?? 0) > (quote.t ?? 0)) {
             out[symbol] = { ...quote, ...prev };
         } else if (quote || !prev) {
-            const merged = quote ? { ...(prev ?? {}), ...quote } : quote;
+            // The newer quote's source wins: a polled price laid over a streamed one is no longer "from the stream"
+            const merged = quote ? { ...(prev ?? {}), ...quote, src: quote.src } : quote;
             // A streamed price without the day's change: work it out from the previous close we already have
             if (merged?.c && quote?.d === undefined && merged.pc) {
                 merged.d = merged.c - merged.pc;
@@ -56,6 +58,7 @@ export function useLiveQuotes(symbols: string[], intervalMs = 15_000) {
                 source.addEventListener("quotes", (ev) => {
                     try {
                         const next = JSON.parse((ev as MessageEvent<string>).data) as Quotes;
+                        for (const q of Object.values(next)) if (q) q.src = 'tiingo';
                         if (!cancelled) setQuotes((previous) => mergeQuotes(previous, next));
                     } catch { /* ignore a malformed event */ }
                 });

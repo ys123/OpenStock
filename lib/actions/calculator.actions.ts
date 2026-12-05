@@ -2,6 +2,7 @@
 
 import { requireUserIdForRead } from '@/lib/better-auth/auth';
 import { getReference, type Reference } from '@/lib/market/reference';
+import { getQuote } from '@/lib/actions/finnhub.actions';
 
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
@@ -11,4 +12,14 @@ export async function fetchReference(symbol: string): Promise<Reference | null> 
     const s = String(symbol ?? '').trim().toUpperCase();
     if (!SYMBOL.test(s)) return null;
     return getReference(s);
+}
+
+// The order card's fallback live price when the Tiingo stream has been silent for two minutes: Finnhub /quote for
+// the one symbol on the card, cached 55 seconds and shared, polled once a minute (well under Finnhub's 60 a minute).
+export async function fetchOrderQuote(symbol: string): Promise<{ c: number; t: number } | null> {
+    await requireUserIdForRead();
+    const s = String(symbol ?? '').trim().toUpperCase();
+    if (!SYMBOL.test(s)) return null;
+    const q = await getQuote(s, 55);
+    return q && typeof q.c === 'number' && q.c > 0 ? { c: q.c, t: typeof q.t === 'number' ? q.t : 0 } : null;
 }

@@ -367,7 +367,11 @@
     "rule3": "Drabinka w dół: 50% po +narzut (Day), 30% po −1% i 20% po −2% (GTC do ostatniego dnia sesyjnego tygodnia); tego ranka anuluj niezrealizowane części i kup resztę po At Close × 1.005.",
     "rule4": "Daty zakupów: pierwszy dzień sesyjny od 10. dnia miesiąca, potem pierwszy dzień sesyjny każdego tygodnia aż do pierwszego zakupu w następnym miesiącu. Każdy zakup = kwota na ten miesiąc ÷ liczba zakupów; jeśli to mniej niż 1 akcja, mniej zakupów w równo rozłożonych datach.",
     "rule5": "At Close to zamknięcie ostatniej pełnej sesji z dziennych świec Tiingo. Wpisana cena obowiązuje do kliknięcia Odśwież.",
-    "stale": "Dane rynkowe nieaktualne: ostatnia aktualizacja {date} (Tiingo). Brak limitu i liczby akcji do aktualizacji albo wpisz cenę At Close poniżej."
+    "stale": "Dane rynkowe nieaktualne: ostatnia aktualizacja {date} (Tiingo). Brak limitu i liczby akcji do aktualizacji albo wpisz cenę At Close poniżej.",
+    "liveFills": "Teraz {price} · limit {limit} · zrealizuje się po obecnej cenie",
+    "liveAbove": "Teraz {price} jest o {pct}% powyżej limitu {limit}: może się nie zrealizować. Limit zostaje zgodnie z zasadami.",
+    "liveViaTiingo": "na żywo, Tiingo",
+    "liveViaFinnhub": "Finnhub, co 60 s (strumień Tiingo nie działa)"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

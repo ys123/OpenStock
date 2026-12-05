@@ -186,19 +186,13 @@ then run `docker compose pull && docker compose up -d`. The prebuilt image runs 
 
 ### Checking the Tiingo key
 
-`scripts/check-tiingo.mjs` tests a Tiingo key end to end and never prints the key, only its last four characters. It runs three checks:
+**Profile → API keys → Tiingo → Test connection** runs the check with the key the app actually uses: the one saved in Profile (encrypted in MongoDB), or `TIINGO_API_KEY` when none is saved. The key never goes back to the browser. It runs three checks and shows each as PASS or FAIL:
 
-1. **REST:** QQQI daily prices for the last 30 days, with `divCash`, `adjClose` and `splitFactor` present on every row.
-2. **WebSocket:** subscribe to QQQI on the IEX WebSocket at `thresholdLevel` 6 and wait up to 60 seconds for a price. Outside market hours, no price is expected; "connected, subscribed" is still reported.
-3. **Requests used:** how many REST requests the run made.
+1. **REST:** QQQI daily prices for the last 30 days, with `divCash`, `adjClose` and `splitFactor` present on every row. This request counts against the app's Tiingo budget and is recorded with the other Tiingo requests.
+2. **WebSocket:** subscribe to QQQI on the IEX WebSocket at `thresholdLevel` 6 and wait up to 30 seconds for a price. Outside market hours no price is expected: "connected and subscribed, market closed" is a pass.
+3. **Requests used:** how many REST requests the check made.
 
-Run it in the app container:
-
-```sh
-docker exec openstock node scripts/check-tiingo.mjs
-```
-
-If the key is saved only in Profile → API keys rather than in `.env`, pass it through the environment without echoing it:
+The same checks (`lib/market/tiingo-check.mjs`) run from the command line with a key you pass in, waiting up to 60 seconds. The script never prints the key, only its last four characters:
 
 ```sh
 read -rs K && docker exec -e TIINGO_API_KEY="$K" openstock node scripts/check-tiingo.mjs; unset K

@@ -12,6 +12,9 @@ import { auth, requireUserId, requireUserIdForRead } from '@/lib/better-auth/aut
 import { isRateLimited } from '@/lib/rate-limit';
 import { encryptSecret, hasMasterKey, KEY_VERSION, secretAad } from '@/lib/secrets/crypto';
 import { envApiKey, probeApiKey, readStoredKey, type ApiKeyProvider, type ProbeResult } from '@/lib/secrets/api-keys';
+import { markFailure, markSuccess } from '@/lib/market/provider-health';
+import { reserveTiingoRequest } from '@/lib/market/tiingo';
+import { runTiingoCheck } from '@/lib/market/tiingo-check.mjs';
 
 export type ApiKeySource = 'user' | 'user-unreadable' | 'server' | 'none';
 
@@ -176,4 +179,44 @@ export async function testApiKey(provider: ApiKeyProvider): Promise<TestApiKeyRe
     const probe = await probeApiKey(provider, apiKey);
     console.log(`[api-keys] tested provider=${provider} user=${userId} result=${probe.result} status=${probe.status ?? '-'}`);
     return { ok: true, result: probe.result, status: probe.status };
+}
+
+export type TiingoConnectionCheck = {
+    ok: boolean;
+    source: 'user' | 'server';
+    rest: { status: 'pass' | 'fail'; code?: string; detail: string };
+    websocket: { status: 'pass' | 'fail'; code?: string; detail: string; connected: boolean; subscribed: boolean; prices: number; marketOpen: boolean };
+    requests: number;
+    at: string;
+};
+export type TiingoConnectionResult = { ok: true; check: TiingoConnectionCheck } | { ok: false; error: ApiKeyActionError };
+
+const CONNECTION_WAIT_MS = 30_000;
+
+// Profile → API keys → Tiingo → "Test connection" (R13): the same three checks as scripts/check-tiingo.mjs, with the
+// key the app actually uses (the user's saved key, else TIINGO_API_KEY). The REST call takes from the app's Tiingo
+// budget and is recorded in provider_events. Neither the key nor its tail goes back to the browser.
+export async function checkTiingoConnection(): Promise<TiingoConnectionResult> {
+    const userId = await currentUser();
+    if (!userId) return { ok: false, error: 'unauthorized' };
+    if (await rateLimited(userId)) return { ok: false, error: 'rate-limited' };
+    const stored = await readStoredKey(userId, 'tiingo').catch(() => ({ state: 'none' as const }));
+    const source = stored.state === 'ok' ? 'user' : 'server';
+    const apiKey = stored.state === 'ok' ? stored.key : envApiKey('tiingo');
+    if (!apiKey) return { ok: false, error: 'no-key' };
+
+    let at: Date | null = null;
+    const r = await runTiingoCheck(apiKey, {
+        waitMs: CONNECTION_WAIT_MS,
+        beforeRest: async () => (at = await reserveTiingoRequest()) !== null,
+        afterRest: (passed, code) => {
+            const mark = { request: true, at: at ?? new Date() };
+            if (passed) markSuccess('tiingo', mark);
+            else markFailure('tiingo', code === 'invalid' || code === 'quota' ? code : 'other', mark);
+        },
+    });
+    console.log(`[api-keys] tiingo connection check user=${userId} rest=${r.rest.status} websocket=${r.websocket.status}`);
+    const { keyTail: _tail, ...check } = r;
+    void _tail;
+    return { ok: true, check: { ...check, source } as TiingoConnectionCheck };
 }

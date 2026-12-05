@@ -121,7 +121,8 @@ describe('daily-bar fill (R18)', () => {
             h.fetchHistory.mockImplementation(async () => ({ ok: false, error }));
             const r = await syncTrackedBars(NOW);
             expect(h.fetchHistory).toHaveBeenCalledTimes(1);
-            expect(r).toMatchObject({ failed: 1, remaining: 5, requests: 1 });
+            expect(r).toMatchObject({ failed: 1, remaining: 5, requests: 1, stoppedBy: error === 'quota' ? 'rateLimited' : 'invalidKey' });
+            expect(Object.values(r.failures)).toEqual([error === 'quota' ? 'rateLimited' : 'invalidKey']);
         }
     });
 
@@ -129,7 +130,7 @@ describe('daily-bar fill (R18)', () => {
         h.watched = symbolsN(3);
         h.fetchHistory.mockImplementation(async () => ({ ok: false, error: 'budget' }));
         const r = await syncTrackedBars(NOW);
-        expect(r).toMatchObject({ requests: 0, remaining: 3 });
+        expect(r).toMatchObject({ requests: 0, remaining: 3, stoppedBy: 'budget', failures: {} });
 
         resetDailyBarsState();
         h.fetchHistory.mockReset();

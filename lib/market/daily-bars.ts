@@ -210,7 +210,13 @@ export async function ensureBars(symbol: string, limit?: RequestLimit, now?: Dat
 // ---- background fill (R18) -----------------------------------------------------------------------------------------
 
 export const SYNC_MAX_REQUESTS = 20;
-export type SyncBarsResult = { tracked: number; behind: number; added: number; updated: number; failed: number; remaining: number; requests: number };
+export type SyncBarsResult = {
+    tracked: number; behind: number; added: number; updated: number; failed: number; remaining: number; requests: number;
+    /** Why each failed symbol failed, so the crontab log says it without opening Profile. Market symbols only. */
+    failures: Record<string, BarFailureReason>;
+    /** Why the run ended before the last symbol: Tiingo's shared budget, the run's own limit, or a failure that stops it. */
+    stoppedBy?: 'budget' | BarFailureReason;
+};
 
 /**
  * Brings every tracked symbol's stored bars up to date, without waiting for a page to read them (a watchlist-only symbol
@@ -238,16 +244,17 @@ async function syncTrackedBarsOnce(now: Date): Promise<SyncBarsResult> {
         .filter((s) => !latest[s] || latest[s]!.date < expected)
         .sort((a, b) => (latest[a]?.date ?? '').localeCompare(latest[b]?.date ?? '') || a.localeCompare(b));
     const limit: RequestLimit = { left: SYNC_MAX_REQUESTS };
-    const out: SyncBarsResult = { tracked: symbols.length, behind: behind.length, added: 0, updated: 0, failed: 0, remaining: 0, requests: 0 };
+    const out: SyncBarsResult = { tracked: symbols.length, behind: behind.length, added: 0, updated: 0, failed: 0, remaining: 0, requests: 0, failures: {} };
     let k = 0;
     for (; k < behind.length; k++) {
         const s = behind[k];
         const r = await ensureBars(s, limit, now);
-        if (r.status === 'budget') break;
+        if (r.status === 'budget') { out.stoppedBy = 'budget'; break; }
         if (r.status === 'stored') { if (latest[s]) out.updated++; else out.added++; }
         else if (r.status === 'failed') {
             out.failed++;
-            if (STOPS_RUN.has(r.reason)) { k++; break; }
+            out.failures[s] = r.reason;
+            if (STOPS_RUN.has(r.reason)) { out.stoppedBy = r.reason; k++; break; }
         }
     }
     out.remaining = behind.length - k;

@@ -339,7 +339,8 @@
     "liveAbove": "Now {price} is {pct}% over the limit {limit}: may not fill. The limit stays as the rules set it.",
     "liveViaTiingo": "live, Tiingo",
     "liveViaFinnhub": "Finnhub, every 60 s (Tiingo stream down)",
-    "openPlan": "Amount, calendar and settings on the plan page"
+    "openPlan": "Amount, calendar and settings on the plan page",
+    "baseRates": "From {symbol}'s last {years, plural, one {# year} other {# years}}: a buy at the close went below its price within a month {touch21} of the time, with a median worst dip of {mae21} along the way. Going below is not a wrong buy."
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

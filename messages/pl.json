@@ -339,7 +339,8 @@
     "liveAbove": "Teraz {price} jest o {pct}% powyżej limitu {limit}: może się nie zrealizować. Limit zostaje zgodnie z zasadami.",
     "liveViaTiingo": "na żywo, Tiingo",
     "liveViaFinnhub": "Finnhub, co 60 s (strumień Tiingo nie działa)",
-    "openPlan": "Kwota, kalendarz i ustawienia na stronie planu"
+    "openPlan": "Kwota, kalendarz i ustawienia na stronie planu",
+    "baseRates": "Na podstawie {years, plural, one {ostatniego # roku} other {ostatnich # lat}} {symbol}: zakup po zamknięciu spadał poniżej ceny w ciągu miesiąca w {touch21} przypadków, a mediana największego spadku po drodze to {mae21}. Spadek poniżej ceny nie oznacza złego zakupu."
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

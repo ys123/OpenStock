@@ -5,10 +5,11 @@ import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Copy, RefreshCw } from 'lucide-react';
-import { fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
+import { fetchBaseRates, fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
 import { useLiveQuotes } from '@/hooks/useLiveQuotes';
 import { compareLive, FINNHUB_POLL_MS, isRegularHours, shouldPollFinnhub, STREAM_SILENCE_MS, type LiveSource } from '@/lib/order-live';
 import type { Reference } from '@/lib/market/reference';
+import type { BaseRates } from '@/lib/base-rates';
 import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
 import { addDays, currentCycle, cycleOfDate, dayOfWeek, holidayOn, isTradingDay, nowInNewYork, shiftMonth, ymd, type Cycle } from '@/lib/nyse-calendar';
 import { ETF_BASKET } from '@/lib/etf/basket';
@@ -141,6 +142,15 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
         const timer = setInterval(again, 30 * 60 * 1000);
         return () => { document.removeEventListener('visibilitychange', again); clearInterval(timer); };
     }, [sym, load1]);
+
+    const [rates, setRates] = useState<Record<string, BaseRates | null>>({});
+    useEffect(() => {
+        if (!ready || sym in rates) return;
+        let cancelled = false;
+        fetchBaseRates(sym).catch(() => null).then((r) => { if (!cancelled) setRates((m) => ({ ...m, [sym]: r })); });
+        return () => { cancelled = true; };
+    }, [ready, sym, rates]);
+    const rate = rates[sym];
 
     const live = useOrderLivePrice(sym);
     const r = ref[sym];
@@ -282,6 +292,11 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                         </>
                     )}
                 </div>
+                {rate && rate.touch21 !== null && rate.medianMae21 !== null && (
+                    <p className="mt-2 px-1 text-[12px] text-faint num">
+                        {t('baseRates', { symbol: sym, years: Math.max(1, Math.round(rate.n / 252)), touch21: `${(rate.touch21 * 100).toFixed(0)}%`, mae21: `${(rate.medianMae21 * 100).toFixed(1)}%` })}
+                    </p>
+                )}
             </section>
 
             {compact ? (

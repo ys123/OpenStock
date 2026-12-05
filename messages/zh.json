@@ -239,7 +239,18 @@
       "pending": "{count, plural, other {# 笔买入}}尚未计入（不满 21 个交易日，或没有存储的日线）。"
     },
     "pendingEventsTitle": "待确认事件",
-    "pendingEventsSub": "{count, plural, =0 {没有需要确认的} other {# 条提议，各附原文}}"
+    "pendingEventsSub": "{count, plural, =0 {没有需要确认的} other {# 条提议，各附原文}}",
+    "reconcileHelpIbkr": "每次从 IBKR 拉取都会带来 Open Positions 和 Cash Report，账本按它们核对。",
+    "totals": {
+      "accountValue": "两个账户合计",
+      "cash": "现金合计",
+      "totalReturn": "总回报合计",
+      "ibkr": "IBKR {value}",
+      "schwab": "嘉信 {value}"
+    },
+    "ibkrPullTitle": "自动拉取",
+    "ibkrPullSub": "Flex Web Service，每天新加坡时间 09:00",
+    "ibkrNotConnected": "未连接：在 Profile → 券商连接 填入 Flex 令牌和 Query ID"
   },
   "Calculator": {
     "metaTitle": "本周下单",
@@ -379,7 +390,11 @@
     "lastSuccess": "最近一次响应 {time}",
     "noSuccessYet": "服务器启动后还没有响应",
     "lastFailure": "{time} 失败（{error}）",
-    "tiingoUsage": "请求数：本小时 {hour}/{hourly} · 24 小时 {day}/{daily}"
+    "tiingoUsage": "请求数：本小时 {hour}/{hourly} · 24 小时 {day}/{daily}",
+    "ibkr": "盈透证券（IBKR）",
+    "ibkrHow": "Flex Web Service：每天新加坡时间 09:00 自动拉取；不保存用户名和密码",
+    "ibkrOk": "上次拉取成功",
+    "ibkrFailed": "上次拉取失败"
   },
   "ProfileForm": {
     "nameLabel": "姓名",
@@ -462,7 +477,13 @@
     "freshnessSub": "已存储的 Tiingo 日线",
     "freshnessOk": "已是最新：最近收盘 {date}",
     "freshnessStale": "落后超过一个交易日：{symbols}。下单卡不显示这些代码的限价。",
-    "freshnessNone": "无数据"
+    "freshnessNone": "无数据",
+    "accounts": {
+      "ibkr": "IBKR",
+      "schwab": "嘉信"
+    },
+    "ibkrTokenExpiring": "IBKR Flex 令牌还有 {days, plural, other {# 天}}到期。请在 Client Portal 生成新令牌，再到 Profile 保存。",
+    "ibkrTokenExpired": "IBKR Flex 令牌已过期，每天的自动拉取已停止。请在 Profile 保存新令牌。"
   },
   "DataFreshness": {
     "live": "实时 · 15 秒",
@@ -922,5 +943,63 @@
     "failed": "无法保存",
     "inForce": "生效中：{day} 号",
     "pending": "本月：{current} 号。从 {from} 的买入起改为 {next} 号。"
+  },
+  "Ibkr": {
+    "token": "Flex 令牌",
+    "tokenKeep": "留空则保留已保存的令牌",
+    "queryId": "Query ID",
+    "expiresOn": "令牌到期日",
+    "password": "你的密码",
+    "save": "保存",
+    "test": "测试连接",
+    "remove": "删除",
+    "saved": "IBKR 连接已保存",
+    "removed": "IBKR 连接已删除",
+    "testOk": "IBKR 接受了令牌和 Query ID",
+    "savedToken": "令牌 …{last4} · Query ID {queryId} · {date} 到期",
+    "unreadable": "已保存的令牌无法读取（服务器密钥变了），请重新保存。",
+    "expiresIn": "{days, plural, other {# 天}}后到期",
+    "expired": "已过期：每天的自动拉取已停止",
+    "noMasterKey": "服务器没有设置 SECRETS_ENCRYPTION_KEY，无法保存令牌。",
+    "needsPassword": "保存令牌需要用密码登录。",
+    "lastPull": "上次拉取 {time}",
+    "pullOk": "{added, plural, =0 {没有新记录} other {新增 # 条}}",
+    "pullFailed": "失败（{error}）",
+    "neverPulled": "还没有拉取过",
+    "pullNow": "立即拉取",
+    "pulling": "正在拉取…（最多一分钟）",
+    "pulled": "新增 {added} 条，{skipped} 条已存在",
+    "uploadXml": "上传历史 XML",
+    "uploadHelp": "每天拉取之前的历史：在 Client Portal 按年用自定义日期运行同一个 Flex Query，下载 XML，逐个上传到这里。账本里已有的记录会跳过。",
+    "pausedTitle": "这次拉取里有账本没见过的 Cash Transactions 类型，本次什么都没导入。",
+    "pausedHelp": "说明每个类型是什么，然后会重新拉取。",
+    "setupTitle": "如何设置 IBKR（只需一次）",
+    "setup1": "Client Portal → Performance & Reports → Flex Queries → 新建 Activity Flex Query：格式 XML，勾选 Trades、Cash Transactions、Open Positions、Cash Report、Corporate Actions，期间选“Last 7 Calendar Days”。",
+    "setup2": "保存后记下它的 Query ID（查询旁边的数字）。",
+    "setup3": "同一页打开 Flex Web Service Configuration，启用并生成 Current Token（选最长有效期）；家里公网 IP 固定的话加进白名单。记下到期日。",
+    "setup4": "在这里填入令牌、Query ID 和到期日，输入密码保存，再点“测试连接”。",
+    "errors": {
+      "expired": "Flex 令牌已过期",
+      "invalidToken": "IBKR 不接受这个令牌",
+      "invalidQuery": "IBKR 找不到这个 Query ID",
+      "ipRestricted": "IBKR 拒绝了这个 IP（令牌的 IP 白名单）",
+      "rateLimited": "向 IBKR 的请求太多，请一分钟后再试",
+      "rate-limited": "尝试次数太多，请等一分钟",
+      "notReady": "IBKR 还在生成报表，请稍后再试",
+      "unreachable": "无法连接 IBKR",
+      "failed": "出错了，请重试。",
+      "notConnected": "IBKR 未连接：请在 Profile 填入令牌",
+      "not-connected": "IBKR 未连接：请在 Profile 填入令牌",
+      "unreadable": "已保存的令牌无法读取，请重新保存",
+      "notFlex": "这不是 Activity Flex Query 的 XML",
+      "unknownTypes": "有未知的 Cash Transactions 类型，本次什么都没导入",
+      "unauthorized": "请重新登录",
+      "wrong-password": "密码错误",
+      "no-master-key": "服务器没有设置 SECRETS_ENCRYPTION_KEY",
+      "bad-token": "请填 Flex 令牌（10–64 位字母和数字）",
+      "bad-query": "Query ID 是一串数字",
+      "bad-date": "请填令牌到期日",
+      "tooLarge": "文件太大（最大 8 MB）"
+    }
   }
 }

@@ -53,7 +53,7 @@ export async function getOrderGuide(symbol: string): Promise<OrderGuide> {
         const buyDate = weekBuyDate(today, closed, funding);
         let prefill: Prefill = null;
         if (cyc) {
-            const deposits = await cashFlowModel(db).find({ userId, type: 'deposit', effectiveDate: { $gte: `${cyc.key}-01` } }, { effectiveDate: 1, amountCents: 1 }).lean();
+            const deposits = await cashFlowModel(db).find({ userId, account: 'schwab', type: 'deposit', effectiveDate: { $gte: `${cyc.key}-01` } }, { effectiveDate: 1, amountCents: 1 }).lean();
             const next = currentCycle(addDays(cyc.dates.at(-1)!, 1), closed, funding);
             prefill = prefillAmount(cyc, settings.month, deposits.map((d) => ({ date: d.effectiveDate, amountCents: d.amountCents })), next?.dates[0]);
         }
@@ -63,7 +63,7 @@ export async function getOrderGuide(symbol: string): Promise<OrderGuide> {
             const weekEnd = addDays(buyDate, 7 - ((new Date(`${buyDate}T00:00:00Z`).getUTCDay() + 6) % 7));
             const [mark, fill] = await Promise.all([
                 behaviorEventModel(db).exists({ userId, type: 'order_placed', ref: buyDate }),
-                fillModel(db).exists({ userId, symbol: sym, qty: { $gt: 0 }, effectiveDate: { $gte: buyDate, $lt: weekEnd } }),
+                fillModel(db).exists({ userId, account: 'schwab', symbol: sym, qty: { $gt: 0 }, effectiveDate: { $gte: buyDate, $lt: weekEnd } }),
             ]);
             filled = !!fill;
             placed = !!mark || filled;

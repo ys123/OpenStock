@@ -1,0 +1,33 @@
+#!/bin/sh
+# Daily IBKR Flex pull for the self-hosted router (R10). POSIX sh, so it runs under OpenWrt's BusyBox ash.
+#
+#   scripts/ibkr-sync.sh
+#
+# Calls POST /api/ledger/ibkr-sync with CRON_SECRET, read from the compose folder's .env (never from the command line,
+# so it doesn't show up in `ps` or the crontab). Prints the app's answer: counts only, no tokens or user ids.
+#
+# Settings, all optional (environment variables):
+#   ENV_FILE   where CRON_SECRET is   (default /mnt/nvme0n1p1/openstock/.env)
+#   APP_URL    the app                (default http://127.0.0.1:3000)
+
+set -eu
+ENV_FILE="${ENV_FILE:-/mnt/nvme0n1p1/openstock/.env}"
+APP_URL="${APP_URL:-http://127.0.0.1:3000}"
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') ibkr-sync: $*"; }
+
+SECRET=$(sed -n 's/^CRON_SECRET=//p' "$ENV_FILE" | tail -n 1 | tr -d '"'"'"'\r')
+if [ -z "$SECRET" ]; then log "CRON_SECRET is not set in $ENV_FILE"; exit 1; fi
+
+# The header goes through a file, so the secret never appears in a process list
+HDR=$(mktemp)
+trap 'rm -f "$HDR"' EXIT
+chmod 600 "$HDR"
+printf 'x-cron-secret: %s\n' "$SECRET" > "$HDR"
+
+if command -v curl >/dev/null 2>&1; then
+    OUT=$(curl -sS -m 600 -X POST -H @"$HDR" "$APP_URL/api/ledger/ibkr-sync") || { log "request failed"; exit 1; }
+else
+    # BusyBox / uclient wget has no header file: fall back to the header on its command line (local call only)
+    OUT=$(wget -q -T 600 -O - --post-data='' --header="x-cron-secret: $SECRET" "$APP_URL/api/ledger/ibkr-sync") || { log "request failed"; exit 1; }
+fi
+log "$OUT"

@@ -239,7 +239,18 @@
       "pending": "{count, plural, one {# buy is} other {# buys are}} not counted yet (under 21 sessions old, or no stored bars)."
     },
     "pendingEventsTitle": "Pending events",
-    "pendingEventsSub": "{count, plural, =0 {Nothing to confirm} one {# proposal, with its source sentence} other {# proposals, each with its source sentence}}"
+    "pendingEventsSub": "{count, plural, =0 {Nothing to confirm} one {# proposal, with its source sentence} other {# proposals, each with its source sentence}}",
+    "reconcileHelpIbkr": "Each IBKR pull brings the Open Positions and Cash Report the ledger is checked against.",
+    "totals": {
+      "accountValue": "Total account value",
+      "cash": "Total cash",
+      "totalReturn": "Total return",
+      "ibkr": "IBKR {value}",
+      "schwab": "Charles Schwab {value}"
+    },
+    "ibkrPullTitle": "Automatic pull",
+    "ibkrPullSub": "Flex Web Service, every day at 09:00 Singapore time",
+    "ibkrNotConnected": "Not connected: add the Flex token and Query ID in Profile → Broker connection"
   },
   "Calculator": {
     "metaTitle": "This week's order",
@@ -379,7 +390,11 @@
     "lastSuccess": "Last answered {time}",
     "noSuccessYet": "No answer since the server started",
     "lastFailure": "failed {time} ({error})",
-    "tiingoUsage": "Requests: {hour}/{hourly} this hour · {day}/{daily} in 24 h"
+    "tiingoUsage": "Requests: {hour}/{hourly} this hour · {day}/{daily} in 24 h",
+    "ibkr": "Interactive Brokers",
+    "ibkrHow": "Flex Web Service: pulled every day at 09:00 Singapore time; no username or password stored",
+    "ibkrOk": "Last pull OK",
+    "ibkrFailed": "Last pull failed"
   },
   "ProfileForm": {
     "nameLabel": "Name",
@@ -462,7 +477,13 @@
     "freshnessSub": "Stored Tiingo daily bars",
     "freshnessOk": "Up to date: last close {date}",
     "freshnessStale": "More than one session behind: {symbols}. The order card hides the limit for these.",
-    "freshnessNone": "no data"
+    "freshnessNone": "no data",
+    "accounts": {
+      "ibkr": "IBKR",
+      "schwab": "Schwab"
+    },
+    "ibkrTokenExpiring": "The IBKR Flex token expires in {days, plural, one {# day} other {# days}}. Generate a new one in Client Portal and save it in Profile.",
+    "ibkrTokenExpired": "The IBKR Flex token has expired: the daily pull has stopped. Save a new token in Profile."
   },
   "DataFreshness": {
     "live": "Live · 15s",
@@ -922,5 +943,63 @@
     "failed": "Could not save",
     "inForce": "In force: day {day}",
     "pending": "This month: day {current}. Day {next} from the {from} buys."
+  },
+  "Ibkr": {
+    "token": "Flex token",
+    "tokenKeep": "Leave blank to keep the saved one",
+    "queryId": "Query ID",
+    "expiresOn": "Token expires",
+    "password": "Your password",
+    "save": "Save",
+    "test": "Test connection",
+    "remove": "Remove",
+    "saved": "IBKR connection saved",
+    "removed": "IBKR connection removed",
+    "testOk": "IBKR accepted the token and Query ID",
+    "savedToken": "Token …{last4} · Query ID {queryId} · expires {date}",
+    "unreadable": "The saved token can't be read any more (the server key changed). Save it again.",
+    "expiresIn": "expires in {days, plural, one {# day} other {# days}}",
+    "expired": "expired: the daily pull has stopped",
+    "noMasterKey": "The server has no SECRETS_ENCRYPTION_KEY, so the token can't be saved.",
+    "needsPassword": "Saving the token needs a password sign-in.",
+    "lastPull": "Last pull {time}",
+    "pullOk": "{added, plural, =0 {nothing new} one {# new row} other {# new rows}}",
+    "pullFailed": "failed ({error})",
+    "neverPulled": "Never pulled yet",
+    "pullNow": "Pull now",
+    "pulling": "Pulling… (up to a minute)",
+    "pulled": "{added} added, {skipped} already in the ledger",
+    "uploadXml": "Upload history XML",
+    "uploadHelp": "For history before the daily pull: in Client Portal run the same Flex Query once per year with a custom date range, download the XML and upload each file here. Rows already in the ledger are skipped.",
+    "pausedTitle": "The pull has Cash Transactions types the ledger hasn't seen. Nothing was imported.",
+    "pausedHelp": "Say what each type is; the pull then runs again.",
+    "setupTitle": "How to set up IBKR (once)",
+    "setup1": "Client Portal → Performance & Reports → Flex Queries → create an Activity Flex Query, format XML, with the sections Trades, Cash Transactions, Open Positions, Cash Report and Corporate Actions, period \"Last 7 Calendar Days\".",
+    "setup2": "Save it and note its Query ID (the number next to the query).",
+    "setup3": "On the same page open Flex Web Service Configuration, enable it and generate the Current Token with the longest validity; add your home IP to the whitelist if it is fixed. Note the expiry date.",
+    "setup4": "Enter the token, Query ID and expiry here, save with your password, then press Test connection.",
+    "errors": {
+      "expired": "The Flex token has expired",
+      "invalidToken": "IBKR doesn't accept this token",
+      "invalidQuery": "IBKR doesn't know this Query ID",
+      "ipRestricted": "IBKR refused this IP address (token IP whitelist)",
+      "rateLimited": "Too many requests to IBKR: try again in a minute",
+      "rate-limited": "Too many tries: wait a minute",
+      "notReady": "IBKR is still generating the report: try again shortly",
+      "unreachable": "Could not reach IBKR",
+      "failed": "Something went wrong. Try again.",
+      "notConnected": "IBKR is not connected: add the token in Profile",
+      "not-connected": "IBKR is not connected: add the token in Profile",
+      "unreadable": "The saved token can't be read: save it again",
+      "notFlex": "This is not an Activity Flex Query XML",
+      "unknownTypes": "Unknown Cash Transactions types: nothing imported",
+      "unauthorized": "Please sign in again",
+      "wrong-password": "Wrong password",
+      "no-master-key": "The server has no SECRETS_ENCRYPTION_KEY",
+      "bad-token": "Enter the Flex token (10–64 letters and digits)",
+      "bad-query": "The Query ID is a number",
+      "bad-date": "Enter the token's expiry date",
+      "tooLarge": "File too large (max 8 MB)"
+    }
   }
 }

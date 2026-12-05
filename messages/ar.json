@@ -239,7 +239,18 @@
       "pending": "{count, plural, one {عملية شراء واحدة غير محسوبة} other {# عمليات شراء غير محسوبة}} بعد (أقل من 21 جلسة أو لا توجد بيانات مخزنة)."
     },
     "pendingEventsTitle": "أحداث بانتظار التأكيد",
-    "pendingEventsSub": "{count, plural, =0 {لا شيء للتأكيد} one {اقتراح واحد مع جملته الأصلية} other {# اقتراحات، لكل منها جملته الأصلية}}"
+    "pendingEventsSub": "{count, plural, =0 {لا شيء للتأكيد} one {اقتراح واحد مع جملته الأصلية} other {# اقتراحات، لكل منها جملته الأصلية}}",
+    "reconcileHelpIbkr": "كل سحب من IBKR يجلب Open Positions وCash Report اللذين يُطابَق السجل معهما.",
+    "totals": {
+      "accountValue": "إجمالي قيمة الحسابات",
+      "cash": "إجمالي النقد",
+      "totalReturn": "العائد الإجمالي",
+      "ibkr": "IBKR {value}",
+      "schwab": "Charles Schwab {value}"
+    },
+    "ibkrPullTitle": "السحب التلقائي",
+    "ibkrPullSub": "Flex Web Service، يوميًا الساعة 09:00 بتوقيت سنغافورة",
+    "ibkrNotConnected": "غير متصل: أضف رمز Flex وQuery ID في الملف الشخصي ← اتصال الوسيط"
   },
   "Calculator": {
     "metaTitle": "أمر هذا الأسبوع",
@@ -379,7 +390,11 @@
     "lastSuccess": "آخر استجابة {time}",
     "noSuccessYet": "لا استجابة منذ بدء الخادم",
     "lastFailure": "فشل {time} ({error})",
-    "tiingoUsage": "الطلبات: {hour}/{hourly} هذه الساعة · {day}/{daily} خلال 24 ساعة"
+    "tiingoUsage": "الطلبات: {hour}/{hourly} هذه الساعة · {day}/{daily} خلال 24 ساعة",
+    "ibkr": "Interactive Brokers",
+    "ibkrHow": "Flex Web Service: يُسحب يوميًا الساعة 09:00 بتوقيت سنغافورة؛ لا يُحفظ اسم المستخدم ولا كلمة المرور",
+    "ibkrOk": "آخر سحب ناجح",
+    "ibkrFailed": "فشل آخر سحب"
   },
   "ProfileForm": {
     "nameLabel": "الاسم",
@@ -462,7 +477,13 @@
     "freshnessSub": "الأشرطة اليومية المخزنة من Tiingo",
     "freshnessOk": "محدّثة: آخر إغلاق {date}",
     "freshnessStale": "متأخرة أكثر من جلسة: {symbols}. بطاقة الأمر تخفي السعر المحدد لها.",
-    "freshnessNone": "لا بيانات"
+    "freshnessNone": "لا بيانات",
+    "accounts": {
+      "ibkr": "IBKR",
+      "schwab": "Schwab"
+    },
+    "ibkrTokenExpiring": "تنتهي صلاحية رمز IBKR Flex خلال {days, plural, other {# يوم}}. أنشئ رمزًا جديدًا في Client Portal واحفظه في الملف الشخصي.",
+    "ibkrTokenExpired": "انتهت صلاحية رمز IBKR Flex وتوقف السحب اليومي. احفظ رمزًا جديدًا في الملف الشخصي."
   },
   "DataFreshness": {
     "live": "مباشر · ١٥ ث",
@@ -922,5 +943,63 @@
     "failed": "تعذّر الحفظ",
     "inForce": "المعمول به: يوم {day}",
     "pending": "هذا الشهر: يوم {current}. يوم {next} ابتداءً من مشتريات {from}."
+  },
+  "Ibkr": {
+    "token": "رمز Flex",
+    "tokenKeep": "اتركه فارغًا للإبقاء على المحفوظ",
+    "queryId": "Query ID",
+    "expiresOn": "تنتهي صلاحية الرمز",
+    "password": "كلمة المرور",
+    "save": "حفظ",
+    "test": "اختبار الاتصال",
+    "remove": "إزالة",
+    "saved": "تم حفظ اتصال IBKR",
+    "removed": "تمت إزالة اتصال IBKR",
+    "testOk": "قبل IBKR الرمز وQuery ID",
+    "savedToken": "الرمز …{last4} · Query ID {queryId} · ينتهي {date}",
+    "unreadable": "تعذرت قراءة الرمز المحفوظ (تغير مفتاح الخادم). احفظه مرة أخرى.",
+    "expiresIn": "ينتهي خلال {days, plural, other {# يوم}}",
+    "expired": "انتهت الصلاحية: توقف السحب اليومي",
+    "noMasterKey": "لا يملك الخادم SECRETS_ENCRYPTION_KEY، لذا لا يمكن حفظ الرمز.",
+    "needsPassword": "يتطلب حفظ الرمز تسجيل الدخول بكلمة مرور.",
+    "lastPull": "آخر سحب {time}",
+    "pullOk": "{added, plural, =0 {لا جديد} other {# صفوف جديدة}}",
+    "pullFailed": "فشل ({error})",
+    "neverPulled": "لم يتم السحب بعد",
+    "pullNow": "اسحب الآن",
+    "pulling": "جارٍ السحب… (حتى دقيقة)",
+    "pulled": "أضيف {added}، و{skipped} موجودة في السجل",
+    "uploadXml": "رفع ملف XML للسجل",
+    "uploadHelp": "للسجل قبل السحب اليومي: شغّل استعلام Flex نفسه في Client Portal لكل سنة بنطاق تواريخ مخصص، ونزّل XML وارفع كل ملف هنا. تُتخطى الصفوف الموجودة في السجل.",
+    "pausedTitle": "يحتوي السحب على أنواع Cash Transactions لم يرها السجل. لم يُستورد شيء.",
+    "pausedHelp": "حدد كل نوع؛ ثم يُعاد السحب.",
+    "setupTitle": "كيفية إعداد IBKR (مرة واحدة)",
+    "setup1": "Client Portal ← Performance & Reports ← Flex Queries ← أنشئ Activity Flex Query بصيغة XML مع الأقسام Trades وCash Transactions وOpen Positions وCash Report وCorporate Actions، والفترة \"Last 7 Calendar Days\".",
+    "setup2": "احفظه وسجّل Query ID (الرقم بجانب الاستعلام).",
+    "setup3": "في الصفحة نفسها افتح Flex Web Service Configuration وفعّلها وأنشئ Current Token بأطول صلاحية؛ أضف عنوان IP المنزلي إلى القائمة البيضاء إن كان ثابتًا. سجّل تاريخ الانتهاء.",
+    "setup4": "أدخل الرمز وQuery ID وتاريخ الانتهاء هنا، واحفظ بكلمة المرور، ثم اضغط اختبار الاتصال.",
+    "errors": {
+      "expired": "انتهت صلاحية رمز Flex",
+      "invalidToken": "لا يقبل IBKR هذا الرمز",
+      "invalidQuery": "لا يعرف IBKR هذا Query ID",
+      "ipRestricted": "رفض IBKR عنوان IP هذا (القائمة البيضاء للرمز)",
+      "rateLimited": "طلبات كثيرة إلى IBKR: أعد المحاولة بعد دقيقة",
+      "rate-limited": "محاولات كثيرة: انتظر دقيقة",
+      "notReady": "لا يزال IBKR ينشئ التقرير: أعد المحاولة قريبًا",
+      "unreachable": "تعذر الوصول إلى IBKR",
+      "failed": "حدث خطأ. أعد المحاولة.",
+      "notConnected": "IBKR غير متصل: أضف الرمز في الملف الشخصي",
+      "not-connected": "IBKR غير متصل: أضف الرمز في الملف الشخصي",
+      "unreadable": "تعذرت قراءة الرمز المحفوظ: احفظه مرة أخرى",
+      "notFlex": "هذا ليس ملف XML لـ Activity Flex Query",
+      "unknownTypes": "أنواع Cash Transactions غير معروفة: لم يُستورد شيء",
+      "unauthorized": "يرجى تسجيل الدخول مجددًا",
+      "wrong-password": "كلمة مرور خاطئة",
+      "no-master-key": "لا يملك الخادم SECRETS_ENCRYPTION_KEY",
+      "bad-token": "أدخل رمز Flex (10–64 حرفًا ورقمًا)",
+      "bad-query": "Query ID رقم",
+      "bad-date": "أدخل تاريخ انتهاء الرمز",
+      "tooLarge": "الملف كبير جدًا (8 ميغابايت كحد أقصى)"
+    }
   }
 }

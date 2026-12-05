@@ -71,7 +71,7 @@ export async function getRegretPrompt(): Promise<RegretPrompt | null> {
         const userId = await requireUserIdForRead();
         const db = await connectToDatabase();
         const since = new Date(Date.now() - PROMPT_DAYS * 24 * 3600_000).toISOString().slice(0, 10);
-        const fills = await fillModel(db).find({ userId, qty: { $gt: 0 }, effectiveDate: { $gte: since } }).sort({ effectiveDate: -1 }).limit(10).lean();
+        const fills = await fillModel(db).find({ userId, account: 'schwab', qty: { $gt: 0 }, effectiveDate: { $gte: since } }).sort({ effectiveDate: -1 }).limit(10).lean();
         if (!fills.length) return null;
         const answered = new Set((await behaviorEventModel(db).find({ userId, type: 'regret_score', ref: { $in: fills.map((f) => String(f._id)) } }, { ref: 1 }).lean()).map((e) => e.ref));
         const f = fills.find((x) => !answered.has(String(x._id)));

@@ -20,7 +20,8 @@ export async function getBehaviorReview(): Promise<BehaviorReview> {
     const db = await connectToDatabase();
     const Events = behaviorEventModel(db);
 
-    const fills = await fillModel(db).find({ userId }, { effectiveDate: 1, symbol: 1, qty: 1 }).lean();
+    // The plan buys ETFs at Schwab; IBKR trades are a separate account and never off-plan fills of this plan (R10)
+    const fills = await fillModel(db).find({ userId, account: 'schwab' }, { effectiveDate: 1, symbol: 1, qty: 1 }).lean();
     const dates = planBuyDates(nowInNewYork().date, await readFundingSchedule(userId));
     const versions = await readPolicyVersions(userId).catch(() => []);
     // The basket of the version in force at that day's close

@@ -9,11 +9,14 @@ import EntryAuditCard from '@/components/ledger/EntryAuditCard';
 import PendingEventsCard from '@/components/ledger/PendingEventsCard';
 import { getPendingEvents } from '@/lib/actions/events.actions';
 import { getEntryAudit } from '@/lib/market/entry-audit';
-import { getLedger } from '@/lib/actions/ledger.actions';
+import { getLedger, type LedgerView } from '@/lib/actions/ledger.actions';
+import { getIbkrStatus } from '@/lib/actions/ibkr.actions';
+import IbkrSyncControls from '@/components/ibkr/IbkrSyncControls';
 import { basketInForce } from '@/lib/market/is-fund';
 import { formatCents } from '@/lib/ledger/money';
 import { getLedgerPrices } from '@/lib/ledger/prices';
-import { valueLedger } from '@/lib/ledger/value';
+import { sumTotals, valueLedger } from '@/lib/ledger/value';
+import type { LedgerPrices } from '@/lib/ledger/prices';
 import { getDividendSnapshots } from '@/lib/actions/dividends.actions';
 
 export async function generateMetadata() {
@@ -21,81 +24,129 @@ export async function generateMetadata() {
     return { title: `${t('metaTitle')} | OpenStock` };
 }
 
+type Translate = Awaited<ReturnType<typeof getTranslations<'LedgerPage'>>>;
+
+function ReconcileTable({ view, t, auto }: { view: LedgerView; t: Translate; auto: boolean }) {
+    const r = view.reconcile;
+    if (!r) return <p className="p-4 text-[13px] text-faint">{auto ? t('reconcileHelpIbkr') : t('reconcileHelp')}</p>;
+    return (
+        <div className="p-4 text-[13px] tabular-nums">
+            <p className={`mb-2 font-semibold ${r.ok ? 'text-up' : 'text-down'}`}>{r.ok ? t('reconcileOk') : t('reconcileBad')}</p>
+            <table className="w-full">
+                <thead className="text-faint"><tr><th className="text-start font-medium">{t('symbol')}</th><th className="text-end font-medium">{t('ledger')}</th><th className="text-end font-medium">{auto ? 'IBKR' : t('statement')}</th><th className="text-end font-medium">{t('diff')}</th></tr></thead>
+                <tbody>
+                    {r.positions.map((p) => (
+                        <tr key={p.symbol} className={p.diff ? 'text-down' : ''}><td>{p.symbol}</td><td className="text-end">{p.ledger}</td><td className="text-end">{p.statement}</td><td className="text-end">{p.diff}</td></tr>
+                    ))}
+                    <tr className={Math.abs(r.cash.diff) > 1 ? 'text-down' : ''}><td>{t('cash')}</td><td className="text-end">{formatCents(r.cash.ledger)}</td><td className="text-end">{formatCents(r.cash.statement)}</td><td className="text-end">{formatCents(r.cash.diff)}</td></tr>
+                </tbody>
+            </table>
+        </div>
+    );
+}
+
+// /ledger (R10): one section per account, IBKR (pulled daily through Flex) and Charles Schwab (CSV import). Each has its
+// own holdings, cash, flows, entry audit and reconciliation; nothing is mixed between them. The row on top adds the two.
 export default async function LedgerPage() {
     const t = await getTranslations('LedgerPage');
     const locale = await getLocale();
-    const view = await getLedger();
-    const symbols = Object.keys(view.holdings.positions).sort();
-    const r = view.reconcile;
-    const held = symbols.filter((s) => view.holdings.positions[s] !== 0);
-    const fills = view.entries.flatMap((e) => (e.kind === 'fill' ? [{ date: e.effectiveDate, symbol: e.symbol, price: e.price, qty: e.qty }] : []));
-    const [prices, dividends, audit, pendingEvents] = await Promise.all([getLedgerPrices(symbols), getDividendSnapshots(held).catch(() => ({})), getEntryAudit(fills), getPendingEvents()]);
-    const value = valueLedger(view.entries, prices.prices);
+    const [schwab, ibkr, ibkrStatus, pendingEvents] = await Promise.all([getLedger('schwab'), getLedger('ibkr'), getIbkrStatus(), getPendingEvents()]);
+    const symbolsOf = (v: LedgerView) => Object.keys(v.holdings.positions).sort();
+    const allSymbols = [...new Set([...symbolsOf(schwab), ...symbolsOf(ibkr)])];
+    const heldOf = (v: LedgerView) => symbolsOf(v).filter((s) => v.holdings.positions[s] !== 0);
+    const fillsOf = (v: LedgerView) => v.entries.flatMap((e) => (e.kind === 'fill' && e.price > 0 ? [{ date: e.effectiveDate, symbol: e.symbol, price: e.price, qty: e.qty }] : []));
+    const [prices, dividends, schwabAudit, ibkrAudit] = await Promise.all([
+        getLedgerPrices(allSymbols),
+        getDividendSnapshots([...new Set([...heldOf(schwab), ...heldOf(ibkr)])]).catch(() => ({})),
+        getEntryAudit(fillsOf(schwab)),
+        getEntryAudit(fillsOf(ibkr)),
+    ]);
+    const schwabValue = valueLedger(schwab.entries, prices.prices);
+    const ibkrValue = valueLedger(ibkr.entries, prices.prices);
+    const total = sumTotals([ibkrValue.totals, schwabValue.totals]);
+    const totalCash = ibkrValue.cashCents + schwabValue.cashCents;
     // Next ex-date per holding, from the stored Tiingo history (estimated from the usual gap unless already listed)
-    const nextEx = Object.fromEntries(held.map((s) => {
+    const nextExOf = (v: LedgerView) => Object.fromEntries(heldOf(v).map((s) => {
         const d = (dividends as Record<string, { nextExDate: string | null; nextEstimated: boolean }>)[s];
         return [s, d?.nextExDate ? { date: d.nextExDate, estimated: d.nextEstimated } : null];
     }));
     const when = (iso: string) => new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    const money = (n: number | null) => (n === null ? '—' : formatCents(n));
+    const signed = (n: number | null) => (n === null ? '—' : `${n > 0 ? '+' : ''}${formatCents(n)}`);
+    const tone = (n: number | null) => (!n ? '' : n > 0 ? 'text-up' : 'text-down');
+
+    const holdings = (v: LedgerView, value: typeof schwabValue, p: LedgerPrices, audit: typeof schwabAudit, auto: boolean) => (
+        <div className="flex min-w-0 flex-col gap-3">
+            <Panel title={t('holdingsTitle')} sub={t('holdingsSub')}>
+                <ValueTable value={value} prices={p} nextEx={nextExOf(v)} />
+            </Panel>
+            <Panel title={t('reconcileTitle')} sub={v.statement ? t('reconcileSub', { date: v.statement.asOf }) : t('reconcileNone')}>
+                <ReconcileTable view={v} t={t} auto={auto} />
+            </Panel>
+            <Panel title={t('audit.title')} sub={t('audit.sub')}>
+                <EntryAuditCard audit={audit} />
+            </Panel>
+            <Panel title={t('entriesTitle')} sub={t('entriesSub', { count: v.entries.length })}>
+                <EntryList entries={v.entries} />
+            </Panel>
+        </div>
+    );
 
     return (
-        <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
-            <div className="flex min-w-0 flex-col gap-3">
-                <Panel title={t('holdingsTitle')} sub={t('holdingsSub')}>
-                    <ValueTable value={value} prices={prices} nextEx={nextEx} />
-                </Panel>
+        <div className="flex flex-col gap-3">
+            <section className="hatch">
+                <div className="card grid grid-cols-2 gap-3 p-4 text-[13px] tabular-nums sm:grid-cols-4">
+                    <div><p className="text-faint">{t('totals.accountValue')}</p><p className="num text-[20px] font-bold">{money(total.accountValueCents)}</p></div>
+                    <div><p className="text-faint">{t('totals.cash')}</p><p className="num text-[20px] font-bold">{formatCents(totalCash)}</p></div>
+                    <div><p className="text-faint">{t('totals.totalReturn')}</p><p className={`num text-[20px] font-bold ${tone(total.totalReturnCents)}`}>{signed(total.totalReturnCents)}</p></div>
+                    <div className="text-faint">
+                        <p>{t('totals.ibkr', { value: money(ibkrValue.totals.accountValueCents) })}</p>
+                        <p>{t('totals.schwab', { value: money(schwabValue.totals.accountValueCents) })}</p>
+                    </div>
+                </div>
+            </section>
 
-                <Panel title={t('audit.title')} sub={t('audit.sub')}>
-                    <EntryAuditCard audit={audit} />
-                </Panel>
-
-                <Panel title={t('reconcileTitle')} sub={view.statement ? t('reconcileSub', { date: view.statement.asOf }) : t('reconcileNone')}>
-                    {r ? (
-                        <div className="p-4 text-[13px] tabular-nums">
-                            <p className={`mb-2 font-semibold ${r.ok ? 'text-up' : 'text-down'}`}>{r.ok ? t('reconcileOk') : t('reconcileBad')}</p>
-                            <table className="w-full">
-                                <thead className="text-faint"><tr><th className="text-start font-medium">{t('symbol')}</th><th className="text-end font-medium">{t('ledger')}</th><th className="text-end font-medium">{t('statement')}</th><th className="text-end font-medium">{t('diff')}</th></tr></thead>
-                                <tbody>
-                                    {r.positions.map((p) => (
-                                        <tr key={p.symbol} className={p.diff ? 'text-down' : ''}><td>{p.symbol}</td><td className="text-end">{p.ledger}</td><td className="text-end">{p.statement}</td><td className="text-end">{p.diff}</td></tr>
-                                    ))}
-                                    <tr className={Math.abs(r.cash.diff) > 1 ? 'text-down' : ''}><td>{t('cash')}</td><td className="text-end">{formatCents(r.cash.ledger)}</td><td className="text-end">{formatCents(r.cash.statement)}</td><td className="text-end">{formatCents(r.cash.diff)}</td></tr>
-                                </tbody>
-                            </table>
+            <h2 id="ibkr" className="section-title mt-2 px-1">IBKR</h2>
+            <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
+                {holdings(ibkr, ibkrValue, prices, ibkrAudit, true)}
+                <div className="flex min-w-0 flex-col gap-3">
+                    <Panel title={t('ibkrPullTitle')} sub={ibkrStatus.connected ? t('ibkrPullSub') : t('ibkrNotConnected')}>
+                        <div className="p-4">
+                            <IbkrSyncControls status={ibkrStatus} upload />
                         </div>
-                    ) : <p className="p-4 text-[13px] text-faint">{t('reconcileHelp')}</p>}
-                </Panel>
-
-                <Panel title={t('entriesTitle')} sub={t('entriesSub', { count: view.entries.length })}>
-                    <EntryList entries={view.entries} />
-                </Panel>
+                    </Panel>
+                </div>
             </div>
 
-            <div className="flex min-w-0 flex-col gap-3">
-                <Panel title={t('pendingEventsTitle')} sub={t('pendingEventsSub', { count: pendingEvents.length })}>
-                    <PendingEventsCard events={pendingEvents} />
-                </Panel>
-                <Panel
-                    title={t('importTitle')}
-                    sub={view.lastImport ? t('lastImport', { time: when(view.lastImport.at), added: view.lastImport.added, skipped: view.lastImport.skipped }) : t('neverImported')}
-                >
-                    <LedgerImport />
-                </Panel>
-                <Panel title={t('statementTitle')}>
-                    <StatementForm symbols={symbols.length ? symbols : await basketInForce()} />
-                </Panel>
-                <Panel title={t('manualTitle')} sub={t('manualSub')}>
-                    <ManualEntryForm />
-                </Panel>
-                {view.rules.length > 0 && (
-                    <Panel title={t('rulesTitle')}>
-                        <ul className="row-list text-[13px]">
-                            {view.rules.map((rule) => (
-                                <li key={rule.action} className="flex justify-between px-3.5 py-2"><span>{rule.action}</span><span className="text-faint">{t(`types.${rule.type}`)}</span></li>
-                            ))}
-                        </ul>
+            <h2 id="schwab" className="section-title mt-2 px-1">Charles Schwab</h2>
+            <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
+                {holdings(schwab, schwabValue, prices, schwabAudit, false)}
+                <div className="flex min-w-0 flex-col gap-3">
+                    <Panel
+                        title={t('importTitle')}
+                        sub={schwab.lastImport ? t('lastImport', { time: when(schwab.lastImport.at), added: schwab.lastImport.added, skipped: schwab.lastImport.skipped }) : t('neverImported')}
+                    >
+                        <LedgerImport />
                     </Panel>
-                )}
+                    <Panel title={t('statementTitle')}>
+                        <StatementForm symbols={symbolsOf(schwab).length ? symbolsOf(schwab) : await basketInForce()} />
+                    </Panel>
+                    <Panel title={t('manualTitle')} sub={t('manualSub')}>
+                        <ManualEntryForm />
+                    </Panel>
+                    {schwab.rules.length > 0 && (
+                        <Panel title={t('rulesTitle')}>
+                            <ul className="row-list text-[13px]">
+                                {schwab.rules.map((rule) => (
+                                    <li key={rule.action} className="flex justify-between px-3.5 py-2"><span>{rule.action}</span><span className="text-faint">{t(`types.${rule.type}`)}</span></li>
+                                ))}
+                            </ul>
+                        </Panel>
+                    )}
+                    <Panel title={t('pendingEventsTitle')} sub={t('pendingEventsSub', { count: pendingEvents.length })}>
+                        <PendingEventsCard events={pendingEvents} />
+                    </Panel>
+                </div>
             </div>
         </div>
     );

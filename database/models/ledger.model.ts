@@ -1,6 +1,6 @@
 import { Schema, model, models, type Model } from 'mongoose';
 import { modelOn, type DbHandle } from '@/database/request-connection';
-import { CASH_FLOW_TYPES, type CashFlowRow, type FillRow } from '@/lib/ledger/types';
+import { CASH_FLOW_TYPES, LEDGER_ACCOUNTS, type CashFlowRow, type FillRow, type LedgerAccount } from '@/lib/ledger/types';
 
 // The ledger (requirements §8.1). Holdings and cash are derived from these rows on every read, never stored.
 // Money is integer cents. sourceRef makes an import idempotent: a row already in the ledger is skipped.
@@ -12,14 +12,14 @@ export type ICashFlow = Owned<CashFlowRow>;
 
 const common = {
     userId: { type: String, required: true, index: true },
-    account: { type: String, enum: ['schwab'], required: true },
+    account: { type: String, enum: [...LEDGER_ACCOUNTS], required: true },
     postedDate: { type: String, required: true },
     effectiveDate: { type: String, required: true },
     amountCents: { type: Number, required: true, validate: Number.isInteger },
     action: { type: String, default: '' },
     description: { type: String, default: '' },
     sourceRef: { type: String, required: true },
-    source: { type: String, enum: ['schwab_csv', 'manual'], required: true },
+    source: { type: String, enum: ['schwab_csv', 'ibkr_flex', 'manual'], required: true },
     importId: { type: String },
     note: { type: String },
 };
@@ -42,12 +42,14 @@ CashFlowSchema.index({ userId: 1, sourceRef: 1 }, { unique: true });
 
 // One row per import: when, which file, and what it added. The Profile card shows the latest.
 export interface ILedgerImport {
-    userId: string; source: 'schwab_csv'; fileName: string; fileSha256: string;
+    userId: string; account: LedgerAccount; source: 'schwab_csv' | 'ibkr_flex'; fileName: string; fileSha256: string;
     added: number; skipped: number; warnings: string[]; createdAt: Date;
 }
 const ImportSchema = new Schema<ILedgerImport>({
     userId: { type: String, required: true, index: true },
-    source: { type: String, enum: ['schwab_csv'], required: true },
+    // Rows written before R10 have no account: they were all Schwab CSV imports
+    account: { type: String, enum: [...LEDGER_ACCOUNTS], default: 'schwab' },
+    source: { type: String, enum: ['schwab_csv', 'ibkr_flex'], required: true },
     fileName: { type: String, default: '' },
     fileSha256: { type: String, required: true },
     added: { type: Number, required: true },
@@ -57,17 +59,19 @@ const ImportSchema = new Schema<ILedgerImport>({
 
 // What the broker shows on a date: shares per symbol and cash. The ledger is reconciled against the latest one.
 export interface ILedgerStatement {
-    userId: string; account: 'schwab'; asOf: string; positions: { symbol: string; qty: number }[]; cashCents: number; createdAt: Date;
+    userId: string; account: LedgerAccount; source?: 'manual' | 'ibkr_flex'; asOf: string; positions: { symbol: string; qty: number }[]; cashCents: number; createdAt: Date;
 }
 const StatementSchema = new Schema<ILedgerStatement>({
     userId: { type: String, required: true, index: true },
-    account: { type: String, enum: ['schwab'], required: true },
+    account: { type: String, enum: [...LEDGER_ACCOUNTS], required: true },
+    source: { type: String, enum: ['manual', 'ibkr_flex'], default: 'manual' },
     asOf: { type: String, required: true },
     positions: { type: [{ symbol: String, qty: Number, _id: false }], default: [] },
     cashCents: { type: Number, required: true, validate: Number.isInteger },
 }, { timestamps: { createdAt: true, updatedAt: false }, collection: 'ledger_statements' });
 
-// The user's own classification of a Schwab Action the importer doesn't know.
+// The user's own classification of a Schwab Action, or of an IBKR Cash Transactions type (stored as "ibkr:<type>"),
+// that the importer doesn't know.
 export interface ILedgerActionRule { userId: string; action: string; type: (typeof CASH_FLOW_TYPES)[number] }
 const ActionRuleSchema = new Schema<ILedgerActionRule>({
     userId: { type: String, required: true },

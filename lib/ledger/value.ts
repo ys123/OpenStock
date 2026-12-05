@@ -153,3 +153,28 @@ export function valueLedger(entries: readonly ValueEntry[], prices: Readonly<Rec
         missingPrices,
     };
 }
+
+export type LedgerTotals = LedgerValue['totals'];
+
+/** Two accounts' totals added up (R10: the ledger page's total row and Overview). Null stays null: a missing price in
+ *  either account leaves the sum unknown. */
+export function sumTotals(list: readonly LedgerTotals[]): LedgerTotals {
+    const add = (f: (t: LedgerTotals) => number) => list.reduce((s, t) => s + f(t), 0);
+    const addNullable = (f: (t: LedgerTotals) => number | null) => (list.some((t) => f(t) === null) ? null : add((t) => f(t) as number));
+    const totalReturnCents = addNullable((t) => t.totalReturnCents);
+    const boughtCents = add((t) => t.boughtCents);
+    return {
+        costCents: add((t) => t.costCents),
+        marketValueCents: addNullable((t) => t.marketValueCents),
+        unrealizedCents: addNullable((t) => t.unrealizedCents),
+        realizedCents: add((t) => t.realizedCents),
+        distributionsGrossCents: add((t) => t.distributionsGrossCents),
+        withholdingCents: add((t) => t.withholdingCents),
+        distributionsNetCents: add((t) => t.distributionsNetCents),
+        boughtCents,
+        totalReturnCents,
+        totalReturnPct: totalReturnCents !== null && boughtCents > 0 ? totalReturnCents / boughtCents : null,
+        accountValueCents: addNullable((t) => t.accountValueCents),
+        totalGainCents: addNullable((t) => t.totalGainCents),
+    };
+}

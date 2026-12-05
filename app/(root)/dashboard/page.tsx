@@ -6,7 +6,8 @@ import { getLedger } from '@/lib/actions/ledger.actions';
 import { basketInForce } from '@/lib/market/is-fund';
 import { formatCents } from '@/lib/ledger/money';
 import { getLedgerPrices } from '@/lib/ledger/prices';
-import { valueLedger } from '@/lib/ledger/value';
+import { sumTotals, valueLedger } from '@/lib/ledger/value';
+import { getIbkrStatus } from '@/lib/actions/ibkr.actions';
 import { getStoredLatest } from '@/lib/market/daily-bars';
 import { assessFreshness } from '@/lib/market/freshness';
 import { currentCycle, nowInNewYork } from '@/lib/nyse-calendar';
@@ -27,15 +28,23 @@ export default async function Dashboard() {
     const [funding, orderSettings] = await Promise.all([getFundingState(), getOrderSettings()]);
     const cycle = currentCycle(today, new Set(orderSettings?.closed ?? []), funding.schedule);
 
-    const view = await getLedger().catch(() => null);
-    const symbols = view ? Object.keys(view.holdings.positions).sort() : [];
-    const held = symbols.filter((s) => view!.holdings.positions[s] !== 0);
+    // Both accounts (R10), each valued on its own and then added up
+    const [schwab, ibkr, ibkrStatus] = await Promise.all([
+        getLedger('schwab').catch(() => null),
+        getLedger('ibkr').catch(() => null),
+        getIbkrStatus().catch(() => null),
+    ]);
+    const views = [schwab, ibkr].filter((v) => v !== null && v.entries.length > 0) as NonNullable<typeof schwab>[];
+    const symbols = [...new Set(views.flatMap((v) => Object.keys(v.holdings.positions)))].sort();
+    const schwabHeld = schwab ? Object.keys(schwab.holdings.positions).filter((s) => schwab.holdings.positions[s] !== 0) : [];
     const basket = await basketInForce();
     const [prices, latest] = await Promise.all([
-        symbols.length ? getLedgerPrices(symbols) : null,
-        getStoredLatest([...new Set([...held, ...basket])]),
+        symbols.length ? getLedgerPrices(symbols) : views.length ? { prices: {} as Record<string, number | null> } : null,
+        getStoredLatest([...new Set([...schwabHeld, ...basket])]),
     ]);
-    const totals = view && prices ? valueLedger(view.entries, prices.prices).totals : null;
+    const perAccount = prices ? views.map((v) => ({ account: v.account, totals: valueLedger(v.entries, prices.prices).totals })) : [];
+    const totals = perAccount.length ? sumTotals(perAccount.map((a) => a.totals)) : null;
+    const token = ibkrStatus?.connected ? ibkrStatus.token : undefined;
     const fresh = Object.entries(latest).map(([symbol, row]) => ({ symbol, ...assessFreshness(row?.date ?? null) }));
     const staleList = fresh.filter((f) => f.stale);
     const newest = fresh.reduce<string | null>((m, f) => (f.lastDate && (!m || f.lastDate > m) ? f.lastDate : m), null);
@@ -55,6 +64,11 @@ export default async function Dashboard() {
             </div>
 
             <div className="flex min-w-0 flex-col gap-3">
+                {token && token.state !== 'ok' && (
+                    <Link href="/profile#broker-connection" className="card block p-3 text-[13px] text-down">
+                        {token.state === 'expired' ? t('ibkrTokenExpired') : t('ibkrTokenExpiring', { days: token.daysLeft })}
+                    </Link>
+                )}
                 <Panel title={t('totalReturnTitle')} sub={t('totalReturnSub')}>
                     <div className={tile}>
                         {totals && totals.totalReturnCents !== null ? (
@@ -69,10 +83,15 @@ export default async function Dashboard() {
                                         dist: signed(totals.distributionsNetCents),
                                     })}
                                 </span>
+                                {perAccount.length > 1 && (
+                                    <span className="text-faint">
+                                        {perAccount.map((a) => `${t(`accounts.${a.account}`)} ${a.totals.totalReturnCents === null ? '—' : signed(a.totals.totalReturnCents)}`).join(' · ')}
+                                    </span>
+                                )}
                                 <Link href="/ledger" className="text-faint underline">{t('openLedger')}</Link>
                             </>
                         ) : (
-                            <span className="text-faint">{view && view.entries.length ? t('totalReturnNoPrice') : t('totalReturnEmpty')}</span>
+                            <span className="text-faint">{views.length ? t('totalReturnNoPrice') : t('totalReturnEmpty')}</span>
                         )}
                     </div>
                 </Panel>

@@ -19,6 +19,7 @@ import { auth, getSession } from "@/lib/better-auth/auth";
 import { getApiKeyStatus } from "@/lib/actions/api-keys.actions";
 import { getMarketDataStatus } from "@/lib/market/data-status";
 import { getLedgerSummary } from "@/lib/actions/ledger.actions";
+import { getIbkrStatus } from "@/lib/actions/ibkr.actions";
 
 export async function generateMetadata() {
     const t = await getTranslations('ProfilePage');
@@ -37,7 +38,7 @@ export default async function ProfilePage() {
         github: 'GitHub',
     };
 
-    const [accounts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail, funding] = await Promise.all([
+    const [accounts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail, funding, ibkr] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
         getApiKeyStatus(),
         getMarketDataStatus(user.id),
@@ -46,6 +47,7 @@ export default async function ProfilePage() {
         getPolicyState(),
         getSecContactEmail(),
         getFundingState(),
+        getIbkrStatus(),
     ]);
     const linked = new Set(accounts.map((a: { providerId: string }) => a.providerId));
 
@@ -77,7 +79,7 @@ export default async function ProfilePage() {
                     </Panel>
 
                     <Panel id="broker-connection" title={t('brokerConnectionTitle')} sub={t('brokerConnectionSub')}>
-                        <BrokerConnectionCard status={marketDataStatus} ledger={ledgerSummary} />
+                        <BrokerConnectionCard status={marketDataStatus} ledger={ledgerSummary} ibkr={ibkr} />
                     </Panel>
 
                     <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')}>

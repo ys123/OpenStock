@@ -1,0 +1,172 @@
+// Activity Flex Query XML → ledger rows (R10, requirements §8.3). Five sections are read:
+//   Trades            → fills (tradeID), FX trades into USD → deposits
+//   Cash Transactions → deposits, distributions, other (transactionID); an unknown type stops the whole batch
+//   Open Positions    → the statement's share counts, for reconciliation
+//   Cash Report       → the statement's USD ending cash
+//   Corporate Actions → share changes (splits and the like) as zero-cost fills
+// Only USD is booked. A deposit in another currency is skipped; when it is converted, the FX trade's USD amount is the
+// deposit (requirements §8.3: book what arrived in dollars, not the SGD balance).
+// Field names follow IBKR's documented Flex attributes; dates may be yyyyMMdd or yyyy-MM-dd, with ";HHmmss" after.
+
+import { isCashFlowType, type CashFlowRow, type CashFlowType, type FillRow } from '@/lib/ledger/types';
+
+export type FlexRow = FillRow | CashFlowRow;
+export type FlexStatementSnapshot = { asOf: string; positions: Record<string, number>; cashCents: number | null };
+export type IbkrRules = Record<string, CashFlowType>; // keyed "ibkr:<type>"
+
+export type FlexParse =
+    | { ok: true; rows: FlexRow[]; statement: FlexStatementSnapshot | null; warnings: string[]; accountIds: string[] }
+    | { ok: false; reason: 'not-flex' }
+    | { ok: false; reason: 'unknown-types'; unknown: { action: string; count: number; example: string }[] };
+
+// requirements §8.3
+const KNOWN_TYPES: Record<string, CashFlowType> = {
+    'Deposits/Withdrawals': 'deposit',
+    'Deposits & Withdrawals': 'deposit',
+    'Dividends': 'distribution',
+    'Payment In Lieu Of Dividends': 'distribution',
+    'Withholding Tax': 'other',
+    'Other Fees': 'other',
+    'Broker Interest Received': 'other',
+    'Broker Interest Paid': 'other',
+};
+export const ibkrRuleKey = (type: string) => `ibkr:${type}`;
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const decode = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
+    e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENTITIES[e] ?? m);
+
+type Attrs = Record<string, string>;
+/** Every element named `name` (opening or self-closing), as its attributes. */
+function elements(xml: string, name: string): Attrs[] {
+    const out: Attrs[] = [];
+    const re = new RegExp(`<${name}(\\s[^>]*?)?\\/?>`, 'g');
+    for (const m of xml.matchAll(re)) {
+        const attrs: Attrs = {};
+        for (const a of (m[1] ?? '').matchAll(/([\w:.-]+)\s*=\s*"([^"]*)"/g)) attrs[a[1]] = decode(a[2]);
+        out.push(attrs);
+    }
+    return out;
+}
+
+/** yyyyMMdd or yyyy-MM-dd, optionally followed by ";HHmmss" or ", HH:mm:ss" → YYYY-MM-DD, or '' */
+export function flexDate(raw: string | undefined): string {
+    const s = String(raw ?? '').trim();
+    let m = s.match(/^(\d{4})(\d{2})(\d{2})/);
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
+}
+
+const num = (raw: string | undefined) => {
+    const n = Number(String(raw ?? '').replace(/,/g, ''));
+    return Number.isFinite(n) ? n : NaN;
+};
+const cents = (n: number) => Math.round(n * 100);
+const detailOk = (a: Attrs, allowed: string[]) => !a.levelOfDetail || allowed.includes(a.levelOfDetail.toUpperCase());
+
+export function parseFlexXml(xml: string, rules: IbkrRules = {}): FlexParse {
+    if (typeof xml !== 'string' || !/<FlexQueryResponse[\s>]/.test(xml) || !/<FlexStatement[\s>]/.test(xml)) return { ok: false, reason: 'not-flex' };
+    const rows: FlexRow[] = [];
+    const warnings: string[] = [];
+    const unknown = new Map<string, { count: number; example: string }>();
+    const statements = elements(xml, 'FlexStatement');
+    const accountIds = [...new Set(statements.map((s) => s.accountId).filter(Boolean))];
+
+    // ---- Trades ----
+    for (const t of elements(xml, 'Trade')) {
+        if (!detailOk(t, ['EXECUTION'])) continue;
+        const id = t.tradeID || t.transactionID;
+        const date = flexDate(t.tradeDate || t.dateTime);
+        if (!id || !date) { warnings.push(`Trade without tradeID or date (${t.symbol ?? '?'})`); continue; }
+        const qty = num(t.quantity);
+        const price = num(t.tradePrice);
+        if (t.assetCategory === 'CASH') {
+            // FX: buying USD with another currency is money arriving in dollars
+            const [base, quote] = String(t.symbol ?? '').split('.');
+            const usd = base === 'USD' ? qty : quote === 'USD' ? -num(t.proceeds) : NaN;
+            if (Number.isFinite(usd) && usd > 0 && (base === 'USD' || quote === 'USD')) {
+                rows.push({
+                    kind: 'cash_flow', account: 'ibkr', postedDate: flexDate(t.settleDateTarget) || date, effectiveDate: date, type: 'deposit',
+                    symbol: '', amountCents: cents(usd), action: 'FX', description: `${t.symbol} @ ${t.tradePrice}`,
+                    sourceRef: `ibkr:trade:${id}`, source: 'ibkr_flex',
+                });
+            } else warnings.push(`FX trade ${t.symbol} ${t.quantity} not booked: no USD bought`);
+            continue;
+        }
+        if ((t.currency ?? 'USD') !== 'USD') { warnings.push(`Trade ${id} in ${t.currency} not booked`); continue; }
+        if (!Number.isFinite(qty) || qty === 0 || !Number.isFinite(price)) { warnings.push(`Trade ${id} has no quantity or price`); continue; }
+        const signed = (t.buySell ?? '').toUpperCase().startsWith('SELL') ? -Math.abs(qty) : Math.abs(qty);
+        const commission = num(t.ibCommission);
+        const netCash = num(t.netCash);
+        const feesCents = Number.isFinite(commission) ? Math.abs(cents(commission)) : 0;
+        rows.push({
+            kind: 'fill', account: 'ibkr', postedDate: flexDate(t.settleDateTarget) || date, effectiveDate: date,
+            symbol: String(t.symbol ?? '').trim().toUpperCase(), qty: signed, price, feesCents,
+            amountCents: Number.isFinite(netCash) ? cents(netCash) : -cents(signed * price) - feesCents,
+            action: signed > 0 ? 'BUY' : 'SELL', description: t.description ?? '',
+            sourceRef: `ibkr:trade:${id}`, source: 'ibkr_flex',
+        });
+    }
+
+    // ---- Cash Transactions ----
+    for (const c of elements(xml, 'CashTransaction')) {
+        if (!detailOk(c, ['DETAIL'])) continue;
+        const type = String(c.type ?? '').trim();
+        const id = c.transactionID;
+        if (!id) continue; // summary rows carry no id
+        const known = KNOWN_TYPES[type] ?? rules[ibkrRuleKey(type)];
+        if (!known || !isCashFlowType(known)) {
+            const u = unknown.get(type) ?? { count: 0, example: c.description ?? '' };
+            u.count++;
+            unknown.set(type, u);
+            continue;
+        }
+        if ((c.currency ?? 'USD') !== 'USD') { warnings.push(`${type} ${c.amount} ${c.currency} not booked (only USD is)`); continue; }
+        const amount = num(c.amount);
+        const date = flexDate(c.dateTime || c.reportDate || c.settleDate);
+        if (!Number.isFinite(amount) || !date) { warnings.push(`Cash transaction ${id} has no amount or date`); continue; }
+        rows.push({
+            kind: 'cash_flow', account: 'ibkr', postedDate: flexDate(c.settleDate) || date, effectiveDate: date, type: known,
+            symbol: String(c.symbol ?? '').trim().toUpperCase(), // withholding is tied to its ETF or stock, like a distribution
+            amountCents: cents(amount), action: type, description: c.description ?? '',
+            sourceRef: `ibkr:cash:${id}`, source: 'ibkr_flex',
+        });
+    }
+    if (unknown.size) {
+        return { ok: false, reason: 'unknown-types', unknown: [...unknown].map(([action, u]) => ({ action, count: u.count, example: u.example.slice(0, 120) })) };
+    }
+
+    // ---- Corporate Actions ----
+    for (const a of elements(xml, 'CorporateAction')) {
+        if (!detailOk(a, ['DETAIL'])) continue;
+        const id = a.transactionID || a.actionID;
+        const qty = num(a.quantity);
+        const date = flexDate(a.reportDate || a.dateTime);
+        if (!id || !date || !Number.isFinite(qty) || qty === 0) continue;
+        const amount = num(a.proceeds ?? a.amount);
+        rows.push({
+            kind: 'fill', account: 'ibkr', postedDate: date, effectiveDate: date, symbol: String(a.symbol ?? '').trim().toUpperCase(),
+            qty, price: 0, feesCents: 0, amountCents: Number.isFinite(amount) ? cents(amount) : 0,
+            action: `CA ${a.type ?? ''}`.trim(), description: a.description ?? '',
+            sourceRef: `ibkr:ca:${id}`, source: 'ibkr_flex',
+        });
+    }
+
+    // ---- Open Positions and Cash Report: what IBKR shows at the end of the period ----
+    const last = statements.at(-1);
+    const asOf = flexDate(last?.toDate) || rows.map((r) => r.effectiveDate).sort().at(-1) || '';
+    const positions: Record<string, number> = {};
+    const openPositions = elements(xml, 'OpenPosition').filter((p) => detailOk(p, ['SUMMARY']));
+    for (const p of openPositions) {
+        const q = num(p.position);
+        const s = String(p.symbol ?? '').trim().toUpperCase();
+        if (s && Number.isFinite(q) && q !== 0) positions[s] = (positions[s] ?? 0) + q;
+    }
+    const usd = elements(xml, 'CashReportCurrency').find((c) => c.currency === 'USD');
+    const ending = usd ? num(usd.endingCash) : NaN;
+    const hasSnapshot = /<OpenPositions[\s>/]/.test(xml) || Number.isFinite(ending);
+    const statement = asOf && hasSnapshot ? { asOf, positions, cashCents: Number.isFinite(ending) ? cents(ending) : null } : null;
+
+    return { ok: true, rows, statement, warnings, accountIds };
+}

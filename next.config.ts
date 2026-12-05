@@ -15,7 +15,12 @@ const nextConfig: NextConfig = {
     },
     typescript: {
         ignoreBuildErrors: true,
-    }
+    },
+    // Ledger uploads go through server actions: a Schwab History CSV (up to 2 MB) and a year of IBKR Flex XML (up to
+    // 8 MB, R10). The default limit is 1 MB.
+    experimental: {
+        serverActions: { bodySizeLimit: '9mb' },
+    },
 };
 
 export default withNextIntl(nextConfig);

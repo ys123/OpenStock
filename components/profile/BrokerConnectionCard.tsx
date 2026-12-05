@@ -2,13 +2,16 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Building2, CandlestickChart, Coins, LineChart, Waypoints } from 'lucide-react';
 import type { MarketDataStatus } from '@/lib/market/data-status';
+import type { IbkrStatus } from '@/lib/actions/ibkr.actions';
+import IbkrConnectionForm from '@/components/ibkr/IbkrConnectionForm';
 
+// IBKR (R10) is pulled every day through the Flex Web Service: its row holds the token form, the last pull and "Pull now".
 // Schwab has no usable API: its row says how data gets in (CSV import on /ledger), when it last did, and whether the
 // ledger matched the latest Schwab numbers. The market-data row lists each tracked symbol's newest stored Tiingo bar;
 // below it, one row per data source with its key and when it last answered.
 type LedgerSummary = { lastImportAt: string | null; reconciled: boolean | null };
 
-export default async function BrokerConnectionCard({ status, ledger }: { status: MarketDataStatus; ledger: LedgerSummary }) {
+export default async function BrokerConnectionCard({ status, ledger, ibkr }: { status: MarketDataStatus; ledger: LedgerSummary; ibkr: IbkrStatus }) {
     const t = await getTranslations('BrokerConnectionCard');
     const locale = await getLocale();
     const when = (iso: string) => new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -25,6 +28,17 @@ export default async function BrokerConnectionCard({ status, ledger }: { status:
 
     return (
         <ul className="row-list">
+            <li id="ibkr" className="flex items-start gap-3 px-3.5 py-3">
+                <span className="bento-ico"><Building2 /></span>
+                <div className="min-w-0 flex-1">
+                    <p className="font-semibold">{t('ibkr')}</p>
+                    <p className="mb-2 text-[12px] text-faint">{t('ibkrHow')}</p>
+                    <IbkrConnectionForm status={ibkr} />
+                </div>
+                {ibkr.connected && ibkr.lastSyncOk !== undefined && (
+                    <span className={`pill ${ibkr.lastSyncOk ? 'is-up' : 'is-down'}`}>{ibkr.lastSyncOk ? t('ibkrOk') : t('ibkrFailed')}</span>
+                )}
+            </li>
             <li className="flex items-start gap-3 px-3.5 py-3">
                 <span className="bento-ico"><Building2 /></span>
                 <div className="min-w-0 flex-1">

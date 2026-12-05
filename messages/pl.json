@@ -239,7 +239,18 @@
       "pending": "{count, plural, one {# zakup nie jest} few {# zakupy nie są} many {# zakupów nie jest} other {# zakupu nie jest}} jeszcze liczonych (mniej niż 21 sesji lub brak zapisanych notowań)."
     },
     "pendingEventsTitle": "Zdarzenia do potwierdzenia",
-    "pendingEventsSub": "{count, plural, =0 {Nic do potwierdzenia} one {# propozycja ze zdaniem źródłowym} few {# propozycje ze zdaniem źródłowym} many {# propozycji ze zdaniem źródłowym} other {# propozycji ze zdaniem źródłowym}}"
+    "pendingEventsSub": "{count, plural, =0 {Nic do potwierdzenia} one {# propozycja ze zdaniem źródłowym} few {# propozycje ze zdaniem źródłowym} many {# propozycji ze zdaniem źródłowym} other {# propozycji ze zdaniem źródłowym}}",
+    "reconcileHelpIbkr": "Każde pobranie z IBKR przynosi Open Positions i Cash Report, z którymi porównywany jest rejestr.",
+    "totals": {
+      "accountValue": "Łączna wartość kont",
+      "cash": "Łączna gotówka",
+      "totalReturn": "Łączny zwrot",
+      "ibkr": "IBKR {value}",
+      "schwab": "Charles Schwab {value}"
+    },
+    "ibkrPullTitle": "Automatyczne pobieranie",
+    "ibkrPullSub": "Flex Web Service, codziennie o 09:00 czasu singapurskiego",
+    "ibkrNotConnected": "Nie połączono: dodaj token Flex i Query ID w Profil → Połączenie z brokerem"
   },
   "Calculator": {
     "metaTitle": "Zlecenie na ten tydzień",
@@ -379,7 +390,11 @@
     "lastSuccess": "Ostatnia odpowiedź {time}",
     "noSuccessYet": "Brak odpowiedzi od startu serwera",
     "lastFailure": "błąd {time} ({error})",
-    "tiingoUsage": "Zapytania: {hour}/{hourly} w tej godzinie · {day}/{daily} w 24 h"
+    "tiingoUsage": "Zapytania: {hour}/{hourly} w tej godzinie · {day}/{daily} w 24 h",
+    "ibkr": "Interactive Brokers",
+    "ibkrHow": "Flex Web Service: pobierane codziennie o 09:00 czasu singapurskiego; bez zapisywania loginu i hasła",
+    "ibkrOk": "Ostatnie pobranie OK",
+    "ibkrFailed": "Ostatnie pobranie nieudane"
   },
   "ProfileForm": {
     "nameLabel": "Imię",
@@ -462,7 +477,13 @@
     "freshnessSub": "Zapisane dzienne notowania Tiingo",
     "freshnessOk": "Aktualne: ostatnie zamknięcie {date}",
     "freshnessStale": "Ponad jedną sesję w tyle: {symbols}. Karta zlecenia ukrywa dla nich limit.",
-    "freshnessNone": "brak danych"
+    "freshnessNone": "brak danych",
+    "accounts": {
+      "ibkr": "IBKR",
+      "schwab": "Schwab"
+    },
+    "ibkrTokenExpiring": "Token IBKR Flex wygasa za {days, plural, one {# dzień} other {# dni}}. Wygeneruj nowy w Client Portal i zapisz go w Profilu.",
+    "ibkrTokenExpired": "Token IBKR Flex wygasł: codzienne pobieranie zostało wstrzymane. Zapisz nowy token w Profilu."
   },
   "DataFreshness": {
     "live": "Na żywo · 15 s",
@@ -922,5 +943,63 @@
     "failed": "Nie udało się zapisać",
     "inForce": "Obowiązuje: dzień {day}",
     "pending": "W tym miesiącu: dzień {current}. Dzień {next} od zakupów {from}."
+  },
+  "Ibkr": {
+    "token": "Token Flex",
+    "tokenKeep": "Zostaw puste, by zachować zapisany",
+    "queryId": "Query ID",
+    "expiresOn": "Token wygasa",
+    "password": "Twoje hasło",
+    "save": "Zapisz",
+    "test": "Testuj połączenie",
+    "remove": "Usuń",
+    "saved": "Zapisano połączenie IBKR",
+    "removed": "Usunięto połączenie IBKR",
+    "testOk": "IBKR zaakceptował token i Query ID",
+    "savedToken": "Token …{last4} · Query ID {queryId} · wygasa {date}",
+    "unreadable": "Zapisanego tokenu nie da się już odczytać (zmienił się klucz serwera). Zapisz go ponownie.",
+    "expiresIn": "wygasa za {days, plural, one {# dzień} other {# dni}}",
+    "expired": "wygasł: codzienne pobieranie wstrzymane",
+    "noMasterKey": "Serwer nie ma SECRETS_ENCRYPTION_KEY, więc tokenu nie można zapisać.",
+    "needsPassword": "Zapisanie tokenu wymaga logowania hasłem.",
+    "lastPull": "Ostatnie pobranie {time}",
+    "pullOk": "{added, plural, =0 {nic nowego} one {# nowy wiersz} few {# nowe wiersze} many {# nowych wierszy} other {# nowych wierszy}}",
+    "pullFailed": "nieudane ({error})",
+    "neverPulled": "Jeszcze nie pobrano",
+    "pullNow": "Pobierz teraz",
+    "pulling": "Pobieranie… (do minuty)",
+    "pulled": "Dodano {added}, {skipped} już w rejestrze",
+    "uploadXml": "Prześlij historyczny XML",
+    "uploadHelp": "Historia sprzed codziennego pobierania: w Client Portal uruchom to samo Flex Query dla każdego roku z własnym zakresem dat, pobierz XML i prześlij tutaj. Wiersze już w rejestrze są pomijane.",
+    "pausedTitle": "Pobranie zawiera typy Cash Transactions, których rejestr nie zna. Nic nie zaimportowano.",
+    "pausedHelp": "Określ każdy typ; pobieranie uruchomi się ponownie.",
+    "setupTitle": "Jak skonfigurować IBKR (raz)",
+    "setup1": "Client Portal → Performance & Reports → Flex Queries → utwórz Activity Flex Query w formacie XML z sekcjami Trades, Cash Transactions, Open Positions, Cash Report i Corporate Actions, okres \"Last 7 Calendar Days\".",
+    "setup2": "Zapisz i zanotuj Query ID (numer obok zapytania).",
+    "setup3": "Na tej samej stronie otwórz Flex Web Service Configuration, włącz usługę i wygeneruj Current Token z najdłuższą ważnością; jeśli domowe IP jest stałe, dodaj je do białej listy. Zanotuj datę wygaśnięcia.",
+    "setup4": "Wpisz tutaj token, Query ID i datę wygaśnięcia, zapisz hasłem i kliknij Testuj połączenie.",
+    "errors": {
+      "expired": "Token Flex wygasł",
+      "invalidToken": "IBKR nie akceptuje tego tokenu",
+      "invalidQuery": "IBKR nie zna tego Query ID",
+      "ipRestricted": "IBKR odrzucił ten adres IP (biała lista tokenu)",
+      "rateLimited": "Za dużo zapytań do IBKR: spróbuj za minutę",
+      "rate-limited": "Za dużo prób: odczekaj minutę",
+      "notReady": "IBKR wciąż generuje raport: spróbuj za chwilę",
+      "unreachable": "Nie udało się połączyć z IBKR",
+      "failed": "Coś poszło nie tak. Spróbuj ponownie.",
+      "notConnected": "IBKR nie jest połączony: dodaj token w Profilu",
+      "not-connected": "IBKR nie jest połączony: dodaj token w Profilu",
+      "unreadable": "Nie można odczytać zapisanego tokenu: zapisz go ponownie",
+      "notFlex": "To nie jest XML Activity Flex Query",
+      "unknownTypes": "Nieznane typy Cash Transactions: nic nie zaimportowano",
+      "unauthorized": "Zaloguj się ponownie",
+      "wrong-password": "Błędne hasło",
+      "no-master-key": "Serwer nie ma SECRETS_ENCRYPTION_KEY",
+      "bad-token": "Wpisz token Flex (10–64 liter i cyfr)",
+      "bad-query": "Query ID to liczba",
+      "bad-date": "Wpisz datę wygaśnięcia tokenu",
+      "tooLarge": "Plik za duży (maks. 8 MB)"
+    }
   }
 }

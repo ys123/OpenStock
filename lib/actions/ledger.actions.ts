@@ -8,9 +8,10 @@ import {
 } from '@/database/models/ledger.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { parseSchwabCsv, type ActionRules } from '@/lib/ledger/schwab-csv';
-import { deriveHoldings, newRows, reconcile, type Holdings, type ReconcileResult } from '@/lib/ledger/derive';
-import { isCashFlowType, type CashFlowType, type FillRow, type CashFlowRow } from '@/lib/ledger/types';
+import { deriveHoldings, reconcile, type Holdings, type ReconcileResult } from '@/lib/ledger/derive';
+import { isCashFlowType, isLedgerAccount, type CashFlowType, type FillRow, type CashFlowRow, type LedgerAccount } from '@/lib/ledger/types';
 import { parseCents } from '@/lib/ledger/money';
+import { writeImport } from '@/lib/ledger/store';
 
 // Errors are codes; the page shows them in the viewer's language (LedgerPage.errors.*).
 export type LedgerError =
@@ -21,6 +22,7 @@ export type LedgerEntry =
     | (Omit<CashFlowRow, 'account'> & { id: string });
 
 export type LedgerView = {
+    account: LedgerAccount;
     holdings: Holdings;
     entries: LedgerEntry[];               // newest first
     lastImport: { at: string; fileName: string; added: number; skipped: number; warnings: string[] } | null;
@@ -34,22 +36,27 @@ const revalidate = () => { revalidatePath('/ledger'); revalidatePath('/profile')
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
-async function loadEntries(userId: string) {
+async function loadEntries(userId: string, account: LedgerAccount) {
     const db = await connectToDatabase();
     const [fills, flows] = await Promise.all([
-        fillModel(db).find({ userId }).lean(),
-        cashFlowModel(db).find({ userId }).lean(),
+        fillModel(db).find({ userId, account }).lean(),
+        cashFlowModel(db).find({ userId, account }).lean(),
     ]);
     return { db, fills, flows };
 }
 
-export async function getLedger(): Promise<LedgerView> {
+// One account's ledger (R10): IBKR and Schwab are never mixed. Holdings, cash, value and reconciliation are worked out
+// per account; a page that shows both adds the two up.
+export async function getLedger(account: LedgerAccount = 'schwab'): Promise<LedgerView> {
+    if (!isLedgerAccount(account)) account = 'schwab';
     const userId = await requireUserIdForRead();
-    const { db, fills, flows } = await loadEntries(userId);
+    const { db, fills, flows } = await loadEntries(userId, account);
+    // Imports saved before R10 carry no account: they were all Schwab CSV files
+    const importFilter = account === 'schwab' ? { userId, account: { $ne: 'ibkr' } } : { userId, account };
     const [lastImport, statement, rules] = await Promise.all([
-        ledgerImportModel(db).findOne({ userId }).sort({ createdAt: -1 }).lean(),
-        ledgerStatementModel(db).findOne({ userId }).sort({ asOf: -1, createdAt: -1 }).lean(),
-        actionRuleModel(db).find({ userId }).sort({ action: 1 }).lean(),
+        ledgerImportModel(db).findOne(importFilter).sort({ createdAt: -1 }).lean(),
+        ledgerStatementModel(db).findOne({ userId, account }).sort({ asOf: -1, createdAt: -1 }).lean(),
+        actionRuleModel(db).find({ userId, action: account === 'ibkr' ? /^ibkr:/ : { $not: /^ibkr:/ } }).sort({ action: 1 }).lean(),
     ]);
     const entries: LedgerEntry[] = [
         ...fills.map((f) => ({
@@ -71,6 +78,7 @@ export async function getLedger(): Promise<LedgerView> {
         createdAt: new Date(statement.createdAt).toISOString(),
     };
     return {
+        account,
         holdings,
         entries,
         lastImport: lastImport && {
@@ -112,34 +120,9 @@ export async function importSchwabCsv(fileName: string, text: string): Promise<I
             if (parsed.reason === 'bad-rows') return { ok: false, error: 'badRows', problems: parsed.problems.slice(0, 20) };
             return { ok: false, error: 'noHeader' };
         }
-        const Fill = fillModel(db);
-        const CashFlow = cashFlowModel(db);
-        await Promise.all([Fill.init(), CashFlow.init()]); // unique indexes exist before the first write
-        const refs = parsed.rows.map((r) => r.sourceRef);
-        const existing = new Set([
-            ...(await Fill.find({ userId, sourceRef: { $in: refs } }, { sourceRef: 1 }).lean()).map((r) => r.sourceRef),
-            ...(await CashFlow.find({ userId, sourceRef: { $in: refs } }, { sourceRef: 1 }).lean()).map((r) => r.sourceRef),
-        ]);
-        const fresh = newRows(existing, parsed.rows);
-        const record = await ledgerImportModel(db).create({
-            userId, source: 'schwab_csv', fileName: String(fileName ?? '').slice(0, 200),
-            fileSha256: createHash('sha256').update(text).digest('hex'),
-            added: fresh.length, skipped: parsed.rows.length - fresh.length, warnings: parsed.warnings.slice(0, 50),
-        });
-        const importId = String(record._id);
-        const strip = <T extends { kind: string }>(row: T) => { const { kind, ...rest } = row; void kind; return rest; };
-        const fills = fresh.filter((r) => r.kind === 'fill').map((r) => ({ ...strip(r), userId, importId }));
-        const flows = fresh.filter((r) => r.kind === 'cash_flow').map((r) => ({ ...strip(r), userId, importId }));
-        // ordered:false + the unique index: a concurrent import of the same file can't double a row
-        const insert = async (m: typeof Fill | typeof CashFlow, docs: object[]) => {
-            if (!docs.length) return;
-            try { await (m as typeof Fill).insertMany(docs, { ordered: false }); }
-            catch (e) { if ((e as { code?: number })?.code !== 11000) throw e; }
-        };
-        await insert(Fill, fills);
-        await insert(CashFlow, flows);
+        const { added, skipped } = await writeImport(userId, { account: 'schwab', source: 'schwab_csv', fileName, text, rows: parsed.rows, warnings: parsed.warnings });
         revalidate();
-        return { ok: true, added: fresh.length, skipped: parsed.rows.length - fresh.length, warnings: parsed.warnings };
+        return { ok: true, added, skipped, warnings: parsed.warnings };
     } catch (e) {
         console.error('Ledger import failed:', e instanceof Error ? e.message : e);
         return { ok: false, error: 'failed' };

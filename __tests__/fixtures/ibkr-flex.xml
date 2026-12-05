@@ -1,0 +1,32 @@
+<!-- Made-up Activity Flex Query output in the structure of IBKR's documentation (no real account). Replace with a
+     redacted real export once one is available. -->
+<FlexQueryResponse queryName="OpenStock daily" type="AF">
+<FlexStatements count="1">
+<FlexStatement accountId="U0000000" fromDate="20261201" toDate="20261207" period="Last7CalendarDays" whenGenerated="20261208;083015">
+<Trades>
+<Trade accountId="U0000000" currency="USD" assetCategory="STK" symbol="AAPL" description="APPLE INC" conid="265598" tradeID="400000001" tradeDate="20261202" settleDateTarget="20261203" buySell="BUY" quantity="10" tradePrice="190" proceeds="-1900" ibCommission="-1" netCash="-1901" levelOfDetail="EXECUTION" />
+<Trade accountId="U0000000" currency="USD" assetCategory="STK" symbol="AAPL" description="APPLE INC" conid="265598" tradeID="" tradeDate="20261202" buySell="BUY" quantity="10" tradePrice="190" ibCommission="-1" netCash="-1901" levelOfDetail="ORDER" />
+<Trade accountId="U0000000" currency="USD" assetCategory="STK" symbol="VOO" description="VANGUARD S&amp;P 500 ETF" conid="136155102" tradeID="400000002" tradeDate="20261204" settleDateTarget="20261205" buySell="BUY" quantity="5" tradePrice="500" proceeds="-2500" ibCommission="-1" netCash="-2501" levelOfDetail="EXECUTION" />
+<Trade accountId="U0000000" currency="SGD" assetCategory="CASH" symbol="USD.SGD" description="USD.SGD" conid="37928772" tradeID="400000003" tradeDate="20261201" settleDateTarget="20261203" buySell="BUY" quantity="740" tradePrice="1.3514" proceeds="-1000.04" ibCommission="0" netCash="-1000.04" levelOfDetail="EXECUTION" />
+</Trades>
+<CashTransactions>
+<CashTransaction accountId="U0000000" currency="USD" symbol="" type="Deposits/Withdrawals" dateTime="20261201;101500" settleDate="20261201" amount="10000" description="CASH RECEIPTS / ELECTRONIC FUND TRANSFERS" transactionID="500000001" levelOfDetail="DETAIL" />
+<CashTransaction accountId="U0000000" currency="SGD" symbol="" type="Deposits/Withdrawals" dateTime="20261201;101600" settleDate="20261201" amount="1000.04" description="CASH RECEIPTS / ELECTRONIC FUND TRANSFERS" transactionID="500000002" levelOfDetail="DETAIL" />
+<CashTransaction accountId="U0000000" currency="USD" symbol="AAPL" type="Dividends" dateTime="20261205;202000" settleDate="20261205" amount="2.4" description="AAPL(US0378331005) CASH DIVIDEND USD 0.24 PER SHARE (Ordinary Dividend)" transactionID="500000003" levelOfDetail="DETAIL" />
+<CashTransaction accountId="U0000000" currency="USD" symbol="AAPL" type="Withholding Tax" dateTime="20261205;202000" settleDate="20261205" amount="-0.72" description="AAPL(US0378331005) CASH DIVIDEND USD 0.24 PER SHARE - US TAX" transactionID="500000004" levelOfDetail="DETAIL" />
+<CashTransaction accountId="U0000000" currency="USD" symbol="" type="Deposits/Withdrawals" amount="10000" levelOfDetail="SUMMARY" />
+</CashTransactions>
+<OpenPositions>
+<OpenPosition accountId="U0000000" currency="USD" assetCategory="STK" symbol="AAPL" position="10" markPrice="192" levelOfDetail="SUMMARY" />
+<OpenPosition accountId="U0000000" currency="USD" assetCategory="STK" symbol="VOO" position="5" markPrice="501" levelOfDetail="SUMMARY" />
+</OpenPositions>
+<CashReport>
+<CashReportCurrency accountId="U0000000" currency="BASE_SUMMARY" endingCash="6339.68" />
+<CashReportCurrency accountId="U0000000" currency="USD" endingCash="6339.68" />
+<CashReportCurrency accountId="U0000000" currency="SGD" endingCash="0" />
+</CashReport>
+<CorporateActions>
+</CorporateActions>
+</FlexStatement>
+</FlexStatements>
+</FlexQueryResponse>

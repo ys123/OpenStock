@@ -1,0 +1,53 @@
+import 'server-only';
+import { createHash } from 'node:crypto';
+import { connectToDatabase } from '@/database/mongoose';
+import { cashFlowModel, fillModel, ledgerImportModel, ledgerStatementModel } from '@/database/models/ledger.model';
+import { newRows } from '@/lib/ledger/derive';
+import type { CashFlowRow, FillRow, LedgerAccount } from '@/lib/ledger/types';
+
+// Writes one import (Schwab CSV, IBKR Flex pull or uploaded IBKR XML) into the ledger. Rows already there (same
+// sourceRef: Schwab's row hash, IBKR's tradeID / transactionID) are skipped, so importing twice adds nothing.
+export async function writeImport(userId: string, input: {
+    account: LedgerAccount; source: 'schwab_csv' | 'ibkr_flex'; fileName: string; text: string;
+    rows: (FillRow | CashFlowRow)[]; warnings: string[];
+}): Promise<{ added: number; skipped: number }> {
+    const db = await connectToDatabase();
+    const Fill = fillModel(db);
+    const CashFlow = cashFlowModel(db);
+    await Promise.all([Fill.init(), CashFlow.init()]); // unique indexes exist before the first write
+    const refs = input.rows.map((r) => r.sourceRef);
+    const existing = new Set([
+        ...(await Fill.find({ userId, sourceRef: { $in: refs } }, { sourceRef: 1 }).lean()).map((r) => r.sourceRef),
+        ...(await CashFlow.find({ userId, sourceRef: { $in: refs } }, { sourceRef: 1 }).lean()).map((r) => r.sourceRef),
+    ]);
+    const fresh = newRows(existing, input.rows);
+    const skipped = input.rows.length - fresh.length;
+    const record = await ledgerImportModel(db).create({
+        userId, account: input.account, source: input.source, fileName: String(input.fileName ?? '').slice(0, 200),
+        fileSha256: createHash('sha256').update(input.text).digest('hex'),
+        added: fresh.length, skipped, warnings: input.warnings.slice(0, 50),
+    });
+    const importId = String(record._id);
+    const strip = <T extends { kind: string }>(row: T) => { const { kind, ...rest } = row; void kind; return rest; };
+    const fills = fresh.filter((r) => r.kind === 'fill').map((r) => ({ ...strip(r), userId, importId }));
+    const flows = fresh.filter((r) => r.kind === 'cash_flow').map((r) => ({ ...strip(r), userId, importId }));
+    // ordered:false + the unique index: a concurrent import of the same rows can't double one
+    const insert = async (m: typeof Fill | typeof CashFlow, docs: object[]) => {
+        if (!docs.length) return;
+        try { await (m as typeof Fill).insertMany(docs, { ordered: false }); }
+        catch (e) { if ((e as { code?: number })?.code !== 11000) throw e; }
+    };
+    await insert(Fill, fills);
+    await insert(CashFlow, flows);
+    return { added: fresh.length, skipped };
+}
+
+/** What the broker shows at a date, to reconcile against: IBKR's Open Positions and Cash Report. */
+export async function writeStatement(userId: string, account: LedgerAccount, source: 'manual' | 'ibkr_flex', s: { asOf: string; positions: Record<string, number>; cashCents: number }) {
+    const db = await connectToDatabase();
+    await ledgerStatementModel(db).updateOne(
+        { userId, account, source, asOf: s.asOf },
+        { $set: { positions: Object.entries(s.positions).map(([symbol, qty]) => ({ symbol, qty })), cashCents: s.cashCents }, $setOnInsert: { createdAt: new Date() } },
+        { upsert: true },
+    );
+}

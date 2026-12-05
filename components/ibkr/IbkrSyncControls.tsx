@@ -1,0 +1,105 @@
+'use client';
+
+import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useLocale, useTranslations } from 'next-intl';
+import { toast } from 'sonner';
+import { RefreshCw, Upload } from 'lucide-react';
+import { syncIbkrNow, uploadIbkrXml, type IbkrStatus } from '@/lib/actions/ibkr.actions';
+import { setActionRule } from '@/lib/actions/ledger.actions';
+import { ibkrRuleKey } from '@/lib/ibkr/parse';
+import { CASH_FLOW_TYPES } from '@/lib/ledger/types';
+
+type Result = Awaited<ReturnType<typeof syncIbkrNow>> | Awaited<ReturnType<typeof uploadIbkrXml>>;
+
+// The IBKR pull on /ledger and Profile (R10): when it last ran and how, "Pull now", and (on /ledger) a one-time upload
+// of history XML exported from Client Portal. A Cash Transactions type the parser doesn't know stops the whole batch;
+// it is listed here to classify, then the same pull or file runs again.
+export default function IbkrSyncControls({ status, upload = false }: { status: IbkrStatus; upload?: boolean }) {
+    const t = useTranslations('Ibkr');
+    const tl = useTranslations('LedgerPage');
+    const locale = useLocale();
+    const router = useRouter();
+    const input = useRef<HTMLInputElement>(null);
+    const [busy, setBusy] = useState(false);
+    const [file, setFile] = useState<{ name: string; text: string } | null>(null);
+    const [paused, setPaused] = useState(status.paused);
+    const when = (iso: string) => new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+    const show = (r: Result) => {
+        if (r.ok) {
+            setPaused([]);
+            toast.success(t('pulled', { added: r.added, skipped: r.skipped }));
+            router.refresh();
+            return;
+        }
+        if (r.error === 'unknownTypes' && 'unknown' in r && r.unknown) setPaused(r.unknown);
+        toast.error(t(`errors.${r.error}`));
+    };
+    const pull = async (f = file) => {
+        setBusy(true);
+        try {
+            show(f ? await uploadIbkrXml(f.name, f.text) : await syncIbkrNow());
+        } catch {
+            toast.error(t('errors.failed'));
+        } finally {
+            setBusy(false);
+        }
+    };
+    const onFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const picked = event.target.files?.[0];
+        event.target.value = '';
+        if (!picked) return;
+        const f = { name: picked.name, text: await picked.text() };
+        setFile(f);
+        await pull(f);
+    };
+    const classify = async (type: string, as: string) => {
+        const r = await setActionRule(ibkrRuleKey(type), as);
+        if (!r.ok) return toast.error(t('errors.failed'));
+        await pull();
+    };
+
+    return (
+        <div className="flex flex-col gap-2 text-[13px]">
+            <p className="text-faint">
+                {status.lastSyncAt
+                    ? `${t('lastPull', { time: when(status.lastSyncAt) })} · ${status.lastSyncOk ? t('pullOk', { added: status.lastAdded ?? 0 }) : t('pullFailed', { error: status.lastError ?? '' })}`
+                    : t('neverPulled')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+                {status.connected && (
+                    <button type="button" className="btn btn-ghost h-8" disabled={busy} onClick={() => { setFile(null); void pull(null); }}>
+                        <RefreshCw className="size-4" /> {busy ? t('pulling') : t('pullNow')}
+                    </button>
+                )}
+                {upload && (
+                    <>
+                        <input ref={input} type="file" accept=".xml,text/xml,application/xml" className="hidden" onChange={onFile} />
+                        <button type="button" className="btn btn-ghost h-8" disabled={busy} onClick={() => input.current?.click()}>
+                            <Upload className="size-4" /> {t('uploadXml')}
+                        </button>
+                    </>
+                )}
+            </div>
+            {upload && <p className="text-[12px] text-faint">{t('uploadHelp')}</p>}
+            {paused.length > 0 && (
+                <div className="flex flex-col gap-2">
+                    <p className="text-down">{t('pausedTitle')}</p>
+                    {paused.map((u) => (
+                        <div key={u.action} className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold">{u.action}</span>
+                            <span className="text-faint">×{u.count}{u.example ? ` · ${u.example}` : ''}</span>
+                            {CASH_FLOW_TYPES.map((type) => (
+                                <button key={type} type="button" className="btn btn-ghost h-7" disabled={busy} onClick={() => classify(u.action, type)}>
+                                    {tl(`types.${type}`)}
+                                </button>
+                            ))}
+                        </div>
+                    ))}
+                    <p className="text-faint">{t('pausedHelp')}</p>
+                </div>
+            )}
+        </div>
+    );
+}

@@ -141,6 +141,7 @@ Every variable is listed with comments in [`.env.example`](.env.example). The on
 | `ALPHA_VANTAGE_API_KEY` | No | Server-wide fallback Alpha Vantage key (ETF holdings weekly, annual income statements), used when a user hasn't saved their own. Free plan: 25 requests a day |
 | `TIINGO_API_KEY` | Yes (for the order card) | Server-wide Tiingo key: the one source of daily bars and dividends, stored in MongoDB (`market_daily_bars`: ten years per tracked symbol, then one request a trading day), and quotes Finnhub can't give. Free plan: 50 requests an hour; the server caps itself at 40 an hour and 200 a day. With a key, on-screen US prices also stream live from Tiingo's IEX WebSocket (one shared server-side connection, relayed to the browser as Server-Sent Events) |
 | `TIINGO_WS_THRESHOLD` | No | Tiingo WebSocket level: `6` (default, Tiingo reference price, free accounts) or `5`/`0` (IEX trades/quotes, need IEX's data agreement on the Tiingo account) |
+| `CRON_SECRET` | No (yes for the daily IBKR pull) | Secret the router's crontab sends to `POST /api/ledger/ibkr-sync`. At least 16 characters: `openssl rand -hex 24`. Without it the route answers 401 |
 | `DISABLE_SIGNUP` | No | `true` refuses new accounts (email and social). Existing accounts sign in as usual. For a private instance, set it once your own account exists |
 | `GOOGLE_CLIENT_ID` / `_SECRET`, `GITHUB_CLIENT_ID` / `_SECRET` | No | Social sign-in. Callbacks: `<BETTER_AUTH_URL>/api/auth/callback/google` and `/github` |
 
@@ -228,6 +229,26 @@ On OpenWrt, run `/etc/init.d/cron restart` after editing.
 - **A real restore.** Stop the app, then run
   `docker exec -i openstock-mongodb sh -c 'mongorestore --archive --gzip --drop -u root -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' < backups/<date>.archive.gz`.
   Start the app again and check the reconciliation card on `/ledger` against your latest Schwab statement.
+
+### Daily IBKR pull <a name="ibkr"></a>
+
+IBKR's activity comes in through the Flex Web Service: no IB Gateway, and no IBKR username or password is stored.
+
+**In IBKR (once).**
+1. Client Portal → Performance & Reports → Flex Queries → create an **Activity Flex Query**. Format XML. Sections: Trades, Cash Transactions, Open Positions, Cash Report, Corporate Actions. Period "Last 7 Calendar Days". Save it and note its **Query ID**.
+2. On the same page, open **Flex Web Service Configuration**, enable it and generate the **Current Token** with the longest validity. If your home IP is fixed, add it to the whitelist. Note the expiry date.
+3. In OpenStock: Profile → Broker connection → IBKR. Enter the token, Query ID and expiry, save with your password, then press **Test connection**.
+
+**On the router.** Put `CRON_SECRET=<openssl rand -hex 24>` in `.env`, recreate the app container, copy `scripts/ibkr-sync.sh` next to the backup script, and add to the crontab. The pull runs at 09:00 Singapore time, after the US close. Check the router's time zone with `date`. If it shows UTC, use `0 1 * * *` instead.
+
+```sh
+0 9 * * * /mnt/nvme0n1p1/openstock/scripts/ibkr-sync.sh >> /mnt/nvme0n1p1/openstock/backups/ibkr-sync.log 2>&1
+```
+
+- **Each pull.** It fetches the last 7 days. Rows already in the ledger (same `tradeID` / `transactionID`) are skipped, and the result is written to `provider_events` (provider `ibkr`).
+- **Unknown Cash Transactions type.** If the pull has a type the ledger hasn't seen, the whole batch waits until you classify it on `/ledger`.
+- **History.** For the time before the daily pull, run the same Flex Query in Client Portal once per year with a custom date range and upload each XML on `/ledger` → IBKR.
+- **Token expiry.** Overview warns 14 days before the token expires. After that the daily pull stops until a new token is saved.
 
 ### One-click deploys
 

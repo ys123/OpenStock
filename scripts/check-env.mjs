@@ -53,6 +53,7 @@ const optionalVars = {
 
     // Private instance: refuse new accounts once the owner has one
     'DISABLE_SIGNUP': '"true" refuses new sign-ups (email and social); existing accounts sign in as usual',
+    'CRON_SECRET': 'Secret for the daily IBKR pull (POST /api/ledger/ibkr-sync from the router crontab), at least 16 characters (openssl rand -hex 24)',
 
     // Docker Compose only
     'MONGO_ROOT_PASSWORD': 'Root password for the Compose MongoDB (use the same one in MONGODB_URI)',
@@ -172,7 +173,7 @@ for (const [key, description] of Object.entries(optionalVars)) {
             key,
             description,
             // The master key is never printed, not even in part
-            value: key === 'SECRETS_ENCRYPTION_KEY' ? '(set, hidden)' : maskValue(value.trim()),
+            value: key === 'SECRETS_ENCRYPTION_KEY' || key === 'CRON_SECRET' ? '(set, hidden)' : maskValue(value.trim()),
         });
     }
 }

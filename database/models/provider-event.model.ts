@@ -3,11 +3,13 @@ import { modelOn, type DbHandle } from '@/database/request-connection';
 
 // Market-data source events (R3), so health and the Tiingo request budget survive a container restart. One row per
 // Tiingo request (request: true; the budget counts these), plus success/failure marks for Finnhub and Alpha Vantage
-// at most once a minute each. Rows expire after 30 days.
+// at most once a minute each. IBKR Flex syncs (R10) write one row each, with how many ledger rows they added. Rows expire after 30 days.
 export interface IProviderEvent {
-    provider: 'tiingo' | 'finnhub' | 'alphavantage';
+    provider: 'tiingo' | 'finnhub' | 'alphavantage' | 'ibkr';
     ok: boolean;
     error?: string;
+    added?: number; // ibkr: rows a sync added
+    userId?: string; // ibkr: whose ledger
     request: boolean;
     at: Date;
 }
@@ -16,9 +18,11 @@ export const PROVIDER_EVENT_TTL_SECONDS = 30 * 24 * 3600;
 
 const ProviderEventSchema = new Schema<IProviderEvent>(
     {
-        provider: { type: String, enum: ['tiingo', 'finnhub', 'alphavantage'], required: true },
+        provider: { type: String, enum: ['tiingo', 'finnhub', 'alphavantage', 'ibkr'], required: true },
         ok: { type: Boolean, required: true },
         error: { type: String },
+        added: { type: Number },
+        userId: { type: String },
         request: { type: Boolean, default: false },
         at: { type: Date, required: true },
     },

@@ -335,7 +335,9 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                 </div>
                 {rate && rate.touch21 !== null && rate.medianMae21 !== null && (
                     <p className="mt-2 px-1 text-[12px] text-faint num">
-                        {t('baseRates', { symbol: sym, years: Math.max(1, Math.round(rate.n / 252)), touch21: `${(rate.touch21 * 100).toFixed(0)}%`, mae21: `${(rate.medianMae21 * 100).toFixed(1)}%` })}
+                        {rate.estimate
+                            ? t('baseRatesEstimated', { symbol: sym, reference: rate.estimate.reference, k: rate.estimate.k.toFixed(1), sessions: rate.estimate.sessions, years: Math.max(1, Math.round(rate.n / 252)), touch21: `${(rate.touch21 * 100).toFixed(0)}%`, mae21: `${(rate.medianMae21 * 100).toFixed(1)}%` })
+                            : t('baseRates', { symbol: sym, years: Math.max(1, Math.round(rate.n / 252)), touch21: `${(rate.touch21 * 100).toFixed(0)}%`, mae21: `${(rate.medianMae21 * 100).toFixed(1)}%` })}
                     </p>
                 )}
                 {under && (

@@ -367,7 +367,8 @@
     "policyRules": "Order type and shares come from investment policy v{version}.",
     "policyPending": "v{version} takes effect {date}.",
     "policyEdit": "Change in Profile",
-    "underweight": "Furthest under its target weight: {symbol} ({current}% now, target {target}%)."
+    "underweight": "Furthest under its target weight: {symbol} ({current}% now, target {target}%).",
+    "baseRatesEstimated": "Estimate (QQQ converted by volatility, k = {k}): {symbol} has only {sessions, plural, one {# session} other {# sessions}} of history, so this reads {reference}'s last {years, plural, one {# year} other {# years}} scaled by k. A buy at the close went below its price within a month about {touch21} of the time, with a median worst dip of about {mae21}. Going below is not a wrong buy."
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

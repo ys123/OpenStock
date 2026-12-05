@@ -1,9 +1,15 @@
-# Cuts a release by hand (Actions → "Release" → Run workflow): tags the given commit, publishes a GitHub release
-# and gives the arm64 image that was already built for that commit (ghcr.io/ys123/openstock:sha-<short>) a version
+# Two ways in:
+#   1. GitHub → Releases → Draft a new release, with a new tag such as v1.0.0 on strip-marketing. The tag push runs
+#      this workflow, which only adds the version tag to the image (the release already exists).
+#   2. Actions → "Release" → Run workflow. GitHub lists a manual workflow only when it is on the default branch
+#      (main, still upstream here), so this needs `gh workflow run release.yml --ref strip-marketing -f version=...`.
+# Either way it gives the arm64 image that was already built for that commit (ghcr.io/ys123/openstock:sha-<short>) a version
 # tag, so `image: ghcr.io/ys123/openstock:<version>` is a rollback point. Nothing is rebuilt.
 name: Release
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
@@ -28,8 +34,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ github.event_name == 'push' && github.ref || inputs.ref }}
           fetch-depth: 0
+      - id: version
+        env:
+          VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+        run: echo "value=${VERSION}" >> "$GITHUB_OUTPUT"
       - id: sha
         run: |
           echo "full=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -42,13 +52,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Add the version tag to the commit's image
         env:
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ steps.version.outputs.value }}
           SHORT: ${{ steps.sha.outputs.short }}
         run: |
           docker buildx imagetools create \
             --tag "ghcr.io/ys123/openstock:${VERSION}" \
             "ghcr.io/ys123/openstock:sha-${SHORT}"
       - name: Create the tag and the GitHub release
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ inputs.version }}

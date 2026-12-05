@@ -36,7 +36,7 @@ export async function getBehaviorReview(): Promise<BehaviorReview> {
         .filter((r) => r.type === 'rule_change' && (r.data as { setting?: string })?.setting === 'focusMode')
         .map((r) => ({ at: new Date(r.at).getTime(), on: !!(r.data as { value?: boolean }).value }));
     const events: BlockEvent[] = rows
-        .filter((r) => r.type !== 'rule_change')
+        .filter((r) => r.type === 'page_view' || r.type === 'off_plan_fill' || r.type === 'regret_score')
         .map((r) => ({ at: new Date(r.at).getTime(), type: r.type as BlockEvent['type'], score: r.score ?? null }));
     // The trial starts with the first page view or focus switch; older off-plan fills are history, not the trial
     const starts = [...rows.filter((r) => r.type === 'page_view' || r.type === 'rule_change').map((r) => new Date(r.at).getTime())];

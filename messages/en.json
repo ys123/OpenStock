@@ -275,7 +275,7 @@
     "pendingEventsSub": "{count, plural, =0 {Nothing to confirm} one {# proposal, with its source sentence} other {# proposals, each with its source sentence}}"
   },
   "Calculator": {
-    "metaTitle": "Calculator",
+    "metaTitle": "This week's order",
     "title": "This week's order",
     "when": "{date} · buy {index} of {count} this round",
     "whenSkip": "{date} · no buy this week",
@@ -372,7 +372,22 @@
     "policyPending": "v{version} takes effect {date}.",
     "policyEdit": "Change in Profile",
     "underweight": "Furthest under its target weight: {symbol} ({current}% now, target {target}%).",
-    "baseRatesEstimated": "Estimate (QQQ converted by volatility, k = {k}): {symbol} has only {sessions, plural, one {# session} other {# sessions}} of history, so this reads {reference}'s last {years, plural, one {# year} other {# years}} scaled by k. A buy at the close went below its price within a month about {touch21} of the time, with a median worst dip of about {mae21}. Going below is not a wrong buy."
+    "baseRatesEstimated": "Estimate (QQQ converted by volatility, k = {k}): {symbol} has only {sessions, plural, one {# session} other {# sessions}} of history, so this reads {reference}'s last {years, plural, one {# year} other {# years}} scaled by k. A buy at the close went below its price within a month about {touch21} of the time, with a median worst dip of about {mae21}. Going below is not a wrong buy.",
+    "saveFailed": "Couldn't save to the server; kept in this browser for now",
+    "placeBy": "Place it on {date} before the US market opens (before {time} Singapore time, {season, select, summer {US summer time: 21:30} other {US winter time: 22:30}})",
+    "stepsLabel": "This week's steps",
+    "stepAmount": "Confirm this month's amount below",
+    "stepAmountDone": "This month's amount confirmed: {amount}",
+    "stepPlaced": "Place this week's order at Schwab ({date})",
+    "stepPlacedDone": "This week's order is placed ({date})",
+    "stepPlacedButton": "I've placed it",
+    "stepPlacedSaved": "Marked as placed",
+    "stepFilled": "Import the {symbol} fill: export Schwab's History CSV after it fills",
+    "stepFilledDone": "This week's {symbol} fill is in the ledger",
+    "stepFilledLink": "Go to the ledger",
+    "prefillDeposit": "Schwab deposit this month: {amount} ({dates}). Use it as this month's amount?",
+    "prefillPrevious": "Same as last month: {amount}. You can change it.",
+    "prefillConfirm": "Confirm"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -540,7 +555,7 @@
     "watchingEmpty": "Star a stock to pin it here.",
     "signOut": "Sign out",
     "ledger": "Ledger",
-    "calculator": "Calculator",
+    "calculator": "This week's order",
     "performance": "Review"
   },
   "TabBar": {
@@ -549,7 +564,7 @@
       "watchlist": "Watchlist",
       "profile": "Profile",
       "ledger": "Ledger",
-      "calculator": "Calculator",
+      "calculator": "This week's order",
       "performance": "Review"
     },
     "openMenu": "Open menu",

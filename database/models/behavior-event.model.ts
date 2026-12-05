@@ -6,7 +6,8 @@ import { modelOn, type DbHandle } from '@/database/request-connection';
 //   off_plan_fill  a ledger fill outside the plan (ref = the fill's id, date = its trade date)
 //   regret_score   1 (calm) to 5 (regret) after a buy, or skipped (score null); ref = the fill's id
 //   rule_change    a change to the rules or to focus mode (data says what)
-export const BEHAVIOR_TYPES = ['page_view', 'off_plan_fill', 'regret_score', 'rule_change'] as const;
+//   order_placed   the user says this week's order is placed (R12; ref = the buy date, data.symbol)
+export const BEHAVIOR_TYPES = ['page_view', 'off_plan_fill', 'regret_score', 'rule_change', 'order_placed'] as const;
 export type BehaviorType = (typeof BEHAVIOR_TYPES)[number];
 
 export interface IBehaviorEvent {

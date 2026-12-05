@@ -8,6 +8,8 @@ import PasswordForm from "@/components/profile/PasswordForm";
 import ApiKeysCard from "@/components/profile/ApiKeysCard";
 import BrokerConnectionCard from "@/components/profile/BrokerConnectionCard";
 import FocusModeCard from "@/components/profile/FocusModeCard";
+import PolicyCard from "@/components/profile/PolicyCard";
+import { getPolicyState } from "@/lib/actions/policy.actions";
 import { getFocusMode } from "@/lib/actions/behavior.actions";
 import { auth, getSession } from "@/lib/better-auth/auth";
 import { getUserWatchlist } from "@/lib/actions/watchlist.actions";
@@ -35,7 +37,7 @@ export default async function ProfilePage() {
         github: 'GitHub',
     };
 
-    const [accounts, watchlist, alerts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode] = await Promise.all([
+    const [accounts, watchlist, alerts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
         getUserWatchlist(),
         getUserAlerts(),
@@ -43,6 +45,7 @@ export default async function ProfilePage() {
         getMarketDataStatus(user.id),
         getLedgerSummary(),
         getFocusMode(),
+        getPolicyState(),
     ]);
     const linked = new Set(accounts.map((a: { providerId: string }) => a.providerId));
     const activeAlerts = alerts.filter((a: { triggered?: boolean }) => !a.triggered).length;
@@ -114,6 +117,10 @@ export default async function ProfilePage() {
                     )}
                 </div>
             </div>
+
+            <Panel id="policy" title={t('policyTitle')} sub={t('policySub')}>
+                <PolicyCard state={policy} />
+            </Panel>
 
             {/* Data sources: their own full-width row, side by side on wide screens */}
             <div className="grid items-start gap-3 xl:grid-cols-2">

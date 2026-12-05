@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Copy, RefreshCw } from 'lucide-react';
 import { fetchBaseRates, fetchExposure, fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
 import { getRegretPrompt, recordRegret, type RegretPrompt } from '@/lib/actions/behavior.actions';
+import { getPolicyState, type PolicyState } from '@/lib/actions/policy.actions';
 import { useLiveQuotes } from '@/hooks/useLiveQuotes';
 import { compareLive, FINNHUB_POLL_MS, isRegularHours, shouldPollFinnhub, STREAM_SILENCE_MS, type LiveSource } from '@/lib/order-live';
 import type { Reference } from '@/lib/market/reference';
@@ -129,6 +130,19 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     useEffect(() => { if (ready) try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* storage off */ } }, [st, ready]);
     const update = (patch: Partial<Settings>) => setSt((s) => ({ ...s, ...patch }));
 
+    // The investment policy in force (T11) decides the order type and share mode, and the symbol the card opens on.
+    // A change saved in Profile waits out its cooling-off period; until then the old version keeps applying here.
+    const [policy, setPolicy] = useState<PolicyState | null>(null);
+    useEffect(() => {
+        if (!ready) return;
+        getPolicyState().then((p) => {
+            setPolicy(p);
+            if (p.current) setSt((s) => ({ ...s, sym: p.current!.settings.symbol }));
+        }).catch(() => {});
+    }, [ready]);
+    const ruled = policy?.current ?? null;
+    const planType = ruled?.settings.orderType ?? st.plan;
+    const shareMode = ruled?.settings.shares ?? st.mode;
     const closed = useMemo(() => new Set(st.closed), [st.closed]);
     const cyc: Cycle | null = useMemo(() => (today ? currentCycle(today, closed) : null), [today, closed]);
     const sym = st.sym;
@@ -204,10 +218,10 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     let orders: Shown[] = [];
     let fallback = false;
     if (C > 0 && P > 0 && (me || over != null)) {
-        if (st.plan === 'ladder') { const l = ladderFor(C, P, st.mode, mk); orders = l.legs; fallback = l.fallback; }
-        else orders = [orderFor(C, P, st.mode, mk)];
+        if (planType === 'ladder') { const l = ladderFor(C, P, shareMode, mk); orders = l.legs; fallback = l.fallback; }
+        else orders = [orderFor(C, P, shareMode, mk)];
     }
-    const isLadder = st.plan === 'ladder' && !fallback;
+    const isLadder = planType === 'ladder' && !fallback;
     const okOrders = orders.filter((o): o is Order & Partial<LegInfo> => o.ok);
     const reserved = okOrders.reduce((s, o) => s + o.reserved, 0);
     const lines = okOrders.map((o) => orderLine(sym, o, isLadder && o.leg !== 1 ? 'GTC' : 'Day'));
@@ -272,7 +286,7 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                         <div className="card p-4 text-[14px] text-faint">{t('empty', { symbol: sym })}</div>
                     ) : (
                         <>
-                            {st.plan === 'ladder' && fallback && orders[0]?.ok && <div className="card p-3 text-[13px] text-faint">{t('ladderFallback')}</div>}
+                            {planType === 'ladder' && fallback && orders[0]?.ok && <div className="card p-3 text-[13px] text-faint">{t('ladderFallback')}</div>}
                             {orders.map((o, i) => {
                                 if (!o.ok) return <div key={i} className="card p-4 text-[14px] text-down">{t('underOne', { symbol: sym, amount: usd(C) })}</div>;
                                 const tif = isLadder && o.leg !== 1 ? 'GTC' : 'Day';
@@ -430,20 +444,27 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
             <details className="card p-4 text-[13px]">
                 <summary className="cursor-pointer font-semibold">{t('settings')}</summary>
                 <div className="mt-3 flex flex-col gap-4">
+                    {ruled && (
+                        <p className="text-faint">
+                            {t('policyRules', { version: ruled.version })}{' '}
+                            {policy!.pending.length > 0 && t('policyPending', { version: policy!.pending[0].version, date: fmt(policy!.pending[0].effectiveAt.slice(0, 10)) }) + ' '}
+                            <Link href="/profile#policy" className="underline">{t('policyEdit')}</Link>
+                        </p>
+                    )}
                     <div className="flex flex-col gap-1.5">
                         <b>{t('orderType')}</b>
                         <p className="text-faint">{t('orderTypeHelp')}</p>
                         <div className="flex flex-wrap gap-1.5">
-                            <button type="button" className={cn('btn btn-ghost h-8', st.plan === 'single' && 'is-on')} onClick={() => update({ plan: 'single' })}>{t('single')}</button>
-                            <button type="button" className={cn('btn btn-ghost h-8', st.plan === 'ladder' && 'is-on')} onClick={() => update({ plan: 'ladder' })}>{t('ladder')}</button>
+                            <button type="button" className={cn('btn btn-ghost h-8', planType === 'single' && 'is-on')} disabled={!!ruled} onClick={() => update({ plan: 'single' })}>{t('single')}</button>
+                            <button type="button" className={cn('btn btn-ghost h-8', planType === 'ladder' && 'is-on')} disabled={!!ruled} onClick={() => update({ plan: 'ladder' })}>{t('ladder')}</button>
                         </div>
                     </div>
                     <div className="flex flex-col gap-1.5">
                         <b>{t('shares')}</b>
                         <p className="text-faint">{t('sharesHelp')}</p>
                         <div className="flex flex-wrap gap-1.5">
-                            <button type="button" className={cn('btn btn-ghost h-8', st.mode === 'whole' && 'is-on')} onClick={() => update({ mode: 'whole' })}>{t('whole')}</button>
-                            <button type="button" className={cn('btn btn-ghost h-8', st.mode === 'frac' && 'is-on')} onClick={() => update({ mode: 'frac' })}>{t('frac')}</button>
+                            <button type="button" className={cn('btn btn-ghost h-8', shareMode === 'whole' && 'is-on')} disabled={!!ruled} onClick={() => update({ mode: 'whole' })}>{t('whole')}</button>
+                            <button type="button" className={cn('btn btn-ghost h-8', shareMode === 'frac' && 'is-on')} disabled={!!ruled} onClick={() => update({ mode: 'frac' })}>{t('frac')}</button>
                         </div>
                     </div>
                     <div className="flex flex-col gap-1.5">

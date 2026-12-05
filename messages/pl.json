@@ -160,7 +160,9 @@
     "apiKeysSub": "Klucze do opcjonalnych kart na stronach akcji. Zapisywane w postaci zaszyfrowanej i nigdy więcej nie pokazywane.",
     "brokerConnectionTitle": "Połączenie z brokerem",
     "brokerConnectionSub": "Skąd pochodzą dane konta i cen i kiedy ostatnio dotarły",
-    "focusTitle": "Tryb skupienia"
+    "focusTitle": "Tryb skupienia",
+    "policyTitle": "Polityka inwestycyjna",
+    "policySub": "Zasady planu tygodniowego, wersjonowane, z okresem karencji"
   },
   "LedgerPage": {
     "metaTitle": "Księga",
@@ -361,7 +363,10 @@
     "regretScale": "1 spokój · 5 żal",
     "regretSkip": "Pomiń",
     "regretSaved": "Zapisano",
-    "regretFailed": "Nie udało się zapisać odpowiedzi"
+    "regretFailed": "Nie udało się zapisać odpowiedzi",
+    "policyRules": "Rodzaj zlecenia i akcje wynikają z polityki inwestycyjnej v{version}.",
+    "policyPending": "v{version} obowiązuje od {date}.",
+    "policyEdit": "Zmień w profilu"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -807,7 +812,13 @@
     "focusStates": {
       "on": "Włączony",
       "off": "Wyłączony"
-    }
+    },
+    "policyTitle": "Wersje polityki",
+    "policySub": "Każda zmiana zasad planu wraz z powodem",
+    "policyNone": "Brak zapisanej polityki. Zapisz ją w profilu.",
+    "inForce": "obowiązuje",
+    "coolingOff": "karencja",
+    "versionDates": "zapisano {created} · obowiązuje od {effective}"
   },
   "FocusMode": {
     "label": "Tryb skupienia",
@@ -819,5 +830,38 @@
     "failed": "Nie udało się zmienić trybu skupienia",
     "notice": "Tryb skupienia jest włączony: bieżące ceny są tu ukryte.",
     "change": "Zmień w profilu"
+  },
+  "PolicyCard": {
+    "current": "Obowiązuje: v{version} · {summary}",
+    "none": "Brak zapisanej polityki: karta zlecenia używa własnych ustawień w tej przeglądarce.",
+    "pending": "Karencja: v{version} obowiązuje od {date} · {summary}",
+    "summary": "{symbol}, {orderType}, {shares}, karencja {days, plural, one {# dzień} other {# dni}}",
+    "symbol": "ETF",
+    "orderType": "Rodzaj zlecenia",
+    "shares": "Akcje",
+    "coolingDays": "Dni karencji",
+    "reason": "Dlaczego ta zmiana? (wymagane)",
+    "orderTypes": {
+      "single": "jeden limit",
+      "ladder": "drabinka"
+    },
+    "shareModes": {
+      "whole": "całe akcje",
+      "frac": "ułamkowe akcje"
+    },
+    "coolingNote": "Zmiana obowiązuje po obecnym okresie karencji ({days, plural, one {# dzień} other {# dni}}); do tego czasu obowiązują obecne zasady.",
+    "firstNote": "Pierwsza wersja obowiązuje od razu.",
+    "save": "Zapisz nową wersję",
+    "savedNow": "v{version} obowiązuje",
+    "savedLater": "Zapisano v{version}; obowiązuje od {date}",
+    "errors": {
+      "reason": "Podaj powód (co najmniej 3 znaki)",
+      "symbol": "Wybierz jeden z ETF-ów planu",
+      "orderType": "Wybierz rodzaj zlecenia",
+      "shares": "Wybierz całe lub ułamkowe akcje",
+      "coolingDays": "Karencja musi wynosić od 0 do 90 dni",
+      "unchanged": "Nic się nie zmieniło względem ostatniej wersji",
+      "failed": "Nie udało się zapisać polityki"
+    }
   }
 }

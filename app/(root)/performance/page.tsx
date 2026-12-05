@@ -4,6 +4,7 @@ import { MIN_EDGE, MIN_WEEKS } from '@/lib/shadow/gates';
 import { getShadowProgress } from '@/lib/shadow/store';
 import { SHADOW_TESTS } from '@/lib/shadow/signals';
 import { getBehaviorReview } from '@/lib/behavior-review';
+import { getPolicyState } from '@/lib/actions/policy.actions';
 
 export async function generateMetadata() {
     const t = await getTranslations('Performance');
@@ -15,7 +16,8 @@ const pct = (x: number | null, digits = 2) => (x === null ? '—' : `${x > 0 ? '
 // Review page. T9: shadow signals and their pre-registered gates. A signal's suggested price is not shown until it passes.
 export default async function PerformancePage() {
     const t = await getTranslations('Performance');
-    const [progress, behavior] = await Promise.all([getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null)]);
+    const [progress, behavior, policy] = await Promise.all([getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState()]);
+    const tp = await getTranslations('PolicyCard');
     const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
     const num = (x: number | null, d = 1) => (x === null ? '—' : x.toFixed(d));
     return (
@@ -58,6 +60,23 @@ export default async function PerformancePage() {
                     </div>
                 )}
                 <p className="px-3.5 pb-3 text-[12px] text-faint">{t('shadowNote')}</p>
+            </Panel>
+
+            <Panel title={t('policyTitle')} sub={t('policySub')}>
+                {policy.versions.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('policyNone')}</p> : (
+                    <ul className="row-list text-[13px]">
+                        {[...policy.versions].reverse().map((v) => (
+                            <li key={v.version} className="flex flex-col gap-0.5 px-3.5 py-2.5">
+                                <span className="flex flex-wrap items-baseline justify-between gap-2">
+                                    <b>v{v.version}{policy.current?.version === v.version ? ` · ${t('inForce')}` : Date.parse(v.effectiveAt) > Date.now() ? ` · ${t('coolingOff')}` : ''}</b>
+                                    <span className="num text-[12px] text-faint">{t('versionDates', { created: day(Date.parse(v.createdAt)), effective: day(Date.parse(v.effectiveAt)) })}</span>
+                                </span>
+                                <span className="text-faint">{tp('summary', { symbol: v.settings.symbol, orderType: tp(`orderTypes.${v.settings.orderType}`), shares: tp(`shareModes.${v.settings.shares}`), days: v.settings.coolingDays })}</span>
+                                <span dir="auto">{v.reason}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </Panel>
 
             <Panel title={t('behaviorTitle')} sub={t('behaviorSub')}>

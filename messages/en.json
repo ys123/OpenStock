@@ -160,7 +160,9 @@
     "apiKeysSub": "Keys for the optional cards on stock pages. Saved encrypted and never shown again.",
     "brokerConnectionTitle": "Broker connection",
     "brokerConnectionSub": "Where account and price data come from, and when they last arrived",
-    "focusTitle": "Focus mode"
+    "focusTitle": "Focus mode",
+    "policyTitle": "Investment policy",
+    "policySub": "The weekly plan's rules, versioned, with a cooling-off period"
   },
   "LedgerPage": {
     "metaTitle": "Ledger",
@@ -361,7 +363,10 @@
     "regretScale": "1 calm · 5 regret",
     "regretSkip": "Skip",
     "regretSaved": "Noted",
-    "regretFailed": "Could not save the answer"
+    "regretFailed": "Could not save the answer",
+    "policyRules": "Order type and shares come from investment policy v{version}.",
+    "policyPending": "v{version} takes effect {date}.",
+    "policyEdit": "Change in Profile"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -807,7 +812,13 @@
     "focusStates": {
       "on": "On",
       "off": "Off"
-    }
+    },
+    "policyTitle": "Policy versions",
+    "policySub": "Every change to the plan's rules, with its reason",
+    "policyNone": "No policy saved yet. Save one in Profile.",
+    "inForce": "in force",
+    "coolingOff": "cooling off",
+    "versionDates": "saved {created} · effective {effective}"
   },
   "FocusMode": {
     "label": "Focus mode",
@@ -819,5 +830,38 @@
     "failed": "Could not change focus mode",
     "notice": "Focus mode is on: live prices are hidden here.",
     "change": "Change in Profile"
+  },
+  "PolicyCard": {
+    "current": "In force: v{version} · {summary}",
+    "none": "No policy saved yet: the order card uses its own settings in this browser.",
+    "pending": "Cooling off: v{version} takes effect {date} · {summary}",
+    "summary": "{symbol}, {orderType}, {shares}, cooling-off {days, plural, one {# day} other {# days}}",
+    "symbol": "ETF",
+    "orderType": "Order type",
+    "shares": "Shares",
+    "coolingDays": "Cooling-off days",
+    "reason": "Why this change? (required)",
+    "orderTypes": {
+      "single": "single limit",
+      "ladder": "floor ladder"
+    },
+    "shareModes": {
+      "whole": "whole shares",
+      "frac": "fractional shares"
+    },
+    "coolingNote": "A change takes effect after the current cooling-off period ({days, plural, one {# day} other {# days}}); until then the current rules apply.",
+    "firstNote": "The first version takes effect at once.",
+    "save": "Save new version",
+    "savedNow": "v{version} is in force",
+    "savedLater": "v{version} saved; it takes effect {date}",
+    "errors": {
+      "reason": "Write a reason (at least 3 characters)",
+      "symbol": "Pick one of the plan's ETFs",
+      "orderType": "Pick an order type",
+      "shares": "Pick whole or fractional shares",
+      "coolingDays": "Cooling-off must be 0 to 90 days",
+      "unchanged": "Nothing changed from the latest version",
+      "failed": "Could not save the policy"
+    }
   }
 }

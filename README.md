@@ -141,7 +141,7 @@ Every variable is listed with comments in [`.env.example`](.env.example). The on
 | `ALPHA_VANTAGE_API_KEY` | No | Server-wide fallback Alpha Vantage key (ETF holdings weekly, annual income statements), used when a user hasn't saved their own. Free plan: 25 requests a day |
 | `TIINGO_API_KEY` | Yes (for the order card) | Server-wide Tiingo key: the one source of daily bars and dividends, stored in MongoDB (`market_daily_bars`: ten years per tracked symbol, then one request a trading day), and quotes Finnhub can't give. Free plan: 50 requests an hour; the server caps itself at 40 an hour and 200 a day. With a key, on-screen US prices also stream live from Tiingo's IEX WebSocket (one shared server-side connection, relayed to the browser as Server-Sent Events) |
 | `TIINGO_WS_THRESHOLD` | No | Tiingo WebSocket level: `6` (default, Tiingo reference price, free accounts) or `5`/`0` (IEX trades/quotes, need IEX's data agreement on the Tiingo account) |
-| `CRON_SECRET` | No (yes for the daily IBKR pull) | Secret the router's crontab sends to `POST /api/ledger/ibkr-sync`. At least 16 characters: `openssl rand -hex 24`. Without it the route answers 401 |
+| `CRON_SECRET` | No (yes for the daily IBKR pull and daily-bar fill) | Secret the router's crontab sends to `POST /api/ledger/ibkr-sync` and `POST /api/market/sync-bars`. At least 16 characters: `openssl rand -hex 24`. Without it the route answers 401 |
 | `DISABLE_SIGNUP` | No | `true` refuses new accounts (email and social). Existing accounts sign in as usual. For a private instance, set it once your own account exists |
 | `GOOGLE_CLIENT_ID` / `_SECRET`, `GITHUB_CLIENT_ID` / `_SECRET` | No | Social sign-in. Callbacks: `<BETTER_AUTH_URL>/api/auth/callback/google` and `/github` |
 
@@ -249,6 +249,16 @@ IBKR's activity comes in through the Flex Web Service: no IB Gateway, and no IBK
 - **Unknown Cash Transactions type.** If the pull has a type the ledger hasn't seen, the whole batch waits until you classify it on `/ledger`.
 - **History.** For the time before the daily pull, run the same Flex Query in Client Portal once per year with a custom date range and upload each XML on `/ledger` → IBKR.
 - **Token expiry.** Overview warns 14 days before the token expires. After that the daily pull stops until a new token is saved.
+
+### Daily-bar fill <a name="sync-bars"></a>
+
+Stored daily bars are otherwise only brought up to date when a page reads them, so a symbol that is only on a watchlist (the watchlist shows live prices, not daily bars) was never stored. `POST /api/market/sync-bars` fills every tracked symbol (held, basket, watchlists; at most 30, unchanged) without waiting for a page: symbols with nothing stored first, then the most out of date. One run makes at most 20 Tiingo requests, inside the shared budget (40 an hour, 200 a day); whatever is left waits for the next run. Each symbol's last failure (unknown symbol, no data, 429, network) shows in Profile → Data sources, and every run writes one `provider_events` row (provider `tiingo`, job `sync-bars`).
+
+On the router, with the same `CRON_SECRET`, copy `scripts/sync-bars.sh` next to `scripts/ibkr-sync.sh` (it calls that script) and add a second crontab line at 06:00 Singapore time, after the US close (`0 22 * * *` if the router runs on UTC), then `/etc/init.d/cron restart`:
+
+```sh
+0 6 * * * /mnt/nvme0n1p1/openstock/scripts/sync-bars.sh >> /mnt/nvme0n1p1/openstock/backups/sync-bars.log 2>&1
+```
 
 ### One-click deploys
 

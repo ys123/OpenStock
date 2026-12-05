@@ -397,7 +397,16 @@
     "ibkrOk": "Ostatnie pobranie OK",
     "ibkrFailed": "Ostatnie pobranie nieudane",
     "barsSummary": "Świece dzienne {ok}/{total} OK",
-    "barsAll": "Pokaż wszystkie symbole ({total})"
+    "barsAll": "Pokaż wszystkie symbole ({total})",
+    "waitingFill": "Czeka na następne uzupełnienie",
+    "barFailure": "Ostatni błąd: {reason}, {time}",
+    "barReasons": {
+      "notFound": "nieznany symbol",
+      "noData": "brak danych",
+      "rateLimited": "429 za dużo zapytań",
+      "network": "sieć",
+      "invalidKey": "nieprawidłowy klucz"
+    }
   },
   "ProfileForm": {
     "nameLabel": "Imię",

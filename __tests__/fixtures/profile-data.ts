@@ -6,8 +6,11 @@ import type { SymbolDataStatus } from '@/lib/market/data-status';
 // one saved policy version, email + password sign-in.
 const EMPTY = ['IEF', 'QQQ', 'SCHD', 'TLT', 'VGT', 'VOO'];
 const OK = ['AAPL', 'AMZN', 'GOOGL', 'JEPI', 'JEPQ', 'META', 'MSFT', 'NVDA', 'QQQI', 'SPY', 'TSLA', 'VTI', 'XLK'];
-export const symbols: SymbolDataStatus[] = [...OK, ...EMPTY].sort().map((symbol) => EMPTY.includes(symbol)
-    ? { symbol, state: 'empty' }
+// Never requested (R18 shows "waiting for the next fill"), except SCHD, whose last request got a 429
+export const symbols: SymbolDataStatus[] = [...OK, ...EMPTY].sort().map((symbol): SymbolDataStatus => EMPTY.includes(symbol)
+    ? symbol === 'SCHD'
+        ? { symbol, state: 'empty', requested: true, failure: { reason: 'rateLimited', at: '2026-12-05T22:00:00Z' } }
+        : { symbol, state: 'empty', requested: false }
     : { symbol, state: 'ok', bars: 85, lastDate: '2026-12-04', lastClose: 52.31, fetchedAt: '2026-12-05T01:00:00Z' });
 
 const at = '2026-12-05T01:00:00.000Z';

@@ -397,7 +397,16 @@
     "ibkrOk": "Last pull OK",
     "ibkrFailed": "Last pull failed",
     "barsSummary": "Daily bars {ok}/{total} OK",
-    "barsAll": "Show all {total} symbols"
+    "barsAll": "Show all {total} symbols",
+    "waitingFill": "Waiting for the next fill",
+    "barFailure": "Last failed: {reason}, {time}",
+    "barReasons": {
+      "notFound": "unknown symbol",
+      "noData": "no data",
+      "rateLimited": "429 too many requests",
+      "network": "network",
+      "invalidKey": "invalid key"
+    }
   },
   "ProfileForm": {
     "nameLabel": "Name",

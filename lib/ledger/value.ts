@@ -30,6 +30,11 @@ export type PositionValue = {
     distributionsGrossCents: number;
     withholdingCents: number;   // negative: what was held back
     distributionsNetCents: number;
+    boughtCents: number;        // everything ever paid for buys (fees included), never reduced by sells
+    // Total return = unrealized + realized + distributions after withholding: what holding it has earned, with the
+    // ex-dividend price drop and the payout counted together. null when the symbol has no price.
+    totalReturnCents: number | null;
+    totalReturnPct: number | null; // of boughtCents
 };
 
 export type LedgerValue = {
@@ -44,6 +49,9 @@ export type LedgerValue = {
         distributionsGrossCents: number;
         withholdingCents: number;
         distributionsNetCents: number;
+        boughtCents: number;
+        totalReturnCents: number | null;
+        totalReturnPct: number | null;
         accountValueCents: number | null; // market value + cash
         totalGainCents: number | null;    // account value − net deposits
     };
@@ -57,13 +65,13 @@ const byDate = (a: ValueEntry, b: ValueEntry) =>
     // same day: buys before sells so a same-day round trip never sells from zero
     || Math.sign((b.qty ?? 0) - (a.qty ?? 0));
 
-type Acc = { qty: number; costCents: number; realizedCents: number; gross: number; tax: number };
+type Acc = { qty: number; costCents: number; realizedCents: number; gross: number; tax: number; bought: number };
 
 export function valueLedger(entries: readonly ValueEntry[], prices: Readonly<Record<string, number | null | undefined>>): LedgerValue {
     const acc = new Map<string, Acc>();
     const get = (s: string) => {
         let a = acc.get(s);
-        if (!a) acc.set(s, (a = { qty: 0, costCents: 0, realizedCents: 0, gross: 0, tax: 0 }));
+        if (!a) acc.set(s, (a = { qty: 0, costCents: 0, realizedCents: 0, gross: 0, tax: 0, bought: 0 }));
         return a;
     };
     let cashCents = 0;
@@ -78,6 +86,7 @@ export function valueLedger(entries: readonly ValueEntry[], prices: Readonly<Rec
             if (e.qty > 0) {
                 a.qty = roundQty(a.qty + e.qty);
                 a.costCents += -e.amountCents;
+                a.bought += -e.amountCents;
             } else {
                 const sold = Math.min(-e.qty, a.qty);
                 const removed = a.qty > 0 ? Math.round((a.costCents * sold) / a.qty) : 0;
@@ -103,11 +112,15 @@ export function valueLedger(entries: readonly ValueEntry[], prices: Readonly<Rec
             if (a.qty !== 0 && price === null) missingPrices.push(symbol);
             const marketValueCents = a.qty === 0 ? 0 : price === null ? null : Math.round(a.qty * price * 100);
             const unrealizedCents = marketValueCents === null ? null : marketValueCents - a.costCents;
+            const totalReturnCents = unrealizedCents === null ? null : unrealizedCents + a.realizedCents + a.gross + a.tax;
             return {
                 symbol, qty: a.qty, costCents: a.costCents, price, marketValueCents, unrealizedCents,
                 unrealizedPct: unrealizedCents !== null && a.costCents > 0 ? unrealizedCents / a.costCents : null,
                 realizedCents: a.realizedCents,
                 distributionsGrossCents: a.gross, withholdingCents: a.tax, distributionsNetCents: a.gross + a.tax,
+                boughtCents: a.bought,
+                totalReturnCents,
+                totalReturnPct: totalReturnCents !== null && a.bought > 0 ? totalReturnCents / a.bought : null,
             };
         })
         .sort((x, y) => Number(y.qty !== 0) - Number(x.qty !== 0) || x.symbol.localeCompare(y.symbol));
@@ -116,6 +129,9 @@ export function valueLedger(entries: readonly ValueEntry[], prices: Readonly<Rec
     const marketValueCents = missingPrices.length ? null : sum((p) => p.marketValueCents ?? 0);
     const costCents = sum((p) => p.costCents);
     const accountValueCents = marketValueCents === null ? null : marketValueCents + cashCents;
+    const boughtCents = sum((p) => p.boughtCents);
+    const unrealizedCents = marketValueCents === null ? null : marketValueCents - costCents;
+    const totalReturnCents = unrealizedCents === null ? null : unrealizedCents + sum((p) => p.realizedCents) + sum((p) => p.distributionsNetCents);
     return {
         positions,
         cashCents,
@@ -123,11 +139,14 @@ export function valueLedger(entries: readonly ValueEntry[], prices: Readonly<Rec
         totals: {
             costCents,
             marketValueCents,
-            unrealizedCents: marketValueCents === null ? null : marketValueCents - costCents,
+            unrealizedCents,
             realizedCents: sum((p) => p.realizedCents),
             distributionsGrossCents: sum((p) => p.distributionsGrossCents),
             withholdingCents: sum((p) => p.withholdingCents),
             distributionsNetCents: sum((p) => p.distributionsNetCents),
+            boughtCents,
+            totalReturnCents,
+            totalReturnPct: totalReturnCents !== null && boughtCents > 0 ? totalReturnCents / boughtCents : null,
             accountValueCents,
             totalGainCents: accountValueCents === null ? null : accountValueCents - depositsCents,
         },

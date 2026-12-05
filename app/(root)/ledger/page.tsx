@@ -10,6 +10,7 @@ import { ETF_BASKET } from '@/lib/etf/basket';
 import { formatCents } from '@/lib/ledger/money';
 import { getLedgerPrices } from '@/lib/ledger/prices';
 import { valueLedger } from '@/lib/ledger/value';
+import { getDividendSnapshots } from '@/lib/actions/dividends.actions';
 
 export async function generateMetadata() {
     const t = await getTranslations('LedgerPage');
@@ -22,15 +23,21 @@ export default async function LedgerPage() {
     const view = await getLedger();
     const symbols = Object.keys(view.holdings.positions).sort();
     const r = view.reconcile;
-    const prices = await getLedgerPrices(symbols);
+    const held = symbols.filter((s) => view.holdings.positions[s] !== 0);
+    const [prices, dividends] = await Promise.all([getLedgerPrices(symbols), getDividendSnapshots(held).catch(() => ({}))]);
     const value = valueLedger(view.entries, prices.prices);
+    // Next ex-date per holding, from the stored Tiingo history (estimated from the usual gap unless already listed)
+    const nextEx = Object.fromEntries(held.map((s) => {
+        const d = (dividends as Record<string, { nextExDate: string | null; nextEstimated: boolean }>)[s];
+        return [s, d?.nextExDate ? { date: d.nextExDate, estimated: d.nextEstimated } : null];
+    }));
     const when = (iso: string) => new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
     return (
         <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
             <div className="flex min-w-0 flex-col gap-3">
                 <Panel title={t('holdingsTitle')} sub={t('holdingsSub')}>
-                    <ValueTable value={value} prices={prices} />
+                    <ValueTable value={value} prices={prices} nextEx={nextEx} />
                 </Panel>
 
                 <Panel title={t('reconcileTitle')} sub={view.statement ? t('reconcileSub', { date: view.statement.asOf }) : t('reconcileNone')}>

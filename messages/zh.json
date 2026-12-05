@@ -892,7 +892,8 @@
       "singleStockLimit": "个股上限需为 1% 到 50%",
       "etfTargets": "每只 ETF 只能出现一次，最多 10 只，目标权重合计为 100%",
       "notEtf": "{symbol} 不是美国上市的 ETF",
-      "noBars": "Tiingo 没有 {symbol} 的日线"
+      "noBars": "Tiingo 没有 {symbol} 的日线",
+      "rateLimited": "ETF 检查太频繁，请几分钟后再试"
     },
     "summaryMore": "个股上限为 IBKR 的 {limit}% · 目标 {targets}",
     "singleStockLimit": "个股上限",

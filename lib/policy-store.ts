@@ -1,11 +1,13 @@
 import 'server-only';
+import { cache } from 'react';
 import { connectToDatabase } from '@/database/mongoose';
 import { policyVersionModel } from '@/database/models/policy-version.model';
 import { DEFAULT_POLICY, basketOf, withDefaults, type PolicyVersion } from '@/lib/policy';
 
 // Server-only readers of the investment policy (R7). They take a userId, so they never live in a 'use server' file.
 
-export async function readPolicyVersions(userId: string): Promise<PolicyVersion[]> {
+// Once per request: the stock page, Overview and /ledger each ask several times (isFund, basketInForce, exposure)
+export const readPolicyVersions = cache(async (userId: string): Promise<PolicyVersion[]> => {
     const db = await connectToDatabase();
     const rows = await policyVersionModel(db).find({ userId }).sort({ version: 1 }).lean();
     return rows.map((r) => ({
@@ -15,7 +17,7 @@ export async function readPolicyVersions(userId: string): Promise<PolicyVersion[
         createdAt: new Date(r.createdAt).toISOString(),
         effectiveAt: new Date(r.effectiveAt).toISOString(),
     }));
-}
+});
 
 /** Every ETF named by a user's policy versions (in force, cooling off or past), plus the default. A symbol about to
  *  come into force is listed too, so its daily bars are stored before the first order needs them. */

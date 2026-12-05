@@ -8,6 +8,7 @@ import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { checkBasketSymbol, effectiveAtFor, newBasketSymbols, policyAt, samePolicy, validatePolicy, type EtfCheck, type PolicyError, type PolicySettings, type PolicyVersion } from '@/lib/policy';
 import { readPolicyVersions } from '@/lib/policy-store';
 import { isUsEtp } from '@/lib/actions/finnhub.actions';
+import { isRateLimited } from '@/lib/rate-limit';
 import { daysAgo, getDailyBars } from '@/lib/market/daily-bars';
 
 export type PolicyState = { versions: PolicyVersion[]; current: PolicyVersion | null; pending: PolicyVersion[] };
@@ -32,13 +33,20 @@ const etfDeps = {
 const checkEtf = (symbol: string) => checkBasketSymbol(symbol, etfDeps);
 
 /** For Profile's "add ETF" field, before the change is saved. proposePolicy checks again. */
+// A symbol not yet stored costs a Tiingo request from the budget every account shares (40 an hour), and sign-up is
+// open: a per-user limit keeps one account from spending it on lookups.
+const CHECK_LIMIT = 20;
+const CHECK_WINDOW_S = 600;
+
 export async function checkPolicyEtf(symbol: string): Promise<EtfCheck> {
-    await requireUserId();
-    return checkEtf(symbol);
+    const userId = await requireUserId();
+    const s = String(symbol ?? '').trim().toUpperCase();
+    if (await isRateLimited(`policy-etf:${userId}`, CHECK_LIMIT, CHECK_WINDOW_S)) return { ok: false, symbol: s, error: 'rateLimited' };
+    return checkEtf(s);
 }
 
 // Saves a new version. It takes effect after the cooling-off period of the policy in force (at once for the first).
-export async function proposePolicy(settings: PolicySettings, reason: string): Promise<{ ok: true; version: PolicyVersion } | { ok: false; error: PolicyError } | { ok: false; error: 'notEtf' | 'noBars'; symbol: string }> {
+export async function proposePolicy(settings: PolicySettings, reason: string): Promise<{ ok: true; version: PolicyVersion } | { ok: false; error: PolicyError } | { ok: false; error: 'notEtf' | 'noBars' | 'rateLimited'; symbol: string }> {
     const userId = await requireUserId();
     const checked = validatePolicy(settings, reason);
     if (!checked.ok) return checked;
@@ -46,7 +54,11 @@ export async function proposePolicy(settings: PolicySettings, reason: string): P
     const latest = versions.at(-1);
     if (latest && samePolicy(latest.settings, checked.settings)) return { ok: false, error: 'unchanged' };
     // Only ETFs new to the basket are checked: one already in a saved version stays allowed
-    for (const symbol of newBasketSymbols(versions, checked.settings)) {
+    const fresh = newBasketSymbols(versions, checked.settings);
+    if (fresh.length && await isRateLimited(`policy-etf:${userId}`, CHECK_LIMIT, CHECK_WINDOW_S, fresh.length)) {
+        return { ok: false, error: 'rateLimited', symbol: fresh[0] };
+    }
+    for (const symbol of fresh) {
         const etf = await checkEtf(symbol);
         if (!etf.ok) return etf;
     }
@@ -60,7 +72,13 @@ export async function proposePolicy(settings: PolicySettings, reason: string): P
         effectiveAt: effectiveAtFor(versions, now),
     };
     const db = await connectToDatabase();
-    await policyVersionModel(db).create(doc);
+    try {
+        await policyVersionModel(db).create(doc);
+    } catch (e) {
+        // Two saves at once both took the same next version number: the unique index keeps the first
+        if ((e as { code?: number })?.code === 11000) return { ok: false, error: 'unchanged' };
+        throw e;
+    }
     await behaviorEventModel(db).create({
         userId, type: 'rule_change', at: now,
         data: { setting: 'policy', version: doc.version, effectiveAt: doc.effectiveAt.toISOString() },

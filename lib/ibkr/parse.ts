@@ -33,17 +33,26 @@ const KNOWN_TYPES: Record<string, CashFlowType> = {
 export const ibkrRuleKey = (type: string) => `ibkr:${type}`;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const decode = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) =>
-    e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENTITIES[e] ?? m);
+// A numeric reference outside Unicode (&#99999999;) is left as written instead of throwing and failing the batch
+const codePoint = (e: string) => (e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+const decode = (s: string) => s.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|\w+);/gi, (m, e: string) => {
+    if (e[0] !== '#') return ENTITIES[e] ?? m;
+    const cp = codePoint(e);
+    return cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : m;
+});
 
 type Attrs = Record<string, string>;
-/** Every element named `name` (opening or self-closing), as its attributes. */
+// One attribute, double- or single-quoted. A quoted value may hold a '>' (XML allows it), so the tag's end is found
+// by walking whole attributes, never by the first '>'.
+const ATTR = `\\s+[\\w:.-]+\\s*=\\s*(?:"[^"]*"|'[^']*')`;
+
+/** Every element named `name` (opening or self-closing), as its attributes. No DTD or entity expansion: plain text. */
 function elements(xml: string, name: string): Attrs[] {
     const out: Attrs[] = [];
-    const re = new RegExp(`<${name}(\\s[^>]*?)?\\/?>`, 'g');
+    const re = new RegExp(`<${name}((?:${ATTR})*)\\s*\\/?>`, 'g');
     for (const m of xml.matchAll(re)) {
         const attrs: Attrs = {};
-        for (const a of (m[1] ?? '').matchAll(/([\w:.-]+)\s*=\s*"([^"]*)"/g)) attrs[a[1]] = decode(a[2]);
+        for (const a of (m[1] ?? '').matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) attrs[a[1]] = decode(a[2] ?? a[3] ?? '');
         out.push(attrs);
     }
     return out;

@@ -892,7 +892,8 @@
       "singleStockLimit": "Limit jednej akcji musi wynosić od 1% do 50%",
       "etfTargets": "Każdy ETF raz, najwyżej 10, a wagi docelowe sumują się do 100%",
       "notEtf": "{symbol} nie jest ETF notowanym w USA",
-      "noBars": "Tiingo nie ma notowań dziennych dla {symbol}"
+      "noBars": "Tiingo nie ma notowań dziennych dla {symbol}",
+      "rateLimited": "Zbyt wiele sprawdzeń ETF: spróbuj za kilka minut"
     },
     "summaryMore": "limit akcji {limit}% IBKR · cele {targets}",
     "singleStockLimit": "Limit jednej akcji",

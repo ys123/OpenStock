@@ -974,7 +974,7 @@
     "pausedTitle": "The pull has Cash Transactions types the ledger hasn't seen. Nothing was imported.",
     "pausedHelp": "Say what each type is; the pull then runs again.",
     "setupTitle": "How to set up IBKR (once)",
-    "setup1": "Client Portal → Performance & Reports → Flex Queries → create an Activity Flex Query, format XML, with the sections Trades, Cash Transactions, Open Positions, Cash Report and Corporate Actions, period \"Last 7 Calendar Days\".",
+    "setup1": "Client Portal → Performance & Reports → Flex Queries → create an Activity Flex Query, format XML, with the sections Trades, Cash Transactions, Open Positions, Cash Report and Corporate Actions, period \"Last 30 Calendar Days\" (under Delivery Configuration → Period).",
     "setup2": "Save it and note its Query ID (the number next to the query).",
     "setup3": "On the same page open Flex Web Service Configuration, enable it and generate the Current Token with the longest validity; add your home IP to the whitelist if it is fixed. Note the expiry date.",
     "setup4": "Enter the token, Query ID and expiry here, save with your password, then press Test connection.",

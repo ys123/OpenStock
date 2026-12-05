@@ -3,7 +3,11 @@ import 'server-only';
 // Tiingo bar and whether it is current; when each source (Tiingo, Finnhub, Alpha Vantage) last answered; and how
 // many Tiingo requests the server made in the last hour and day (acceptance A4). Reading it makes no requests.
 
+import { connectToDatabase } from '@/database/mongoose';
+import { fillModel } from '@/database/models/ledger.model';
+import { watchlistModel } from '@/database/models/watchlist.model';
 import { getStoredLatest, getTrackedSymbols } from '@/lib/market/daily-bars';
+import { ETF_BASKET } from '@/lib/etf/basket';
 import { assessFreshness } from '@/lib/market/freshness';
 import { getProviderHealth, type DataProvider, type ProviderHealth } from '@/lib/market/provider-health';
 import { getTiingoUsage } from '@/lib/market/tiingo';
@@ -29,8 +33,24 @@ async function keySource(userId: string, provider: 'tiingo' | 'alphavantage'): P
     return stored.state === 'ok' ? 'user' : envApiKey(provider) ? 'server' : 'none';
 }
 
+// The tracked set is built from every account's ledger and watchlists, so this row lists only the symbols that are
+// this user's own (held, watched) or in the ETF basket: another account's holdings never show up here.
+async function ownSymbols(userId: string): Promise<Set<string>> {
+    try {
+        const db = await connectToDatabase();
+        const [held, watched] = await Promise.all([
+            fillModel(db).distinct('symbol', { userId }) as Promise<string[]>,
+            watchlistModel(db).distinct('symbol', { userId }) as Promise<string[]>,
+        ]);
+        return new Set([...held, ...watched].map((s) => String(s).toUpperCase()));
+    } catch {
+        return new Set();
+    }
+}
+
 export async function getMarketDataStatus(userId: string): Promise<MarketDataStatus> {
-    const tracked = await getTrackedSymbols();
+    const [all, own] = await Promise.all([getTrackedSymbols(), ownSymbols(userId)]);
+    const tracked = all.filter((s) => own.has(s) || (ETF_BASKET as readonly string[]).includes(s));
     const [latest, tiingo, alphavantage] = await Promise.all([
         getStoredLatest(tracked),
         keySource(userId, 'tiingo'),

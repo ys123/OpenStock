@@ -44,4 +44,21 @@ describe('policy versions', () => {
         const later = new Date('2026-12-10T00:00:00Z');
         expect(effectiveAtFor(versions, later)).toEqual(later);
     });
+
+    it('lets a later change win over an older one still cooling off', () => {
+        // v1 waits 30 days; v2 (made day 0) shortens it to 0 and comes due Jan 1; v3 (made day 1) comes due Jan 2.
+        // Once v2 is in force, v4 is immediate (Jan 1 12:00) and must not be overridden by v3 on Jan 2.
+        const versions = [
+            v(1, '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', { coolingDays: 30 }),
+            v(2, '2026-12-02T00:00:00Z', '2027-01-01T00:00:00Z', { coolingDays: 0 }),
+            v(3, '2026-12-03T00:00:00Z', '2027-01-02T00:00:00Z', { coolingDays: 0, orderType: 'ladder' }),
+            v(4, '2027-01-01T12:00:00Z', '2027-01-01T12:00:00Z', { coolingDays: 0, shares: 'frac' }),
+        ];
+        const later = policyAt(versions, new Date('2027-01-03T00:00:00Z'));
+        expect(later.current?.version).toBe(4);
+        expect(later.pending).toEqual([]);
+        const between = policyAt(versions, new Date('2027-01-01T13:00:00Z'));
+        expect(between.current?.version).toBe(4);
+        expect(between.pending).toEqual([]); // v3 is superseded, not waiting
+    });
 });

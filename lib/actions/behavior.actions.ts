@@ -10,12 +10,32 @@ import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 const PATH = /^\/[A-Za-z0-9/_.-]{0,100}$/;
 const PROMPT_DAYS = 14;
 
+// The same user and path again within this window is one page view (a double effect, a refresh, a client in a loop),
+// so the collection can't be flooded through this action.
+const REPEAT_MS = 10_000;
+const MAX_RECENT = 5000;
+const recentViews = new Map<string, number>();
+
+function isRepeat(userId: string, path: string, now = Date.now()): boolean {
+    const key = `${userId} ${path}`;
+    const last = recentViews.get(key);
+    if (last !== undefined && now - last < REPEAT_MS) return true;
+    recentViews.delete(key);
+    if (recentViews.size >= MAX_RECENT) {
+        for (const [k, t] of recentViews) if (now - t >= REPEAT_MS) recentViews.delete(k);
+        if (recentViews.size >= MAX_RECENT) recentViews.delete(recentViews.keys().next().value!);
+    }
+    recentViews.set(key, now);
+    return false;
+}
+
 // One server-side row per signed-in page load, sent by the app shell on each navigation. Nothing leaves the server.
 export async function recordPageView(path: string): Promise<void> {
     try {
         const userId = await requireUserIdForRead();
         const clean = String(path ?? '').split('?')[0];
         if (!PATH.test(clean)) return;
+        if (isRepeat(userId, clean)) return;
         const db = await connectToDatabase();
         await behaviorEventModel(db).create({ userId, type: 'page_view', at: new Date(), path: clean });
     } catch { /* never break a page over a counter */ }

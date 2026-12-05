@@ -14,7 +14,7 @@ const FIVE_YEARS_DAYS = 5 * 366;
 // reads the stored bars (no request); any other US symbol makes one request, cached six hours.
 async function history(symbol: string, allowUnstored: boolean): Promise<{ price: number | null; payouts: Payout[] } | null> {
     if (!hasFinnhubCompanyData(symbol)) return null;
-    const daily = await getDailyBarsResult(symbol, daysAgo(FIVE_YEARS_DAYS));
+    const daily = await getDailyBarsResult(symbol, daysAgo(FIVE_YEARS_DAYS), { storedOnly: !allowUnstored });
     if (daily?.stored) {
         const i = lastCompleteIndex(daily.bars);
         return { price: i >= 0 ? daily.bars[i].close : null, payouts: payoutsFromBars(daily.bars) };

@@ -18,6 +18,8 @@
 #   BACKUP_REMOTE    rsync destination, e.g. me@nas:/backups/openstock
 
 set -eu
+# The archives hold the whole database (ledger, sessions, encrypted keys): readable by the owner only
+umask 077
 
 MONGO_CONTAINER="${MONGO_CONTAINER:-openstock-mongodb}"
 BACKUP_DIR="${BACKUP_DIR:-/mnt/nvme0n1p1/openstock/backups}"

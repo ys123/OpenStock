@@ -143,4 +143,19 @@ describe('the bars store', () => {
         await expect(getDailyBarsResult('aapl')).resolves.toMatchObject({ stored: true });
         expect(h.unstored).not.toHaveBeenCalled();
     });
+
+    it('never stores a bar for a session that has not finished', async () => {
+        vi.setSystemTime(new Date('2026-12-04T17:00:00Z')); // Fri 12:00 NY, the session still trading
+        h.rows = [{ ...bar('2026-12-02', 49), symbol: 'QQQI' }];
+        h.fetchHistory.mockResolvedValue({ ok: true, bars: [bar('2026-12-03', 50), bar('2026-12-04', 50.5)] });
+        const result = await getDailyBarsResult('QQQI');
+        expect(result?.bars.map((b) => b.date)).toEqual(['2026-12-02', '2026-12-03']);
+        expect(h.rows.map((r) => r.date).sort()).toEqual(['2026-12-02', '2026-12-03']);
+    });
+
+    it('makes no request for an untracked symbol when only stored bars are wanted', async () => {
+        h.unstored.mockResolvedValue([bar('2026-12-04', 200)]);
+        await expect(getDailyBarsResult('AAPL', undefined, { storedOnly: true })).resolves.toBeNull();
+        expect(h.unstored).not.toHaveBeenCalled();
+    });
 });

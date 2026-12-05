@@ -42,13 +42,18 @@ export function validatePolicy(input: Partial<PolicySettings>, reason: string): 
 export const samePolicy = (a: PolicySettings, b: PolicySettings) =>
     a.symbol === b.symbol && a.orderType === b.orderType && a.shares === b.shares && a.coolingDays === b.coolingDays;
 
-/** The version in force at `now` (the newest whose effectiveAt has passed), and the changes still cooling off. */
+/**
+ * The version in force at `now` and the changes still cooling off. The newest version (highest number) whose
+ * effectiveAt has passed is in force. A change made later can come due earlier than one made before it (the cooling
+ * period of the version in force may have shortened in between); the later decision wins, and an older change still
+ * cooling off is then superseded: it never takes effect and is not listed as pending.
+ */
 export function policyAt(versions: PolicyVersion[], now: Date): { current: PolicyVersion | null; pending: PolicyVersion[] } {
     const sorted = [...versions].sort((a, b) => a.version - b.version);
     const t = now.getTime();
     let current: PolicyVersion | null = null;
-    for (const v of sorted) if (Date.parse(v.effectiveAt) <= t && (!current || Date.parse(v.effectiveAt) >= Date.parse(current.effectiveAt))) current = v;
-    const pending = sorted.filter((v) => Date.parse(v.effectiveAt) > t);
+    for (const v of sorted) if (Date.parse(v.effectiveAt) <= t) current = v;
+    const pending = sorted.filter((v) => Date.parse(v.effectiveAt) > t && (!current || v.version > current.version));
     return { current, pending };
 }
 

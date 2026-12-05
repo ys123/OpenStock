@@ -6,26 +6,6 @@
   "Language": {
     "label": "اللغة"
   },
-  "Options": {
-    "investmentGoals": {
-      "growth": "النمو",
-      "income": "دخل",
-      "balanced": "متوازن",
-      "conservative": "متحفّظ"
-    },
-    "riskTolerance": {
-      "low": "منخفض",
-      "medium": "متوسط",
-      "high": "مرتفع"
-    },
-    "industries": {
-      "technology": "التقنية",
-      "healthcare": "الرعاية الصحية",
-      "finance": "المالية",
-      "energy": "الطاقة",
-      "consumerGoods": "السلع الاستهلاكية"
-    }
-  },
   "Password": {
     "rules": {
       "min8": "٨ أحرف على الأقل",
@@ -59,12 +39,6 @@
     "emailRequired": "البريد الإلكتروني مطلوب",
     "emailInvalid": "أدخل بريدًا إلكترونيًا صحيحًا"
   },
-  "PreferenceFields": {
-    "country": "الدولة",
-    "investmentGoal": "الهدف الاستثماري",
-    "riskTolerance": "تحمل المخاطر",
-    "preferredIndustry": "القطاع المفضل"
-  },
   "SignIn": {
     "title": "مرحباً بعودتك",
     "subtitle": "سجّل الدخول لحسابك.",
@@ -88,8 +62,6 @@
     "fullNameRequired": "الاسم الكامل مطلوب",
     "passwordLabel": "كلمة المرور",
     "passwordPlaceholder": "٨ أحرف على الأقل",
-    "personalize": "تخصيص",
-    "personalizeHint": "تُستخدم لتخصيص رسالة الترحيب.",
     "submit": "إنشاء الحساب",
     "submitting": "جارٍ الإنشاء…",
     "haveAccount": "عندك حساب؟",
@@ -143,13 +115,8 @@
   },
   "ProfilePage": {
     "metaTitle": "الملف الشخصي",
-    "memberSince": "عضو منذ {date}",
-    "statWatching": "المتابعة",
-    "statActiveAlerts": "تنبيهات نشطة",
-    "statPausedAlerts": "تنبيهات متوقفة",
-    "statSignInMethods": "طرق الدخول",
     "detailsTitle": "البيانات",
-    "detailsSub": "اسمك وتفضيلاتك الاستثمارية",
+    "detailsSub": "اسمك",
     "signInMethodsTitle": "طرق الدخول",
     "signInMethodsSub": "الطرق التي تدخل بها حسابك",
     "methodCredential": "البريد وكلمة المرور",
@@ -518,8 +485,6 @@
     "resetEmailFailed": "تعذّر إرسال بريد إعادة تعيين كلمة المرور.",
     "resetLinkInvalid": "رابط إعادة التعيين غير صالح أو منتهي الصلاحية.",
     "nameLength": "يجب أن يكون الاسم من ٢ إلى ٨٠ حرفًا.",
-    "pickCountry": "اختر دولة.",
-    "pickEachOption": "اختر خيارًا واحدًا من كل مجموعة.",
     "profileSaveFailed": "تعذّر حفظ ملفك الشخصي.",
     "passwordChangeFailed": "كلمة المرور الحالية غير صحيحة، أو الجديدة أقصر من المسموح.",
     "watchlistFull": "قائمة المتابعة ممتلئة ({max} سهمًا). احذف سهمًا لإضافة آخر.",

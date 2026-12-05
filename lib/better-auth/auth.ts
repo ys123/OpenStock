@@ -23,22 +23,13 @@ const keepAfterResponse =(task: Promise<unknown>) => {
     }
 };
 
-// Typed from the real config, so additional user fields (country, ...) show up in session types
+// Typed from the real config, so the session types match it
 const signUpDisabled = () => process.env.DISABLE_SIGNUP === "true";
 
 const createAuth = (database: MongoDb, secret: string | undefined = resolveAuthSecret()) => betterAuth({
         database: mongodbAdapter(database),
         secret,
         baseURL: process.env.BETTER_AUTH_URL,
-        // Onboarding answers live on the user so the profile page can show and edit them
-        user: {
-            additionalFields: {
-                country: { type: "string", required: false },
-                investmentGoals: { type: "string", required: false },
-                riskTolerance: { type: "string", required: false },
-                preferredIndustry: { type: "string", required: false },
-            },
-        },
         emailAndPassword: {
             enabled: true,
             // A private instance closes sign-up once its owner has an account: DISABLE_SIGNUP=true

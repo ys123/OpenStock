@@ -6,26 +6,6 @@
   "Language": {
     "label": "语言"
   },
-  "Options": {
-    "investmentGoals": {
-      "growth": "成长",
-      "income": "收益",
-      "balanced": "平衡",
-      "conservative": "保守"
-    },
-    "riskTolerance": {
-      "low": "低",
-      "medium": "中",
-      "high": "高"
-    },
-    "industries": {
-      "technology": "科技",
-      "healthcare": "医疗",
-      "finance": "金融",
-      "energy": "能源",
-      "consumerGoods": "消费品"
-    }
-  },
   "Password": {
     "rules": {
       "min8": "至少 8 个字符",
@@ -59,12 +39,6 @@
     "emailRequired": "请输入邮箱",
     "emailInvalid": "请输入有效的邮箱地址"
   },
-  "PreferenceFields": {
-    "country": "国家/地区",
-    "investmentGoal": "投资目标",
-    "riskTolerance": "风险承受能力",
-    "preferredIndustry": "偏好行业"
-  },
   "SignIn": {
     "title": "欢迎回来",
     "subtitle": "登录查看你的自选和提醒。",
@@ -88,8 +62,6 @@
     "fullNameRequired": "请输入姓名",
     "passwordLabel": "密码",
     "passwordPlaceholder": "至少 8 个字符",
-    "personalize": "个性化",
-    "personalizeHint": "用于定制欢迎邮件。",
     "submit": "创建账户",
     "submitting": "正在创建账户",
     "haveAccount": "已有账户？",
@@ -143,13 +115,8 @@
   },
   "ProfilePage": {
     "metaTitle": "个人资料",
-    "memberSince": "{date} 加入",
-    "statWatching": "自选",
-    "statActiveAlerts": "生效中的提醒",
-    "statPausedAlerts": "已暂停的提醒",
-    "statSignInMethods": "登录方式",
     "detailsTitle": "基本信息",
-    "detailsSub": "你的姓名和投资偏好",
+    "detailsSub": "你的名字",
     "signInMethodsTitle": "登录方式",
     "signInMethodsSub": "可以登录此账户的方式",
     "methodCredential": "邮箱和密码",
@@ -518,8 +485,6 @@
     "resetEmailFailed": "无法发送重置密码邮件。",
     "resetLinkInvalid": "重置链接无效或已过期。",
     "nameLength": "姓名需为 2 到 80 个字符。",
-    "pickCountry": "请选择国家/地区。",
-    "pickEachOption": "每组请选一项。",
     "profileSaveFailed": "无法保存你的资料。",
     "passwordChangeFailed": "当前密码不正确，或新密码太短。",
     "watchlistFull": "自选已满（{max} 只）。删掉一只才能再添加。",

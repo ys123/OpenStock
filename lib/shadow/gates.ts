@@ -1,0 +1,68 @@
+// Pre-registered gates for shadow signals (T9). Fixed here, on purpose: there is no setting and no screen that can
+// change them. A signal's suggested price stays hidden until it passes all of them.
+//
+//   - at least 26 settled weeks;
+//   - on average at least 0.1% cheaper per week than the rule's fill price;
+//   - t >= 3 for the weekly edges; with N signals tested at the same time the bar rises by Bonferroni: the one-sided
+//     tail probability of t = 3 under a normal, divided by N, turned back into a t.
+
+export const MIN_WEEKS = 26;
+export const MIN_EDGE = 0.001;
+export const BASE_T = 3;
+
+// Standard normal CDF tail and inverse (Acklam's rational approximation, relative error under 1.2e-9)
+const A = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.38357751867269e2, -3.066479806614716e1, 2.506628277459239];
+const B = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1];
+const C = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+const D = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416];
+
+/** Φ⁻¹(p) for 0 < p < 1 */
+export function inverseNormal(p: number): number {
+    if (p <= 0 || p >= 1) throw new RangeError('p must be in (0, 1)');
+    const lo = 0.02425;
+    if (p < lo) {
+        const q = Math.sqrt(-2 * Math.log(p));
+        return (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q + C[4]) * q + C[5]) / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q + 1);
+    }
+    if (p > 1 - lo) return -inverseNormal(1 - p);
+    const q = p - 0.5;
+    const r = q * q;
+    return ((((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r + A[4]) * r + A[5]) * q) / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r + B[4]) * r + 1);
+}
+
+/** 1 − Φ(x), by erfc (Numerical Recipes erfcc, fractional error under 1.2e-7) */
+export function upperTail(x: number): number {
+    const z = Math.abs(x) / Math.SQRT2;
+    const t = 1 / (1 + 0.5 * z);
+    const erfc = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+    return x >= 0 ? erfc / 2 : 1 - erfc / 2;
+}
+
+/** The t a signal must reach when `tests` signals are tested at once. */
+export function tThreshold(tests: number): number {
+    if (tests <= 1) return BASE_T;
+    return inverseNormal(1 - upperTail(BASE_T) / tests);
+}
+
+export type GateResult = {
+    weeks: number;
+    meanEdge: number | null;
+    t: number | null;
+    tNeeded: number;
+    passed: boolean;
+    status: 'collecting' | 'failing' | 'passed';
+};
+
+/** `edges`: one per settled week, (rule fill − signal fill) / rule fill, positive = the signal bought cheaper. */
+export function evaluateGate(edges: number[], tests: number): GateResult {
+    const weeks = edges.length;
+    const tNeeded = tThreshold(tests);
+    const meanEdge = weeks ? edges.reduce((s, x) => s + x, 0) / weeks : null;
+    let t: number | null = null;
+    if (weeks >= 2 && meanEdge !== null) {
+        const sd = Math.sqrt(edges.reduce((s, x) => s + (x - meanEdge) ** 2, 0) / (weeks - 1));
+        t = sd > 0 ? meanEdge / (sd / Math.sqrt(weeks)) : null;
+    }
+    const passed = weeks >= MIN_WEEKS && meanEdge !== null && meanEdge >= MIN_EDGE && t !== null && t >= tNeeded;
+    return { weeks, meanEdge, t, tNeeded, passed, status: passed ? 'passed' : weeks < MIN_WEEKS ? 'collecting' : 'failing' };
+}

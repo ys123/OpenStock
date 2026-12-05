@@ -9,13 +9,14 @@ import { fetchAllocation, fetchBaseRates, fetchExposure, fetchOrderQuote, fetchR
 import type { AllocationView } from '@/lib/market/allocation';
 import { getRegretPrompt, recordRegret, type RegretPrompt } from '@/lib/actions/behavior.actions';
 import { getPolicyState, type PolicyState } from '@/lib/actions/policy.actions';
+import { getFundingState } from '@/lib/actions/funding.actions';
 import { useLiveQuotes } from '@/hooks/useLiveQuotes';
 import { compareLive, FINNHUB_POLL_MS, isRegularHours, shouldPollFinnhub, STREAM_SILENCE_MS, type LiveSource } from '@/lib/order-live';
 import type { Reference } from '@/lib/market/reference';
 import type { BaseRates } from '@/lib/base-rates';
 import type { ExposureView } from '@/lib/market/exposure';
 import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
-import { addDays, currentCycle, cycleOfDate, dayOfWeek, holidayOn, isTradingDay, nowInNewYork, shiftMonth, ymd, type Cycle } from '@/lib/nyse-calendar';
+import { addDays, currentCycle, cycleOfDate, dayOfWeek, fundingDayFor, holidayOn, isTradingDay, nowInNewYork, shiftMonth, ymd, type Cycle, type FundingSchedule } from '@/lib/nyse-calendar';
 import { ETF_BASKET } from '@/lib/etf/basket';
 import { cn } from '@/lib/utils';
 
@@ -148,7 +149,10 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     const planType = ruled?.settings.orderType ?? st.plan;
     const shareMode = ruled?.settings.shares ?? st.mode;
     const closed = useMemo(() => new Set(st.closed), [st.closed]);
-    const cyc: Cycle | null = useMemo(() => (today ? currentCycle(today, closed) : null), [today, closed]);
+    // The funding day (R9) from Profile, the same schedule the server uses; no dates until it has loaded
+    const [funding, setFunding] = useState<FundingSchedule | null>(null);
+    useEffect(() => { if (ready) getFundingState().then((f) => setFunding(f.schedule)).catch(() => setFunding([])); }, [ready]);
+    const cyc: Cycle | null = useMemo(() => (today && funding ? currentCycle(today, closed, funding) : null), [today, closed, funding]);
     const sym = st.sym;
 
     const load1 = useCallback(async (s: string) => {
@@ -246,7 +250,7 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     const [sel, setSel] = useState<string | null>(null);
     const [cy, cm] = cal ?? (next ? [Number(next.slice(0, 4)), Number(next.slice(5, 7))] : today ? [Number(today.slice(0, 4)), Number(today.slice(5, 7))] : [2026, 12]);
     const buyInfo = (s: string) => {
-        const c = cycleOfDate(s, closed);
+        const c = cycleOfDate(s, closed, funding ?? undefined);
         if (!c) return null;
         const p = planFor(c.key, c.dates)[s];
         const o = st.over[s] ? cents(st.over[s]) : null;
@@ -495,7 +499,7 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
             <details className="card p-4 text-[13px] leading-relaxed">
                 <summary className="cursor-pointer font-semibold">{t('rules')}</summary>
                 <div className="mt-3 flex flex-col gap-2 text-faint">
-                    {(['rule1', 'rule2', 'rule3', 'rule4', 'rule5'] as const).map((k) => <p key={k}>{t(k)}</p>)}
+                    {(['rule1', 'rule2', 'rule3', 'rule4', 'rule5'] as const).map((k) => <p key={k}>{k === 'rule4' ? t(k, { day: fundingDayFor(cyc?.key ?? (today ?? '').slice(0, 7), funding ?? []) }) : t(k)}</p>)}
                 </div>
             </details>
             </>}

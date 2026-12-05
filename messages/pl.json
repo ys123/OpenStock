@@ -163,7 +163,8 @@
     "focusTitle": "Tryb skupienia",
     "policyTitle": "Polityka inwestycyjna",
     "policySub": "Zasady planu tygodniowego, wersjonowane, z okresem karencji",
-    "secEmailTitle": "E-mail kontaktowy dla SEC"
+    "secEmailTitle": "E-mail kontaktowy dla SEC",
+    "fundingTitle": "Miesięczny dzień wpływu"
   },
   "LedgerPage": {
     "metaTitle": "Księga",
@@ -350,7 +351,7 @@
     "rule1": "Limit = At Close × (1 + narzut), zaokrąglony w dół do centa. Narzut to 95. percentyl ostatnich 60 luk na otwarciu, zaokrąglony w górę do 0.1%, w przedziale od 0.3% do 1.5% (0.5% przy danych z mniej niż 20 dni). To pułap: zlecenie realizuje się po cenie rynkowej, zwykle na otwarciu. Przy całych akcjach, jeśli narzut kosztuje jedną akcję, limit obniża się do kwota ÷ akcje, nigdy poniżej +0.2%.",
     "rule2": "Niezrealizowane: złóż je ponownie następnego dnia po nowym At Close. Pieniądze nie czekają do następnego tygodnia.",
     "rule3": "Drabinka w dół: 50% po +narzut (Day), 30% po −1% i 20% po −2% (GTC do ostatniego dnia sesyjnego tygodnia); tego ranka anuluj niezrealizowane części i kup resztę po At Close × 1.005.",
-    "rule4": "Daty zakupów: pierwszy dzień sesyjny od 10. dnia miesiąca, potem pierwszy dzień sesyjny każdego tygodnia aż do pierwszego zakupu w następnym miesiącu. Każdy zakup = kwota na ten miesiąc ÷ liczba zakupów; jeśli to mniej niż 1 akcja, mniej zakupów w równo rozłożonych datach.",
+    "rule4": "Daty zakupów: pierwszy dzień sesyjny po {day}. dniu miesiąca (dzień wpływu, ustawiany w Profilu), potem pierwszy dzień sesyjny każdego tygodnia aż do pierwszego zakupu w następnym miesiącu. Każdy zakup = kwota na ten miesiąc ÷ liczba zakupów; jeśli to mniej niż 1 akcja, mniej zakupów w równo rozłożonych datach.",
     "rule5": "At Close to zamknięcie ostatniej pełnej sesji z dziennych świec Tiingo. Wpisana cena obowiązuje do kliknięcia Odśwież.",
     "stale": "Dane rynkowe nieaktualne: ostatnia aktualizacja {date} (Tiingo). Brak limitu i liczby akcji do aktualizacji albo wpisz cenę At Close poniżej.",
     "liveFills": "Teraz {price} · limit {limit} · zrealizuje się po obecnej cenie",
@@ -840,7 +841,10 @@
       "coolingDays": "Dni karencji",
       "singleStockLimit": "Limit jednej akcji",
       "etfTargets": "Wagi docelowe"
-    }
+    },
+    "fundingTitle": "Zmiany dnia wpływu",
+    "fundingSub": "Każda zmiana obowiązuje od zakupów w następnym miesiącu",
+    "fundingChange": "Dzień {old} → dzień {value}, od zakupów {from}"
   },
   "FocusMode": {
     "label": "Tryb skupienia",
@@ -918,5 +922,15 @@
     "cleared": "Wyczyszczono. Żadne zapytania do SEC nie będą wysyłane.",
     "invalid": "To nie jest adres e-mail",
     "failed": "Nie udało się zapisać"
+  },
+  "FundingDay": {
+    "help": "Dzień, w którym co miesiąc wpływa dochód. Pierwszy zakup w miesiącu to pierwszy dzień sesyjny NYSE po nim, potem jeden zakup w tygodniu. Zmiana obowiązuje od zakupów w następnym miesiącu; daty i kwoty w tym miesiącu się nie zmieniają.",
+    "label": "Dzień miesiąca",
+    "save": "Zapisz",
+    "saved": "Zapisano. Obowiązuje od zakupów {from}.",
+    "invalid": "Wybierz dzień od {min} do {max}",
+    "failed": "Nie udało się zapisać",
+    "inForce": "Obowiązuje: dzień {day}",
+    "pending": "W tym miesiącu: dzień {current}. Dzień {next} od zakupów {from}."
   }
 }

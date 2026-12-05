@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import V from './fixtures/order-calc-vectors.json';
 import { capOf, ladderFor, markupFromGaps, monthlyPlan, orderFor, orderLine, amountFromCash } from '@/lib/order-calc';
-import { buyDates, nyseHolidays, isTradingDay, currentCycle } from '@/lib/nyse-calendar';
+import { buyDates, nyseHolidays, isTradingDay, currentCycle, type FundingSchedule } from '@/lib/nyse-calendar';
+
+// The handoff's vectors used "on or after the 10th", which is a funding day of 9 (R9 made the default 8)
+const TENTH: FundingSchedule = [{ from: '2026-12', day: 9 }];
 
 // Every case of the handoff's calculator/test-vectors.json (dollars there, cents here).
 const c = (usd: number) => Math.round(usd * 100);
@@ -92,7 +95,7 @@ describe('NYSE calendar', () => {
     for (const [cycle, dates] of Object.entries(V.buy_dates).filter(([k]) => !k.startsWith('_'))) {
         it(`buy dates ${cycle}`, () => {
             const [y, m] = cycle.split('-').map(Number);
-            expect(buyDates(y, m)).toEqual(dates);
+            expect(buyDates(y, m, undefined, TENTH)).toEqual(dates);
         });
     }
     for (const [year, days] of Object.entries(V.nyse_holidays)) {
@@ -100,12 +103,13 @@ describe('NYSE calendar', () => {
     }
     it('starts with the 2026-12 cycle', () => expect(buyDates(2026, 11)).toEqual([]));
     it('an extra closure moves the buy to the next trading day', () => {
-        expect(buyDates(2026, 12, new Set(['2026-12-14']))).toEqual(['2026-12-10', '2026-12-15', '2026-12-21', '2026-12-28', '2027-01-04']);
+        expect(buyDates(2026, 12, new Set(['2026-12-14']), TENTH)).toEqual(['2026-12-10', '2026-12-15', '2026-12-21', '2026-12-28', '2027-01-04']);
         expect(isTradingDay('2026-12-14', new Set(['2026-12-14']))).toBe(false);
     });
     it('finds the next buy', () => {
-        expect(currentCycle('2026-12-04')).toMatchObject({ key: '2026-12', next: '2026-12-10' });
-        expect(currentCycle('2027-01-05')).toMatchObject({ key: '2027-01', next: '2027-01-11' });
+        expect(currentCycle('2026-12-04', undefined, TENTH)).toMatchObject({ key: '2026-12', next: '2026-12-10' });
+        expect(currentCycle('2027-01-05', undefined, TENTH)).toMatchObject({ key: '2027-01', next: '2027-01-11' });
+        expect(currentCycle('2026-12-04')).toMatchObject({ key: '2026-12', next: '2026-12-09' });
     });
 });
 

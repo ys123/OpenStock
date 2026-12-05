@@ -5,6 +5,8 @@ import StatementForm from '@/components/ledger/StatementForm';
 import ManualEntryForm from '@/components/ledger/ManualEntryForm';
 import EntryList from '@/components/ledger/EntryList';
 import ValueTable from '@/components/ledger/ValueTable';
+import EntryAuditCard from '@/components/ledger/EntryAuditCard';
+import { getEntryAudit } from '@/lib/market/entry-audit';
 import { getLedger } from '@/lib/actions/ledger.actions';
 import { ETF_BASKET } from '@/lib/etf/basket';
 import { formatCents } from '@/lib/ledger/money';
@@ -24,7 +26,8 @@ export default async function LedgerPage() {
     const symbols = Object.keys(view.holdings.positions).sort();
     const r = view.reconcile;
     const held = symbols.filter((s) => view.holdings.positions[s] !== 0);
-    const [prices, dividends] = await Promise.all([getLedgerPrices(symbols), getDividendSnapshots(held).catch(() => ({}))]);
+    const fills = view.entries.flatMap((e) => (e.kind === 'fill' ? [{ date: e.effectiveDate, symbol: e.symbol, price: e.price, qty: e.qty }] : []));
+    const [prices, dividends, audit] = await Promise.all([getLedgerPrices(symbols), getDividendSnapshots(held).catch(() => ({})), getEntryAudit(fills)]);
     const value = valueLedger(view.entries, prices.prices);
     // Next ex-date per holding, from the stored Tiingo history (estimated from the usual gap unless already listed)
     const nextEx = Object.fromEntries(held.map((s) => {
@@ -38,6 +41,10 @@ export default async function LedgerPage() {
             <div className="flex min-w-0 flex-col gap-3">
                 <Panel title={t('holdingsTitle')} sub={t('holdingsSub')}>
                     <ValueTable value={value} prices={prices} nextEx={nextEx} />
+                </Panel>
+
+                <Panel title={t('audit.title')} sub={t('audit.sub')}>
+                    <EntryAuditCard audit={audit} />
                 </Panel>
 
                 <Panel title={t('reconcileTitle')} sub={view.statement ? t('reconcileSub', { date: view.statement.asOf }) : t('reconcileNone')}>

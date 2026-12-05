@@ -10,9 +10,11 @@ import { sumTotals, valueLedger } from '@/lib/ledger/value';
 import { getIbkrStatus } from '@/lib/actions/ibkr.actions';
 import { getStoredLatest } from '@/lib/market/daily-bars';
 import { assessFreshness } from '@/lib/market/freshness';
-import { currentCycle, nowInNewYork } from '@/lib/nyse-calendar';
+import { nowInNewYork } from '@/lib/nyse-calendar';
 import { getFundingState } from '@/lib/actions/funding.actions';
 import { getOrderSettings } from '@/lib/actions/order-settings.actions';
+import { getBoundaryChoices } from '@/lib/actions/boundary.actions';
+import { orderCycle } from '@/lib/boundary';
 
 export async function generateMetadata() {
     const t = await getTranslations('Dashboard');
@@ -25,8 +27,9 @@ export async function generateMetadata() {
 export default async function Dashboard() {
     const [t, locale] = await Promise.all([getTranslations('Dashboard'), getLocale()]);
     const today = nowInNewYork().date;
-    const [funding, orderSettings] = await Promise.all([getFundingState(), getOrderSettings()]);
-    const cycle = currentCycle(today, new Set(orderSettings?.closed ?? []), funding.schedule);
+    const [funding, orderSettings, choices] = await Promise.all([getFundingState(), getOrderSettings(), getBoundaryChoices()]);
+    // A merged boundary week (R17) moves the next buy to d1
+    const cycle = orderCycle(today, new Set(orderSettings?.closed ?? []), funding.schedule, choices);
 
     // Both accounts (R10), each valued on its own and then added up
     const [schwab, ibkr, ibkrStatus] = await Promise.all([

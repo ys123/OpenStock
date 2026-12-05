@@ -367,7 +367,12 @@
     "stepFilledLink": "Go to the ledger",
     "prefillDeposit": "Schwab deposit this month: {amount} ({dates}). Use it as this month's amount?",
     "prefillPrevious": "Same as last month: {amount}. You can change it.",
-    "prefillConfirm": "Confirm"
+    "prefillConfirm": "Confirm",
+    "boundaryLast": "{month}'s last buy {amount}",
+    "boundaryFirst": "{month}'s first buy {amount}",
+    "boundaryLocked": "The market has opened: the boundary week's choice can no longer change",
+    "calMerged": "{date}: merged into {d1}, no order this day",
+    "calMergedFrom": "(includes {last}, merged)"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -857,7 +862,21 @@
     },
     "fundingTitle": "Funding day changes",
     "fundingSub": "Each change applies from the next month's buys",
-    "fundingChange": "Day {old} → day {value}, from the {from} buys"
+    "fundingChange": "Day {old} → day {value}, from the {from} buys",
+    "boundaryTitle": "Boundary weeks",
+    "boundarySub": "Weeks where a cycle's last buy and the next cycle's first share a week: your choice, and the worst dip over the next 5 and 21 sessions, merged (all at d1's close) versus split (each at its close, weighted by planned amount)",
+    "boundaryNone": "No boundary week yet.",
+    "boundaryWeek": "Last buy / d1",
+    "boundaryChoice": "Choice",
+    "boundaryMerged": "Merged 5 · 21 sessions",
+    "boundarySplit": "Split 5 · 21 sessions",
+    "boundaryChoices": {
+      "split": "Split",
+      "merge": "Merged"
+    },
+    "boundaryPending": "waiting for data",
+    "boundaryFew": "{n} weeks with complete data, fewer than {min}: data only, no conclusion.",
+    "boundaryMean": "{n} weeks: merged minus split, 21-session worst dip, mean {diff} (t = {t}). Negative means the merged weeks dipped deeper."
   },
   "FocusMode": {
     "label": "Focus mode",
@@ -1024,5 +1043,15 @@
     "legendEvent": "Event",
     "legendEx": "Ex-dividend",
     "legendClosed": "Closed"
+  },
+  "Boundary": {
+    "label": "How to place this boundary week",
+    "line": "Two buys this week: {last} ({lastLabel}) and {d1} ({d1Label}).",
+    "split": "Place separately (default)",
+    "merge": "Combine into one order on {d1}",
+    "splitNote": "One order on each day.",
+    "mergedNote": "No order on {last}; {d1} places both amounts.",
+    "until": "You can change this until {time} (US market open).",
+    "locked": "The market has opened on {last}; this can no longer change."
   }
 }

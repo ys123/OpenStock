@@ -367,7 +367,12 @@
     "stepFilledLink": "Przejdź do rejestru",
     "prefillDeposit": "Wpłata w Schwab w tym miesiącu: {amount} ({dates}). Użyć jako kwoty na ten miesiąc?",
     "prefillPrevious": "Tak jak w zeszłym miesiącu: {amount}. Możesz to zmienić.",
-    "prefillConfirm": "Potwierdź"
+    "prefillConfirm": "Potwierdź",
+    "boundaryLast": "ostatni zakup za {month} {amount}",
+    "boundaryFirst": "pierwszy zakup za {month} {amount}",
+    "boundaryLocked": "Rynek jest otwarty: wyboru tygodnia granicznego nie można już zmienić",
+    "calMerged": "{date}: połączone z {d1}, brak zlecenia tego dnia",
+    "calMergedFrom": "(zawiera połączony {last})"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -857,7 +862,21 @@
     },
     "fundingTitle": "Zmiany dnia wpływu",
     "fundingSub": "Każda zmiana obowiązuje od zakupów w następnym miesiącu",
-    "fundingChange": "Dzień {old} → dzień {value}, od zakupów {from}"
+    "fundingChange": "Dzień {old} → dzień {value}, od zakupów {from}",
+    "boundaryTitle": "Tygodnie graniczne",
+    "boundarySub": "Tygodnie, w których ostatni zakup cyklu i pierwszy następnego wypadają razem: Twój wybór i największy spadek w kolejnych 5 i 21 sesjach, połączone (wszystko na zamknięciu d1) wobec osobno (każdy na swoim zamknięciu, ważone kwotą)",
+    "boundaryNone": "Nie było jeszcze tygodnia granicznego.",
+    "boundaryWeek": "Ostatni zakup / d1",
+    "boundaryChoice": "Wybór",
+    "boundaryMerged": "Połączone 5 · 21 sesji",
+    "boundarySplit": "Osobno 5 · 21 sesji",
+    "boundaryChoices": {
+      "split": "Osobno",
+      "merge": "Połączone"
+    },
+    "boundaryPending": "czeka na dane",
+    "boundaryFew": "{n} tyg. z pełnymi danymi, mniej niż {min}: tylko dane, bez wniosków.",
+    "boundaryMean": "{n} tyg.: połączone minus osobno, największy spadek w 21 sesjach, średnio {diff} (t = {t}). Ujemna wartość: połączone spadały głębiej."
   },
   "FocusMode": {
     "label": "Tryb skupienia",
@@ -1024,5 +1043,15 @@
     "legendEvent": "Zdarzenie",
     "legendEx": "Dywidenda",
     "legendClosed": "Zamknięte"
+  },
+  "Boundary": {
+    "label": "Jak złożyć zlecenia w tym tygodniu granicznym",
+    "line": "Dwa zakupy w tym tygodniu: {last} ({lastLabel}) i {d1} ({d1Label}).",
+    "split": "Osobno (domyślnie)",
+    "merge": "Połącz w jedno zlecenie {d1}",
+    "splitNote": "Jedno zlecenie każdego dnia.",
+    "mergedNote": "Brak zlecenia {last}; {d1} obejmuje obie kwoty.",
+    "until": "Można zmienić do {time} (otwarcie rynku w USA).",
+    "locked": "Rynek otworzył się {last}; nie można już zmienić."
   }
 }

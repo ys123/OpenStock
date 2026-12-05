@@ -159,6 +159,16 @@ export function cycleOfDate(s: string, extraClosed?: ReadonlySet<string>, fundin
     return null;
 }
 
+/**
+ * A boundary week (R17): the last buy date of a cycle (`dates`) and the next cycle's d1 fall in the same Monday–Friday
+ * week, so that week has two buys. Returns both dates, else null. Pure calendar: no prices.
+ */
+export function boundaryWeek(dates: readonly string[], nextD1: string | null | undefined): { last: string; d1: string } | null {
+    const last = dates.at(-1);
+    if (!last || !nextD1 || nextD1 <= last) return null;
+    return mondayOf(last) === mondayOf(nextD1) ? { last, d1: nextD1 } : null;
+}
+
 /** Today's date in New York, and minutes since midnight there. */
 export function nowInNewYork(now = new Date()) {
     const p: Record<string, string> = {};

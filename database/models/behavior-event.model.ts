@@ -7,7 +7,8 @@ import { modelOn, type DbHandle } from '@/database/request-connection';
 //   regret_score   1 (calm) to 5 (regret) after a buy, or skipped (score null); ref = the fill's id
 //   rule_change    a change to the rules or to focus mode (data says what)
 //   order_placed   the user says this week's order is placed (R12; ref = the buy date, data.symbol)
-export const BEHAVIOR_TYPES = ['page_view', 'off_plan_fill', 'regret_score', 'rule_change', 'order_placed'] as const;
+//   boundary_choice split or merge for a boundary week (R17; date = its last buy date, data: last, d1, choice)
+export const BEHAVIOR_TYPES = ['page_view', 'off_plan_fill', 'regret_score', 'rule_change', 'order_placed', 'boundary_choice'] as const;
 export type BehaviorType = (typeof BEHAVIOR_TYPES)[number];
 
 export interface IBehaviorEvent {

@@ -86,12 +86,13 @@ export default function MonthCalendar({ today, next, closed, buyInfo, noteFor, f
                         <button key={s} type="button" onClick={() => setSel(sel === s ? null : s)} data-date={s} data-mark={mark ?? ''}
                             className={cn('relative flex h-11 min-w-0 flex-col items-center justify-center rounded-lg text-[13px]',
                                 (weekend || mark === 'closed') && 'text-faint', mark === 'closed' && 'line-through',
-                                mark === 'buy' && 'bg-brand-soft font-semibold text-brand-ink', state === 'missed' && 'ring-1 ring-down',
+                                mark === 'buy' && 'bg-brand-soft font-semibold text-brand-ink', mark === 'merged' && 'border border-dashed border-brand text-brand-ink', state === 'missed' && 'ring-1 ring-down',
                                 s === next && 'ring-2 ring-brand', s === today && 'underline', s === sel && 'outline outline-1')}>
                             {i + 1}
                             {mark === 'buy' && b && !b.skip && (
                                 <span className="num text-[10px] leading-none">{state === 'filled' ? '✓' : b.amount ? `$${Math.round(b.amount / 100)}` : `${b.index}/${b.count}`}</span>
                             )}
+                            {mark === 'merged' && b?.skip && b.into && <span className="num text-[10px] leading-none">→{Number(b.into.slice(8))}</span>}
                             {mark === 'event' && <span aria-hidden className="mt-0.5 size-1.5 rounded-full bg-down" />}
                             {mark === 'ex' && <span aria-hidden className="mt-0.5 size-1.5 rounded-full bg-up" />}
                         </button>

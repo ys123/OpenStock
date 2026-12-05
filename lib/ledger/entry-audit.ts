@@ -40,7 +40,8 @@ export type EntryAudit = {
 // Monday of the ISO week holding `date`
 export const isoWeekStart = (date: string) => addDays(date, -((dayOfWeek(date) + 6) % 7));
 
-function maeAt(bars: AuditBar[], i: number, h: number, entry: number): number | null {
+/** Worst dip over the h sessions after bar i, from `entry`: lowest low / entry - 1; null without h sessions after. */
+export function maeAt(bars: AuditBar[], i: number, h: number, entry: number): number | null {
     if (i + h >= bars.length) return null;
     let mn = Infinity;
     for (let j = i + 1; j <= i + h; j++) if (bars[j].low < mn) mn = bars[j].low;

@@ -367,7 +367,12 @@
     "stepFilledLink": "اذهب إلى الدفتر",
     "prefillDeposit": "إيداع Schwab هذا الشهر: {amount} ({dates}). استخدامه كمبلغ هذا الشهر؟",
     "prefillPrevious": "مثل الشهر الماضي: {amount}. يمكنك تغييره.",
-    "prefillConfirm": "تأكيد"
+    "prefillConfirm": "تأكيد",
+    "boundaryLast": "آخر شراء لشهر {month} {amount}",
+    "boundaryFirst": "أول شراء لشهر {month} {amount}",
+    "boundaryLocked": "افتُتح السوق: لم يعد ممكنًا تغيير اختيار أسبوع الحدّ",
+    "calMerged": "{date}: دُمج في {d1}، لا أمر في هذا اليوم",
+    "calMergedFrom": "(يشمل {last} المدموج)"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -857,7 +862,21 @@
     },
     "fundingTitle": "تغييرات يوم وصول الدخل",
     "fundingSub": "يسري كل تغيير من مشتريات الشهر التالي",
-    "fundingChange": "يوم {old} ← يوم {value}، ابتداءً من مشتريات {from}"
+    "fundingChange": "يوم {old} ← يوم {value}، ابتداءً من مشتريات {from}",
+    "boundaryTitle": "أسابيع الحدّ",
+    "boundarySub": "الأسابيع التي يقع فيها آخر شراء لدورة وأول شراء للتالية معًا: اختيارك، وأسوأ انخفاض في الجلسات الخمس والـ21 التالية، مدموج (الكل عند إغلاق d1) مقابل منفصل (كلٌّ عند إغلاقه، موزونًا بالمبلغ المخطط)",
+    "boundaryNone": "لا يوجد أسبوع حدّ بعد.",
+    "boundaryWeek": "آخر شراء / d1",
+    "boundaryChoice": "الاختيار",
+    "boundaryMerged": "مدموج 5 · 21 جلسة",
+    "boundarySplit": "منفصل 5 · 21 جلسة",
+    "boundaryChoices": {
+      "split": "منفصل",
+      "merge": "مدموج"
+    },
+    "boundaryPending": "بانتظار البيانات",
+    "boundaryFew": "{n} أسابيع ببيانات كاملة، أقل من {min}: بيانات فقط دون استنتاج.",
+    "boundaryMean": "{n} أسابيع: المدموج ناقص المنفصل، أسوأ انخفاض في 21 جلسة، المتوسط {diff} (t = {t}). السالب يعني أن الأسابيع المدموجة انخفضت أعمق."
   },
   "FocusMode": {
     "label": "وضع التركيز",
@@ -1024,5 +1043,15 @@
     "legendEvent": "حدث",
     "legendEx": "توزيعات",
     "legendClosed": "مغلق"
+  },
+  "Boundary": {
+    "label": "كيف تُنفّذ أسبوع الحدّ هذا",
+    "line": "شراءان هذا الأسبوع: {last} ({lastLabel}) و{d1} ({d1Label}).",
+    "split": "كلٌّ على حدة (افتراضي)",
+    "merge": "دمجهما في أمر واحد يوم {d1}",
+    "splitNote": "أمر واحد في كل يوم.",
+    "mergedNote": "لا أمر يوم {last}؛ يوم {d1} يشمل المبلغين.",
+    "until": "يمكن التغيير حتى {time} (افتتاح السوق الأمريكية).",
+    "locked": "افتُتح السوق يوم {last}؛ لم يعد التغيير ممكنًا."
   }
 }

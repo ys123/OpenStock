@@ -454,7 +454,15 @@
     "needsPassword": "Zapisywanie kluczy wymaga logowania hasłem.",
     "noMasterKey": "Serwer nie ma SECRETS_ENCRYPTION_KEY, więc nie można zapisywać kluczy.",
     "purposeAlphavantage": "Skład ETF i dane finansowe (25 zapytań dziennie)",
-    "purposeTiingo": "Świece dzienne, dywidendy i ceny na żywo (darmowo: 50 zapytań na godzinę)"
+    "purposeTiingo": "Świece dzienne, dywidendy i ceny na żywo (darmowo: 50 zapytań na godzinę)",
+    "testConnection": "Testuj połączenie",
+    "checking": "Sprawdzanie… (do 30 s)",
+    "checkRest": "Notowania dzienne (REST)",
+    "checkStream": "Ceny na żywo (WebSocket)",
+    "checkStreamClosed": "Połączono i zasubskrybowano; rynek jest zamknięty, więc brak cen",
+    "checkRequests": "{count, plural, one {# zapytanie} few {# zapytania} many {# zapytań} other {# zapytania}} z limitu godzinowego",
+    "checkKeyUser": "sprawdzono kluczem zapisanym tutaj",
+    "checkKeyServer": "sprawdzono kluczem serwera TIINGO_API_KEY"
   },
   "Dashboard": {
     "title": "Przegląd",

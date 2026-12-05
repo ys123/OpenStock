@@ -8,12 +8,14 @@ import { Coins, LineChart, TriangleAlert, Waypoints } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import {
+    checkTiingoConnection,
     deleteApiKey,
     saveApiKey,
     testApiKey,
     type ApiKeyActionError,
     type ApiKeyProviderStatus,
     type ApiKeyStatus,
+    type TiingoConnectionCheck,
 } from '@/lib/actions/api-keys.actions';
 
 const PROVIDERS = {
@@ -32,6 +34,7 @@ export default function ApiKeysCard({ status }: { status: ApiKeyStatus }) {
     const [busy, setBusy] = useState<string | null>(null);
     // Unknown until mounted: the server can't tell whether the browser reached it over HTTPS
     const [insecure, setInsecure] = useState(false);
+    const [tiingoCheck, setTiingoCheck] = useState<TiingoConnectionCheck | null>(null);
 
     useEffect(() => {
         setInsecure(!window.isSecureContext);
@@ -107,6 +110,21 @@ export default function ApiKeysCard({ status }: { status: ApiKeyStatus }) {
         }
     };
 
+    // Tiingo (R13): REST, WebSocket and requests used, with the key the app uses; takes up to 30 seconds
+    const onCheckTiingo = async () => {
+        setBusy('tiingo');
+        setTiingoCheck(null);
+        try {
+            const result = await checkTiingoConnection();
+            if (!result.ok) toast.error(errorText(result.error, 'Tiingo'));
+            else setTiingoCheck(result.check);
+        } catch {
+            toast.error(t('failed'));
+        } finally {
+            setBusy(null);
+        }
+    };
+
     const statusPill = (row: ApiKeyProviderStatus) => {
         if (row.source === 'user') {
             return <span className="pill is-up">{row.last4 ? t('statusSaved', { last4: row.last4 }) : t('statusSavedShort')}</span>;
@@ -157,9 +175,9 @@ export default function ApiKeysCard({ status }: { status: ApiKeyStatus }) {
                                     type="button"
                                     className="btn btn-ghost h-8"
                                     disabled={row.source === 'none' || isBusy}
-                                    onClick={() => onTest(row.provider)}
+                                    onClick={() => (row.provider === 'tiingo' ? onCheckTiingo() : onTest(row.provider))}
                                 >
-                                    {t('test')}
+                                    {row.provider === 'tiingo' ? (isBusy && !mode ? t('checking') : t('testConnection')) : t('test')}
                                 </button>
                                 {saved && (
                                     <button
@@ -172,6 +190,19 @@ export default function ApiKeysCard({ status }: { status: ApiKeyStatus }) {
                                     </button>
                                 )}
                             </div>
+                            {row.provider === 'tiingo' && tiingoCheck && (
+                                <ul className="mt-2.5 space-y-1 text-[12px] num" aria-live="polite">
+                                    <li className={tiingoCheck.rest.status === 'pass' ? 'text-up' : 'text-down'}>
+                                        {tiingoCheck.rest.status === 'pass' ? 'PASS' : 'FAIL'} · {t('checkRest')} — {tiingoCheck.rest.detail}
+                                    </li>
+                                    <li className={tiingoCheck.websocket.status === 'pass' ? 'text-up' : 'text-down'}>
+                                        {tiingoCheck.websocket.status === 'pass' ? 'PASS' : 'FAIL'} · {t('checkStream')} — {tiingoCheck.websocket.code === 'closed'
+                                            ? t('checkStreamClosed')
+                                            : tiingoCheck.websocket.detail}
+                                    </li>
+                                    <li className="text-faint">INFO · {t('checkRequests', { count: tiingoCheck.requests })} · {tiingoCheck.source === 'user' ? t('checkKeyUser') : t('checkKeyServer')}</li>
+                                </ul>
+                            )}
                             {open && (
                                 <form onSubmit={onSubmit} className="mt-3 flex flex-col gap-3">
                                     {mode.action === 'save' && (

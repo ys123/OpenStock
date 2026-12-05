@@ -58,6 +58,13 @@ export function restoreTiingoBudget(): Promise<void> {
     return restored;
 }
 
+/** One REST request outside get() (Profile's connection test, R13): takes from the same budget; null when spent. */
+export async function reserveTiingoRequest(): Promise<Date | null> {
+    await restoreTiingoBudget();
+    const now = Date.now();
+    return takeBudget(now) ? new Date(now) : null;
+}
+
 function takeBudget(now = Date.now()): boolean {
     spent = spent.filter((t) => t > now - 24 * 3600_000);
     const lastHour = spent.filter((t) => t > now - 3600_000).length;

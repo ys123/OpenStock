@@ -454,7 +454,15 @@
     "needsPassword": "حفظ المفاتيح يتطلب تسجيل الدخول بكلمة مرور.",
     "noMasterKey": "لا يملك الخادم SECRETS_ENCRYPTION_KEY، لذا لا يمكن حفظ المفاتيح.",
     "purposeAlphavantage": "مكونات ETF والبيانات المالية (25 طلبًا يوميًا)",
-    "purposeTiingo": "الشموع اليومية والتوزيعات والأسعار الحية (مجانًا: 50 طلبًا في الساعة)"
+    "purposeTiingo": "الشموع اليومية والتوزيعات والأسعار الحية (مجانًا: 50 طلبًا في الساعة)",
+    "testConnection": "اختبار الاتصال",
+    "checking": "جارٍ الفحص… (حتى 30 ث)",
+    "checkRest": "الأسعار اليومية (REST)",
+    "checkStream": "الأسعار الحية (WebSocket)",
+    "checkStreamClosed": "متصل ومشترك؛ السوق مغلق، لذا لا أسعار بعد",
+    "checkRequests": "{count, plural, one {طلب واحد} other {# طلبات}} من الحصة الساعية",
+    "checkKeyUser": "تم الفحص بالمفتاح المحفوظ هنا",
+    "checkKeyServer": "تم الفحص بمفتاح الخادم TIINGO_API_KEY"
   },
   "Dashboard": {
     "title": "نظرة عامة",

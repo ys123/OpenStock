@@ -454,7 +454,15 @@
     "needsPassword": "Saving keys needs a password sign-in.",
     "noMasterKey": "The server has no SECRETS_ENCRYPTION_KEY, so keys can't be saved.",
     "purposeAlphavantage": "ETF holdings and financials (25 requests a day)",
-    "purposeTiingo": "Daily bars, dividends and live prices (free: 50 requests an hour)"
+    "purposeTiingo": "Daily bars, dividends and live prices (free: 50 requests an hour)",
+    "testConnection": "Test connection",
+    "checking": "Checking… (up to 30 s)",
+    "checkRest": "Daily prices (REST)",
+    "checkStream": "Live prices (WebSocket)",
+    "checkStreamClosed": "Connected and subscribed; the market is closed, so no prices yet",
+    "checkRequests": "{count, plural, one {# request} other {# requests}} used from the hourly budget",
+    "checkKeyUser": "tested with the key saved here",
+    "checkKeyServer": "tested with the server's TIINGO_API_KEY"
   },
   "Dashboard": {
     "title": "Overview",

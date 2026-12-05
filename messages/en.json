@@ -253,6 +253,18 @@
       "totalReturnNote": "A high-yield ETF's price drops on each ex-dividend date; the distribution is counted in total return.",
       "nextEx": "next ex-date {date}",
       "nextExEstimated": "next ex-date ~{date}"
+    },
+    "audit": {
+      "title": "Entry check",
+      "sub": "Your buys against a random day of the same week",
+      "insufficient": "Not enough fills yet: no conclusion before {min} buys.",
+      "worse": "Your entries are systematically worse than random.",
+      "noDifference": "No significant difference from buying on a random day.",
+      "n": "Fills evaluated",
+      "diff5": "Worst dip in 5 sessions, yours − random",
+      "diff21": "Worst dip in 21 sessions, yours − random",
+      "note": "Negative means your buy was followed by a deeper dip than the week's average day. The verdict uses 21 sessions and needs t ≤ −2.",
+      "pending": "{count, plural, one {# buy is} other {# buys are}} not counted yet (under 21 sessions old, or no stored bars)."
     }
   },
   "Calculator": {

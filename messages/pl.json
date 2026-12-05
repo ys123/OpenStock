@@ -253,6 +253,18 @@
       "totalReturnNote": "Cena ETF o wysokiej dywidendzie spada w dniu odcięcia; wypłata jest wliczona w całkowity zwrot.",
       "nextEx": "następne odcięcie {date}",
       "nextExEstimated": "następne odcięcie ~{date}"
+    },
+    "audit": {
+      "title": "Kontrola wejść",
+      "sub": "Twoje zakupy wobec losowego dnia tego samego tygodnia",
+      "insufficient": "Za mało transakcji: brak wniosku przed {min} zakupami.",
+      "worse": "Twoje wejścia są systematycznie gorsze niż losowe.",
+      "noDifference": "Brak istotnej różnicy wobec zakupu w losowym dniu.",
+      "n": "Ocenione transakcje",
+      "diff5": "Największy spadek w 5 sesjach, twój − losowy",
+      "diff21": "Największy spadek w 21 sesjach, twój − losowy",
+      "note": "Wartość ujemna oznacza, że po twoim zakupie spadek był głębszy niż po przeciętnym dniu tygodnia. Werdykt opiera się na 21 sesjach i wymaga t ≤ −2.",
+      "pending": "{count, plural, one {# zakup nie jest} few {# zakupy nie są} many {# zakupów nie jest} other {# zakupu nie jest}} jeszcze liczonych (mniej niż 21 sesji lub brak zapisanych notowań)."
     }
   },
   "Calculator": {

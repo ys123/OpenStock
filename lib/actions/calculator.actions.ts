@@ -5,6 +5,7 @@ import { getReference, type Reference } from '@/lib/market/reference';
 import { getQuote } from '@/lib/actions/finnhub.actions';
 import { getBaseRates } from '@/lib/market/base-rates';
 import type { BaseRates } from '@/lib/base-rates';
+import { getExposure, type ExposureView } from '@/lib/market/exposure';
 
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
@@ -32,4 +33,12 @@ export async function fetchBaseRates(symbol: string): Promise<BaseRates | null> 
     const s = String(symbol ?? '').trim().toUpperCase();
     if (!SYMBOL.test(s)) return null;
     return getBaseRates(s).catch(() => null);
+}
+
+// The stock reminder row (T7): share of the IBKR account (the 15% rule) and the look-through share as a reference.
+export async function fetchExposure(symbol: string): Promise<ExposureView | null> {
+    await requireUserIdForRead();
+    const s = String(symbol ?? '').trim().toUpperCase();
+    if (!SYMBOL.test(s)) return null;
+    return getExposure(s).catch(() => null);
 }

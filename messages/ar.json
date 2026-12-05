@@ -352,7 +352,10 @@
     "liveViaTiingo": "مباشر، Tiingo",
     "liveViaFinnhub": "Finnhub، كل 60 ثانية (بث Tiingo متوقف)",
     "openPlan": "المبلغ والتقويم والإعدادات في صفحة الخطة",
-    "baseRates": "بحسب بيانات {symbol} في {years, plural, one {آخر سنة} other {آخر # سنوات}}: نزل السعر دون سعر الشراء عند الإغلاق خلال شهر في {touch21} من الحالات، ووسيط أكبر هبوط خلال ذلك {mae21}. النزول دون سعر الشراء لا يعني أن الشراء كان خطأ."
+    "baseRates": "بحسب بيانات {symbol} في {years, plural, one {آخر سنة} other {آخر # سنوات}}: نزل السعر دون سعر الشراء عند الإغلاق خلال شهر في {touch21} من الحالات، ووسيط أكبر هبوط خلال ذلك {mae21}. النزول دون سعر الشراء لا يعني أن الشراء كان خطأ.",
+    "exposure": "{ibkr} من حساب IBKR (الحد {limit}) · {look} من كل الأصول بعد احتساب الصناديق (للاطلاع)",
+    "exposureNoIbkr": "— (IBKR غير متصل)",
+    "exposureMissing": "لا توجد بيانات مكونات لـ {symbols}."
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

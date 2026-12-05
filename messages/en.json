@@ -515,7 +515,8 @@
     "watchingEmpty": "Star a stock to pin it here.",
     "signOut": "Sign out",
     "ledger": "Ledger",
-    "calculator": "Calculator"
+    "calculator": "Calculator",
+    "performance": "Review"
   },
   "TabBar": {
     "pages": {
@@ -523,7 +524,8 @@
       "watchlist": "Watchlist",
       "profile": "Profile",
       "ledger": "Ledger",
-      "calculator": "Calculator"
+      "calculator": "Calculator",
+      "performance": "Review"
     },
     "openMenu": "Open menu",
     "closeTab": "Close {label}",
@@ -759,5 +761,31 @@
     "retryHint": "“{list}” was created — press the button again to retry adding {symbol}.",
     "retryAdd": "Retry add",
     "createAndAdd": "Create and add"
+  },
+  "Performance": {
+    "title": "Review",
+    "shadowTitle": "Shadow signals",
+    "shadowSub": "Recorded every buy week, never traded. Gates fixed in advance: {weeks} weeks, at least {edge}% cheaper a week than the rule, t above the bar for {tests, plural, one {# test} other {# tests}}.",
+    "shadowNone": "No shadow data yet: it needs the stored daily bars.",
+    "shadowNote": "A signal's suggested prices stay hidden until it passes every gate. The gates cannot be changed here.",
+    "signal": "Signal",
+    "weeks": "Weeks",
+    "meanEdge": "Cheaper than rule",
+    "tValue": "t",
+    "status": "Status",
+    "tNeeded": "needs ≥ {t}",
+    "pending": "{count} not settled",
+    "statuses": {
+      "collecting": "Collecting weeks",
+      "failing": "Not passed",
+      "passed": "Passed"
+    },
+    "suggestion": "Week of {date}: {limits}",
+    "signals": {
+      "ladder": "Floor ladder"
+    },
+    "signalHelp": {
+      "ladder": "50% at the rule's limit, 30% at −1%, 20% at −2% until the week's last day, then the rest at +0.5%."
+    }
   }
 }

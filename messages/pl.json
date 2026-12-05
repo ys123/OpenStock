@@ -515,7 +515,8 @@
     "watchingEmpty": "Oznacz akcję gwiazdką, żeby ją tu przypiąć.",
     "signOut": "Wyloguj się",
     "ledger": "Księga",
-    "calculator": "Kalkulator"
+    "calculator": "Kalkulator",
+    "performance": "Przegląd wyników"
   },
   "TabBar": {
     "pages": {
@@ -523,7 +524,8 @@
       "watchlist": "Obserwowane",
       "profile": "Profil",
       "ledger": "Księga",
-      "calculator": "Kalkulator"
+      "calculator": "Kalkulator",
+      "performance": "Przegląd wyników"
     },
     "openMenu": "Otwórz menu",
     "closeTab": "Zamknij {label}",
@@ -759,5 +761,31 @@
     "retryHint": "Lista „{list}” została utworzona — kliknij przycisk jeszcze raz, żeby ponowić dodanie {symbol}.",
     "retryAdd": "Ponów dodanie",
     "createAndAdd": "Utwórz i dodaj"
+  },
+  "Performance": {
+    "title": "Przegląd wyników",
+    "shadowTitle": "Sygnały w cieniu",
+    "shadowSub": "Zapisywane co tydzień zakupów, nigdy nie handlowane. Progi ustalone z góry: {weeks} tygodni, co najmniej {edge}% taniej tygodniowo niż reguła, t powyżej progu dla {tests, plural, one {# testu} other {# testów}}.",
+    "shadowNone": "Brak danych: potrzebne są zapisane notowania dzienne.",
+    "shadowNote": "Sugerowane ceny sygnału są ukryte, dopóki nie przejdzie wszystkich progów. Progów nie można tu zmienić.",
+    "signal": "Sygnał",
+    "weeks": "Tygodnie",
+    "meanEdge": "Taniej niż reguła",
+    "tValue": "t",
+    "status": "Status",
+    "tNeeded": "wymagane ≥ {t}",
+    "pending": "{count} nierozliczone",
+    "statuses": {
+      "collecting": "Zbieranie tygodni",
+      "failing": "Nie przeszedł",
+      "passed": "Przeszedł"
+    },
+    "suggestion": "Tydzień {date}: {limits}",
+    "signals": {
+      "ladder": "Drabinka"
+    },
+    "signalHelp": {
+      "ladder": "50% po limicie reguły, 30% przy −1%, 20% przy −2% do ostatniego dnia tygodnia, potem reszta przy +0,5%."
+    }
   }
 }

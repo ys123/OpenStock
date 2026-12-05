@@ -5,11 +5,13 @@ import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Copy, RefreshCw } from 'lucide-react';
-import { fetchBaseRates, fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
+import { fetchBaseRates, fetchExposure, fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
 import { useLiveQuotes } from '@/hooks/useLiveQuotes';
 import { compareLive, FINNHUB_POLL_MS, isRegularHours, shouldPollFinnhub, STREAM_SILENCE_MS, type LiveSource } from '@/lib/order-live';
 import type { Reference } from '@/lib/market/reference';
 import type { BaseRates } from '@/lib/base-rates';
+import type { ExposureView } from '@/lib/market/exposure';
+import { SINGLE_STOCK_LIMIT } from '@/lib/exposure';
 import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
 import { addDays, currentCycle, cycleOfDate, dayOfWeek, holidayOn, isTradingDay, nowInNewYork, shiftMonth, ymd, type Cycle } from '@/lib/nyse-calendar';
 import { ETF_BASKET } from '@/lib/etf/basket';
@@ -151,6 +153,15 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
         return () => { cancelled = true; };
     }, [ready, sym, rates]);
     const rate = rates[sym];
+    const [exposures, setExposures] = useState<Record<string, ExposureView | null>>({});
+    const isBasket = (ETF_BASKET as readonly string[]).includes(sym);
+    useEffect(() => {
+        if (!ready || isBasket || sym in exposures) return;
+        let cancelled = false;
+        fetchExposure(sym).catch(() => null).then((x) => { if (!cancelled) setExposures((m) => ({ ...m, [sym]: x })); });
+        return () => { cancelled = true; };
+    }, [ready, sym, isBasket, exposures]);
+    const exposure = isBasket ? null : exposures[sym];
 
     const live = useOrderLivePrice(sym);
     const r = ref[sym];
@@ -295,6 +306,16 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                 {rate && rate.touch21 !== null && rate.medianMae21 !== null && (
                     <p className="mt-2 px-1 text-[12px] text-faint num">
                         {t('baseRates', { symbol: sym, years: Math.max(1, Math.round(rate.n / 252)), touch21: `${(rate.touch21 * 100).toFixed(0)}%`, mae21: `${(rate.medianMae21 * 100).toFixed(1)}%` })}
+                    </p>
+                )}
+                {exposure && (
+                    <p className={cn('mt-1 px-1 text-[12px] num', exposure.overLimit ? 'text-down' : 'text-faint')}>
+                        {t('exposure', {
+                            ibkr: exposure.ibkrShare === null ? t('exposureNoIbkr') : `${(exposure.ibkrShare * 100).toFixed(1)}%`,
+                            limit: `${SINGLE_STOCK_LIMIT * 100}%`,
+                            look: exposure.lookThroughShare === null ? '—' : `${(exposure.lookThroughShare * 100).toFixed(2)}%`,
+                        })}
+                        {exposure.missingWeights.length > 0 && ` ${t('exposureMissing', { symbols: exposure.missingWeights.join(', ') })}`}
                     </p>
                 )}
             </section>

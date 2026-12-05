@@ -352,7 +352,10 @@
     "liveViaTiingo": "live, Tiingo",
     "liveViaFinnhub": "Finnhub, every 60 s (Tiingo stream down)",
     "openPlan": "Amount, calendar and settings on the plan page",
-    "baseRates": "From {symbol}'s last {years, plural, one {# year} other {# years}}: a buy at the close went below its price within a month {touch21} of the time, with a median worst dip of {mae21} along the way. Going below is not a wrong buy."
+    "baseRates": "From {symbol}'s last {years, plural, one {# year} other {# years}}: a buy at the close went below its price within a month {touch21} of the time, with a median worst dip of {mae21} along the way. Going below is not a wrong buy.",
+    "exposure": "{ibkr} of the IBKR account (limit {limit}) · {look} of all assets, looked through (reference)",
+    "exposureNoIbkr": "— (IBKR not connected)",
+    "exposureMissing": "No holdings data for {symbols}."
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

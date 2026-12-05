@@ -69,7 +69,10 @@ export default async function NamedListTable({
                             <td className="max-w-[320px]">
                                 <Link href={`/stocks/${row.symbol}`} className="group flex items-center gap-3">
                                     {row.logo ? (
-                                        <span className="logo-well @max-[560px]:hidden"><img src={row.logo} alt="" className="size-full object-contain p-1" /></span>
+                                        <span className="logo-well @max-[560px]:hidden">
+                                            {/* eslint-disable-next-line @next/next/no-img-element -- company logos come from any host; next.config allows no remote images on purpose */}
+                                            <img src={row.logo} alt="" className="size-full object-contain p-1" />
+                                        </span>
                                     ) : (
                                         <span className="logo-well is-empty @max-[560px]:hidden">{row.symbol[0]}</span>
                                     )}

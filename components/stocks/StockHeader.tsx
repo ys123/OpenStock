@@ -73,7 +73,10 @@ export default async function StockHeader({ symbol }: { symbol: string }) {
             <div className="card flex flex-wrap items-center gap-x-6 gap-y-4 p-4">
                 <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
                     {profile?.logo ? (
-                        <span className="logo-well size-11"><img src={profile.logo} alt="" className="size-full object-contain p-1.5" /></span>
+                        <span className="logo-well size-11">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- company logos come from any host; next.config allows no remote images on purpose */}
+                            <img src={profile.logo} alt="" className="size-full object-contain p-1.5" />
+                        </span>
                     ) : (
                         <span className="logo-well is-empty size-11">{symbol[0]}</span>
                     )}

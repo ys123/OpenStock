@@ -30,8 +30,16 @@ const markupAt = (bars: SimBar[], i: number) => markupFromGaps(gapsFromBars(bars
 
 /** What is known before the open of the buy date: the rule's limit and the ladder's legs. */
 export function predictWeek(bars: SimBar[], buyDate: string): { predictedLimit: number; predictedLadder: LadderLeg[] } | null {
-    const i = bars.findIndex((b) => b.date === buyDate);
-    const before = i > 0 ? i : bars.findIndex((b) => b.date > buyDate);
+    // `before` = index of the first bar on or after the buy date: the bar before it is the last close known before
+    // the buy date's open. With no bar from the buy date on yet, the newest bar counts only when it is the session
+    // right before the buy date (no trading day missing in between), so the week can be predicted ahead of time.
+    let before = bars.findIndex((b) => b.date >= buyDate);
+    if (before < 0) {
+        const last = bars.at(-1)?.date;
+        if (!last) return null;
+        for (let d = addDays(last, 1); d < buyDate; d = addDays(d, 1)) if (isTradingDay(d)) return null;
+        before = bars.length;
+    }
     if (before < 1) return null;
     const P = cents(bars[before - 1].close);
     const mk = markupAt(bars, before);

@@ -120,15 +120,20 @@ async function syncSymbol(symbol: string, now = new Date()): Promise<void> {
 
     const today = now.toISOString().slice(0, 10);
     const backfillFrom = `${Number(today.slice(0, 4)) - BACKFILL_YEARS}${today.slice(4)}`;
+    // Only finished sessions are stored: a row for a session still trading (or not yet final) would otherwise stay
+    // in the store for good, since the next sync starts after the newest stored date.
+    const complete = (bars: DailyBar[]) => bars.filter((b) => b.date <= expected);
     const history = await fetchTiingoHistory(symbol, latest ? addDays(latest, 1) : backfillFrom);
     if (!history.ok) return;
-    if (latest && history.bars.some((b) => b.splitFactor !== 1)) {
+    const fresh = complete(history.bars);
+    if (latest && fresh.some((b) => b.splitFactor !== 1)) {
         const full = await fetchTiingoHistory(symbol, backfillFrom);
-        if (full.ok && full.bars.length) await storeBars(symbol, full.bars, true);
+        const bars = full.ok ? complete(full.bars) : [];
+        if (bars.length) await storeBars(symbol, bars, true);
         return;
     }
-    await storeBars(symbol, history.bars, false);
-    if (history.bars.some((b) => b.date >= expected)) lastAttempt.delete(symbol);
+    await storeBars(symbol, fresh, false);
+    if (fresh.some((b) => b.date >= expected)) lastAttempt.delete(symbol);
 }
 
 export async function ensureBars(symbol: string): Promise<void> {
@@ -147,7 +152,9 @@ export type BarsResult = { bars: DailyBar[]; stored: boolean; freshness: Freshne
 
 // Bars oldest first, from sinceDate (YYYY-MM-DD) on; all stored history when omitted. null = no data at all (no key,
 // Tiingo unreachable on first sight, or an unknown symbol).
-export async function getDailyBarsResult(rawSymbol: string, sinceDate?: string): Promise<BarsResult | null> {
+// storedOnly: never make a Tiingo request for a symbol outside the tracked set (null instead), for callers that would
+// throw an unstored answer away.
+export async function getDailyBarsResult(rawSymbol: string, sinceDate?: string, opts: { storedOnly?: boolean } = {}): Promise<BarsResult | null> {
     const symbol = normalize(rawSymbol);
     if (!tiingoTicker(symbol)) return null;
     const tracked = (await getTrackedSymbols()).includes(symbol);
@@ -167,10 +174,24 @@ export async function getDailyBarsResult(rawSymbol: string, sinceDate?: string):
             console.warn('[daily-bars] store unavailable', symbol, e instanceof Error ? e.message : e);
         }
     }
+    if (opts.storedOnly) return null;
     const bars = await getUnstoredDailyBars(symbol);
     if (!bars) return null;
     const since = sinceDate ? bars.filter((b) => b.date >= sinceDate) : bars;
     return { bars: since, stored: false, freshness: assessFreshness(bars.at(-1)?.date ?? null) };
+}
+
+// The newest bar's date for a symbol, after bringing a tracked one up to date: one indexed read instead of the whole
+// history, for caches keyed by the last close. null for an untracked symbol (its bars aren't stored).
+export async function getLatestStoredDate(rawSymbol: string): Promise<string | null> {
+    const symbol = normalize(rawSymbol);
+    if (!tiingoTicker(symbol) || !(await getTrackedSymbols()).includes(symbol)) return null;
+    try {
+        await ensureBars(symbol);
+        return await latestStoredDate(symbol);
+    } catch {
+        return null;
+    }
 }
 
 export async function getDailyBars(symbol: string, sinceDate?: string): Promise<DailyBar[] | null> {

@@ -2,6 +2,7 @@ import 'server-only';
 import { connectToDatabase } from '@/database/mongoose';
 import { shadowPredictionModel } from '@/database/models/shadow-prediction.model';
 import { getDailyBarsResult } from '@/lib/market/daily-bars';
+import { lastCompleteSession } from '@/lib/market/freshness';
 import { buyDates, FIRST_CYCLE, nowInNewYork, shiftMonth } from '@/lib/nyse-calendar';
 import { evaluateGate, type GateResult } from '@/lib/shadow/gates';
 import { SHADOW_SIGNALS, SHADOW_SYMBOLS, SHADOW_TESTS, type ShadowSignal } from '@/lib/shadow/signals';
@@ -40,7 +41,9 @@ export async function syncShadow(): Promise<void> {
     for (const symbol of SHADOW_SYMBOLS) {
         const result = await getDailyBarsResult(symbol, BARS_FROM).catch(() => null);
         if (!result) continue;
-        const bars = result.bars;
+        // Finished sessions only: a bar for a session still trading must never settle a week or feed a prediction
+        const done = lastCompleteSession();
+        const bars = result.bars.filter((b) => b.date <= done);
         for (const signal of SHADOW_SIGNALS) {
             const rows = await Shadow.find({ signal, symbol }).lean();
             const have = new Map(rows.map((r) => [r.weekStart, r]));

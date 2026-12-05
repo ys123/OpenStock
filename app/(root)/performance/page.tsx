@@ -68,7 +68,7 @@ export default async function PerformancePage() {
                         {[...policy.versions].reverse().map((v) => (
                             <li key={v.version} className="flex flex-col gap-0.5 px-3.5 py-2.5">
                                 <span className="flex flex-wrap items-baseline justify-between gap-2">
-                                    <b>v{v.version}{policy.current?.version === v.version ? ` · ${t('inForce')}` : Date.parse(v.effectiveAt) > Date.now() ? ` · ${t('coolingOff')}` : ''}</b>
+                                    <b>v{v.version}{policy.current?.version === v.version ? ` · ${t('inForce')}` : policy.pending.some((p) => p.version === v.version) ? ` · ${t('coolingOff')}` : ''}</b>
                                     <span className="num text-[12px] text-faint">{t('versionDates', { created: day(Date.parse(v.createdAt)), effective: day(Date.parse(v.effectiveAt)) })}</span>
                                 </span>
                                 <span className="text-faint">{tp('summary', { symbol: v.settings.symbol, orderType: tp(`orderTypes.${v.settings.orderType}`), shares: tp(`shareModes.${v.settings.shares}`), days: v.settings.coolingDays })}</span>

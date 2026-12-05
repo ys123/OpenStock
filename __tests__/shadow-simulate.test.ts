@@ -43,4 +43,14 @@ describe('shadow week replay', () => {
         expect(f.shadowFill).toBe(Math.round(1 / (0.5 / 5000 + 0.5 / 5210)));
         expect(edgeOf(f)).toBeLessThan(0);
     });
+
+    it('predicts ahead of the buy date once the session before it has closed, never from the buy date itself', () => {
+        const bars: SimBar[] = [];
+        for (let d = '2026-11-02'; d <= '2026-12-31'; d = addDays(d, 1)) if (isTradingDay(d)) bars.push({ date: d, open: 50, low: 50, close: 50 });
+        // up to Thursday 2026-12-31; Friday Jan 1 is a holiday, so that close is the last one before Monday's open
+        expect(predictWeek(bars, '2027-01-04')?.predictedLimit).toBe(5015);
+        expect(predictWeek(bars.slice(0, -1), '2027-01-04')).toBeNull(); // Thursday's close is not in yet
+        const onlyBuyDay = series([[50, 49, 50]]).slice(-1);
+        expect(predictWeek(onlyBuyDay, '2027-01-04')).toBeNull(); // no close before the buy date
+    });
 });

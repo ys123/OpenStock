@@ -1,6 +1,6 @@
 #!/bin/sh
-# Daily IBKR Flex pull for the self-hosted router (R10), and the daily-bar fill (R18, through scripts/sync-bars.sh).
-# POSIX sh, so it runs under OpenWrt's BusyBox ash.
+# Daily IBKR Flex pull for the self-hosted router (R10). POSIX sh, so it runs under OpenWrt's BusyBox ash. Standalone:
+# it needs no other file from scripts/, and works from any directory (cron starts in /).
 #
 #   scripts/ibkr-sync.sh
 #

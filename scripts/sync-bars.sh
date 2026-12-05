@@ -1,9 +1,38 @@
 #!/bin/sh
-# Daily-bar fill for the self-hosted router (R18): POST /api/market/sync-bars with CRON_SECRET, so every tracked symbol
-# (held, basket, watchlists; at most 30) has its daily bars stored even if no page has read them. At most 20 Tiingo
-# requests a run; whatever is left is filled by the next run. Same settings as ibkr-sync.sh (ENV_FILE, APP_URL).
+# Daily-bar fill for the self-hosted router (R18). POSIX sh, so it runs under OpenWrt's BusyBox ash. Standalone: it
+# needs no other file from scripts/, and works from any directory (cron starts in /).
 #
 #   0 6 * * * /mnt/nvme0n1p1/openstock/scripts/sync-bars.sh >> /mnt/nvme0n1p1/openstock/backups/sync-bars.log 2>&1
-# Exported first: a prefix assignment on `exec` (a special built-in) is not passed on by every POSIX shell
-export ENDPOINT=/api/market/sync-bars NAME=sync-bars
-exec "$(dirname "$0")/ibkr-sync.sh"
+#
+# Calls POST /api/market/sync-bars with CRON_SECRET, so every tracked symbol (held, basket, watchlists; at most 30) has
+# its daily bars stored even if no page has read them. At most 20 Tiingo requests a run; whatever is left is filled by
+# the next run. CRON_SECRET is read from the compose folder's .env (never from the command line, so it doesn't show
+# up in `ps` or the crontab). Prints the app's answer: counts only.
+#
+# Settings, all optional (environment variables):
+#   ENV_FILE   where CRON_SECRET is   (default /mnt/nvme0n1p1/openstock/.env)
+#   APP_URL    the app                (default http://127.0.0.1:3000)
+
+set -eu
+ENV_FILE="${ENV_FILE:-/mnt/nvme0n1p1/openstock/.env}"
+APP_URL="${APP_URL:-http://127.0.0.1:3000}"
+ENDPOINT=/api/market/sync-bars
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') sync-bars: $*"; }
+
+if [ ! -r "$ENV_FILE" ]; then log "cannot read $ENV_FILE"; exit 1; fi
+SECRET=$(sed -n 's/^CRON_SECRET=//p' "$ENV_FILE" | tail -n 1 | tr -d '"'"'"'\r')
+if [ -z "$SECRET" ]; then log "CRON_SECRET is not set in $ENV_FILE"; exit 1; fi
+
+# The header goes through a file, so the secret never appears in a process list
+HDR=$(mktemp)
+trap 'rm -f "$HDR"' EXIT
+chmod 600 "$HDR"
+printf 'x-cron-secret: %s\n' "$SECRET" > "$HDR"
+
+if command -v curl >/dev/null 2>&1; then
+    OUT=$(curl -sS -m 600 -X POST -H @"$HDR" "$APP_URL$ENDPOINT") || { log "request failed"; exit 1; }
+else
+    # BusyBox / uclient wget has no header file: fall back to the header on its command line (local call only)
+    OUT=$(wget -q -T 600 -O - --post-data='' --header="x-cron-secret: $SECRET" "$APP_URL$ENDPOINT") || { log "request failed"; exit 1; }
+fi
+log "$OUT"

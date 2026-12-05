@@ -974,7 +974,7 @@
     "pausedTitle": "Pobranie zawiera typy Cash Transactions, których rejestr nie zna. Nic nie zaimportowano.",
     "pausedHelp": "Określ każdy typ; pobieranie uruchomi się ponownie.",
     "setupTitle": "Jak skonfigurować IBKR (raz)",
-    "setup1": "Client Portal → Performance & Reports → Flex Queries → utwórz Activity Flex Query w formacie XML z sekcjami Trades, Cash Transactions, Open Positions, Cash Report i Corporate Actions, okres \"Last 7 Calendar Days\".",
+    "setup1": "Client Portal → Performance & Reports → Flex Queries → utwórz Activity Flex Query w formacie XML z sekcjami Trades, Cash Transactions, Open Positions, Cash Report i Corporate Actions, okres \"Last 30 Calendar Days\" (Delivery Configuration → Period).",
     "setup2": "Zapisz i zanotuj Query ID (numer obok zapytania).",
     "setup3": "Na tej samej stronie otwórz Flex Web Service Configuration, włącz usługę i wygeneruj Current Token z najdłuższą ważnością; jeśli domowe IP jest stałe, dodaj je do białej listy. Zanotuj datę wygaśnięcia.",
     "setup4": "Wpisz tutaj token, Query ID i datę wygaśnięcia, zapisz hasłem i kliknij Testuj połączenie.",

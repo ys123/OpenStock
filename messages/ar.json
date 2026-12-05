@@ -974,7 +974,7 @@
     "pausedTitle": "يحتوي السحب على أنواع Cash Transactions لم يرها السجل. لم يُستورد شيء.",
     "pausedHelp": "حدد كل نوع؛ ثم يُعاد السحب.",
     "setupTitle": "كيفية إعداد IBKR (مرة واحدة)",
-    "setup1": "Client Portal ← Performance & Reports ← Flex Queries ← أنشئ Activity Flex Query بصيغة XML مع الأقسام Trades وCash Transactions وOpen Positions وCash Report وCorporate Actions، والفترة \"Last 7 Calendar Days\".",
+    "setup1": "Client Portal ← Performance & Reports ← Flex Queries ← أنشئ Activity Flex Query بصيغة XML مع الأقسام Trades وCash Transactions وOpen Positions وCash Report وCorporate Actions، والفترة \"Last 30 Calendar Days\" (Delivery Configuration ← Period).",
     "setup2": "احفظه وسجّل Query ID (الرقم بجانب الاستعلام).",
     "setup3": "في الصفحة نفسها افتح Flex Web Service Configuration وفعّلها وأنشئ Current Token بأطول صلاحية؛ أضف عنوان IP المنزلي إلى القائمة البيضاء إن كان ثابتًا. سجّل تاريخ الانتهاء.",
     "setup4": "أدخل الرمز وQuery ID وتاريخ الانتهاء هنا، واحفظ بكلمة المرور، ثم اضغط اختبار الاتصال.",

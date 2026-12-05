@@ -235,7 +235,7 @@ On OpenWrt, run `/etc/init.d/cron restart` after editing.
 IBKR's activity comes in through the Flex Web Service: no IB Gateway, and no IBKR username or password is stored.
 
 **In IBKR (once).**
-1. Client Portal → Performance & Reports → Flex Queries → create an **Activity Flex Query**. Format XML. Sections: Trades, Cash Transactions, Open Positions, Cash Report, Corporate Actions. Period "Last 7 Calendar Days". Save it and note its **Query ID**.
+1. Client Portal → Performance & Reports → Flex Queries → create an **Activity Flex Query**. Format XML. Sections: Trades, Cash Transactions, Open Positions, Cash Report, Corporate Actions. Period **Last 30 Calendar Days** (Delivery Configuration → Period). Save it and note its **Query ID**.
 2. On the same page, open **Flex Web Service Configuration**, enable it and generate the **Current Token** with the longest validity. If your home IP is fixed, add it to the whitelist. Note the expiry date.
 3. In OpenStock: Profile → Broker connection → IBKR. Enter the token, Query ID and expiry, save with your password, then press **Test connection**.
 
@@ -245,7 +245,7 @@ IBKR's activity comes in through the Flex Web Service: no IB Gateway, and no IBK
 0 9 * * * /mnt/nvme0n1p1/openstock/scripts/ibkr-sync.sh >> /mnt/nvme0n1p1/openstock/backups/ibkr-sync.log 2>&1
 ```
 
-- **Each pull.** It fetches the last 7 days. Rows already in the ledger (same `tradeID` / `transactionID`) are skipped, and the result is written to `provider_events` (provider `ibkr`).
+- **Each pull.** It fetches the last 30 calendar days, so a few missed days (router off, IBKR down) are caught up by the next pull. Rows already in the ledger (same `tradeID` / `transactionID`) are skipped, and the result is written to `provider_events` (provider `ibkr`).
 - **Unknown Cash Transactions type.** If the pull has a type the ledger hasn't seen, the whole batch waits until you classify it on `/ledger`.
 - **History.** For the time before the daily pull, run the same Flex Query in Client Portal once per year with a custom date range and upload each XML on `/ledger` → IBKR.
 - **Token expiry.** Overview warns 14 days before the token expires. After that the daily pull stops until a new token is saved.

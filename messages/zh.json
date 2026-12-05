@@ -974,7 +974,7 @@
     "pausedTitle": "这次拉取里有账本没见过的 Cash Transactions 类型，本次什么都没导入。",
     "pausedHelp": "说明每个类型是什么，然后会重新拉取。",
     "setupTitle": "如何设置 IBKR（只需一次）",
-    "setup1": "Client Portal → Performance & Reports → Flex Queries → 新建 Activity Flex Query：格式 XML，勾选 Trades、Cash Transactions、Open Positions、Cash Report、Corporate Actions，期间选“Last 7 Calendar Days”。",
+    "setup1": "Client Portal → Performance & Reports → Flex Queries → 新建 Activity Flex Query：格式 XML，勾选 Trades、Cash Transactions、Open Positions、Cash Report、Corporate Actions，在 Delivery Configuration → Period 里选“Last 30 Calendar Days”。",
     "setup2": "保存后记下它的 Query ID（查询旁边的数字）。",
     "setup3": "同一页打开 Flex Web Service Configuration，启用并生成 Current Token（选最长有效期）；家里公网 IP 固定的话加进白名单。记下到期日。",
     "setup4": "在这里填入令牌、Query ID 和到期日，输入密码保存，再点“测试连接”。",

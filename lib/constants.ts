@@ -32,74 +32,8 @@ export const CONDITION_OPTIONS = [
     { value: 'less', label: 'Less than (<)' },
 ];
 
-// TradingView widgets, built per market from lib/markets.ts groups. `locale` is the widget UI language
-// (TradingView ships "pl"); callers outside the translated app keep the English default.
 // TradingView spells Arabic "ar_AE"; English and Polish are the same code as ours.
 const tvLocale = (locale: Locale) => (locale === 'ar' ? 'ar_AE' : locale);
-
-type SymbolGroup = { title: string; symbols: [symbol: string, name: string][] };
-
-export const marketOverviewConfig = (groups: SymbolGroup[], locale: Locale = 'en') => ({
-    colorTheme: 'dark',
-    dateRange: '12M',
-    locale: tvLocale(locale),
-    largeChartUrl: '',
-    isTransparent: true,
-    showFloatingTooltip: true,
-    plotLineColorGrowing: '#47d9bb', // brand teal (oklch 0.80 0.13 176)
-    plotLineColorFalling: '#47d9bb',
-    gridLineColor: 'rgba(240, 243, 250, 0)',
-    scaleFontColor: '#adaba3', // --muted
-    belowLineFillColorGrowing: 'rgba(71, 217, 187, 0.12)',
-    belowLineFillColorFalling: 'rgba(71, 217, 187, 0.12)',
-    belowLineFillColorGrowingBottom: 'rgba(71, 217, 187, 0)',
-    belowLineFillColorFallingBottom: 'rgba(71, 217, 187, 0)',
-    symbolActiveColor: 'rgba(71, 217, 187, 0.08)',
-    tabs: groups.map(({ title, symbols }) => ({ title, symbols: symbols.map(([s, d]) => ({ s, d })) })),
-    support_host: 'https://www.tradingview.com',
-    showSymbolLogo: true,
-    showChart: true,
-});
-
-export const marketQuotesConfig = (groups: SymbolGroup[], locale: Locale = 'en') => ({
-    locale: tvLocale(locale),
-    showSymbolLogo: true,
-    colorTheme: 'dark',
-    isTransparent: true,
-    symbolsGroups: groups.map(({ title, symbols }) => ({ name: title, symbols: symbols.map(([name, displayName]) => ({ name, displayName })) })),
-});
-
-export const STOCK_HEATMAP_CONFIG = {
-    dataSource: 'SPX500',
-    blockSize: 'market_cap_basic',
-    blockColor: 'change',
-    grouping: 'sector',
-    isTransparent: true,
-    locale: 'en',
-    symbolUrl: '',
-    colorTheme: 'dark',
-    exchanges: [],
-    hasTopBar: false,
-    isDataSetEnabled: false,
-    isZoomEnabled: true,
-    hasSymbolTooltip: true,
-    isMonoSize: false,
-};
-
-export const CRYPTO_HEATMAP_CONFIG = {
-    dataSource: 'Crypto',
-    blockSize: 'market_cap_calc',
-    blockColor: 'change',
-    locale: 'en',
-    symbolUrl: '',
-    colorTheme: 'dark',
-    hasTopBar: false,
-    isDataSetEnabled: false,
-    isZoomEnabled: true,
-    hasSymbolTooltip: true,
-    isMonoSize: false,
-    isTransparent: true,
-};
 
 export const CANDLE_CHART_WIDGET_CONFIG = (symbol: string, locale: Locale = 'en') => ({
     allow_symbol_change: false,

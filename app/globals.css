@@ -728,9 +728,6 @@
     .auth-testimonial-author {
         @apply text-xs md:text-base font-bold text-muted-foreground not-italic;
     }
-    .auth-dashboard-preview {
-        @apply left-0 hidden w-[1024px] max-w-none lg:block pointer-events-none select-none;
-    }
     .form-title {
         @apply text-3xl font-bold tracking-[-0.04em] text-foreground mb-8;
     }

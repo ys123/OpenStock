@@ -11,16 +11,21 @@
 #
 # Settings, all optional (environment variables):
 #   ENV_FILE   where CRON_SECRET is   (default /mnt/nvme0n1p1/openstock/.env)
-#   APP_URL    the app                (default http://127.0.0.1:3000)
+#   APP_URL    the app                (default OPENSTOCK_URL from ENV_FILE, else http://127.0.0.1:3000)
 
 set -eu
 ENV_FILE="${ENV_FILE:-/mnt/nvme0n1p1/openstock/.env}"
-APP_URL="${APP_URL:-http://127.0.0.1:3000}"
 ENDPOINT=/api/market/sync-bars
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') sync-bars: $*"; }
 
 if [ ! -r "$ENV_FILE" ]; then log "cannot read $ENV_FILE"; exit 1; fi
-SECRET=$(sed -n 's/^CRON_SECRET=//p' "$ENV_FILE" | tail -n 1 | tr -d '"'"'"'\r')
+envval() { sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1 | tr -d '"'"'"'\r'; }
+# The app's address: APP_URL, else OPENSTOCK_URL from .env, else 127.0.0.1:3000. Set OPENSTOCK_URL when the compose
+# file publishes the port on the LAN address only (e.g. OPENSTOCK_URL=http://192.168.100.1:3000).
+APP_URL="${APP_URL:-$(envval OPENSTOCK_URL)}"
+APP_URL="${APP_URL:-http://127.0.0.1:3000}"
+APP_URL="${APP_URL%/}"
+SECRET=$(envval CRON_SECRET)
 if [ -z "$SECRET" ]; then log "CRON_SECRET is not set in $ENV_FILE"; exit 1; fi
 
 # The header goes through a file, so the secret never appears in a process list

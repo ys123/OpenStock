@@ -184,6 +184,26 @@ Every push to `strip-marketing` (or a manual run of the **Docker image (arm64)**
 
 then run `docker compose pull && docker compose up -d`. The prebuilt image runs in cached mode; build it yourself for realtime. If the package is private, run `docker login ghcr.io -u <github-user>` first, with a personal access token that has `read:packages` as the password.
 
+### Checking the Tiingo key
+
+`scripts/check-tiingo.mjs` tests a Tiingo key end to end and never prints the key, only its last four characters. It runs three checks:
+
+1. **REST:** QQQI daily prices for the last 30 days, with `divCash`, `adjClose` and `splitFactor` present on every row.
+2. **WebSocket:** subscribe to QQQI on the IEX WebSocket at `thresholdLevel` 6 and wait up to 60 seconds for a price. Outside market hours, no price is expected; "connected, subscribed" is still reported.
+3. **Requests used:** how many REST requests the run made.
+
+Run it in the app container:
+
+```sh
+docker exec openstock node scripts/check-tiingo.mjs
+```
+
+If the key is saved only in Profile → API keys rather than in `.env`, pass it through the environment without echoing it:
+
+```sh
+read -rs K && docker exec -e TIINGO_API_KEY="$K" openstock node scripts/check-tiingo.mjs; unset K
+```
+
 ### Backups and restore drill <a name="backups"></a>
 
 `scripts/backup-mongo.sh` dumps the whole MongoDB instance to `/mnt/nvme0n1p1/openstock/backups/<date>.archive.gz` with `mongodump --archive --gzip`. It keeps the newest 30 archives.

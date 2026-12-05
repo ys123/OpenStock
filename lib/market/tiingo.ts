@@ -9,7 +9,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import type { DailyBar } from '@/lib/market/daily-bars';
 import { getApiKey } from '@/lib/secrets/api-keys';
-import { markFailure, markSuccess } from '@/lib/market/provider-health';
+import { markFailure, markSuccess, storedRequestTimes } from '@/lib/market/provider-health';
 import {
     TIINGO_URL,
     barsFromTiingo,
@@ -47,6 +47,17 @@ let spent: number[] = []; // request times in ms, the last 24 hours
 
 const fingerprint = (apiKey: string) => createHash('sha256').update(apiKey).digest('hex').slice(0, 8);
 
+// After a restart the budget continues from the requests stored in provider_events (R3), read once, before the first
+// request (and before Profile shows the counts). Requests made before it finishes are kept as well.
+let restored: Promise<void> | null = null;
+export function restoreTiingoBudget(): Promise<void> {
+    restored ??= storedRequestTimes('tiingo', 24 * 3600_000).then((times) => {
+        const mine = new Set(spent);
+        spent = [...times.filter((t) => !mine.has(t)), ...spent].sort((a, b) => a - b);
+    });
+    return restored;
+}
+
 function takeBudget(now = Date.now()): boolean {
     spent = spent.filter((t) => t > now - 24 * 3600_000);
     const lastHour = spent.filter((t) => t > now - 3600_000).length;
@@ -63,7 +74,11 @@ function remember(key: string, outcome: Outcome, ttlMs: number) {
 }
 
 async function request(apiKey: string, url: string): Promise<Outcome> {
-    if (!takeBudget()) return { ok: false, error: 'budget' };
+    await restoreTiingoBudget();
+    const now = Date.now();
+    if (!takeBudget(now)) return { ok: false, error: 'budget' };
+    // Stored at the time the budget was taken, so a restart rebuilds the same count
+    const mark = { request: true, at: new Date(now) };
     try {
         const res = await fetch(url, {
             headers: { Authorization: `Token ${apiKey}`, 'Content-Type': 'application/json' },
@@ -75,15 +90,15 @@ async function request(apiKey: string, url: string): Promise<Outcome> {
         if (error) {
             console.warn(`[tiingo] ${new URL(url).pathname} failed status=${res.status} error=${error}`);
             // An unknown ticker is an answer, not an outage
-            if (error === 'no-data') markSuccess('tiingo');
-            else markFailure('tiingo', error);
+            if (error === 'no-data') markSuccess('tiingo', mark);
+            else markFailure('tiingo', error, mark);
             return { ok: false, error };
         }
-        markSuccess('tiingo');
+        markSuccess('tiingo', mark);
         return { ok: true, body };
     } catch (e) {
         console.warn(`[tiingo] ${new URL(url).pathname} unreachable: ${e instanceof Error ? e.message : e}`);
-        markFailure('tiingo', 'unreachable');
+        markFailure('tiingo', 'unreachable', mark);
         return { ok: false, error: 'other' };
     }
 }
@@ -167,4 +182,5 @@ export async function resetTiingoState() {
     cache.clear();
     inFlight.clear();
     spent = [];
+    restored = null;
 }

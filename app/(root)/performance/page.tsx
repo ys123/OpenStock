@@ -5,6 +5,7 @@ import { getShadowProgress } from '@/lib/shadow/store';
 import { SHADOW_TESTS } from '@/lib/shadow/signals';
 import { getBehaviorReview } from '@/lib/behavior-review';
 import { getPolicyState } from '@/lib/actions/policy.actions';
+import { getFundingChanges } from '@/lib/actions/funding.actions';
 import { policyDiff, type PolicyChange, type PolicySettings } from '@/lib/policy';
 
 export async function generateMetadata() {
@@ -17,7 +18,7 @@ const pct = (x: number | null, digits = 2) => (x === null ? '—' : `${x > 0 ? '
 // Review page. T9: shadow signals and their pre-registered gates. A signal's suggested price is not shown until it passes.
 export default async function PerformancePage() {
     const t = await getTranslations('Performance');
-    const [progress, behavior, policy] = await Promise.all([getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState()]);
+    const [progress, behavior, policy, fundingChanges] = await Promise.all([getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges()]);
     const tp = await getTranslations('PolicyCard');
     const fieldValue = (field: Exclude<PolicyChange['field'], 'etfTargets'>, value: string | number) =>
         field === 'orderType' ? tp(`orderTypes.${value as 'single' | 'ladder'}`)
@@ -99,6 +100,19 @@ export default async function PerformancePage() {
                     </ul>
                 )}
             </Panel>
+
+            {fundingChanges.length > 0 && (
+                <Panel title={t('fundingTitle')} sub={t('fundingSub')}>
+                    <ul className="row-list text-[13px]">
+                        {fundingChanges.map((c) => (
+                            <li key={c.at} className="flex flex-wrap items-baseline justify-between gap-2 px-3.5 py-2.5">
+                                <span>{t('fundingChange', { old: c.old, value: c.value, from: c.from })}</span>
+                                <span className="num text-[12px] text-faint">{day(Date.parse(c.at))}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+            )}
 
             <Panel title={t('behaviorTitle')} sub={t('behaviorSub')}>
                 {!behavior || behavior.blocks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('behaviorNone')}</p> : (

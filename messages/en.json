@@ -163,7 +163,8 @@
     "focusTitle": "Focus mode",
     "policyTitle": "Investment policy",
     "policySub": "The weekly plan's rules, versioned, with a cooling-off period",
-    "secEmailTitle": "SEC contact email"
+    "secEmailTitle": "SEC contact email",
+    "fundingTitle": "Monthly funding day"
   },
   "LedgerPage": {
     "metaTitle": "Ledger",
@@ -350,7 +351,7 @@
     "rule1": "Limit = At Close × (1 + markup), rounded down to the cent. The markup is the 95th percentile of the last 60 opening gaps, rounded up to 0.1%, between 0.3% and 1.5% (0.5% with under 20 days of data). It is a ceiling: the order fills at the market price, usually at the open. With whole shares, if the markup costs a share, the limit tightens to amount ÷ shares, never below +0.2%.",
     "rule2": "Not filled: place it again the next day at the new At Close. Money doesn't wait for the next week.",
     "rule3": "Floor ladder: 50% at +markup (Day), 30% at −1% and 20% at −2% (GTC to the last trading day of the week); cancel unfilled legs that morning and buy the rest at At Close × 1.005.",
-    "rule4": "Buy dates: the first trading day from the 10th, then the first trading day of each week until next month's first buy. Each buy = this month's amount ÷ buys; if that is under 1 share, fewer buys on evenly spread dates.",
+    "rule4": "Buy dates: the first trading day after day {day} of the month (your funding day, set in Profile), then the first trading day of each week until next month's first buy. Each buy = this month's amount ÷ buys; if that is under 1 share, fewer buys on evenly spread dates.",
     "rule5": "At Close is the last complete session's close, from Tiingo daily bars. A price you type wins until you press Refresh.",
     "stale": "Market data out of date: last updated {date} (Tiingo). No limit or quantity until it updates, or type the At Close price below.",
     "liveFills": "Now {price} · limit {limit} · fills at today's price",
@@ -840,7 +841,10 @@
       "coolingDays": "Cooling-off days",
       "singleStockLimit": "Single-stock limit",
       "etfTargets": "Target weights"
-    }
+    },
+    "fundingTitle": "Funding day changes",
+    "fundingSub": "Each change applies from the next month's buys",
+    "fundingChange": "Day {old} → day {value}, from the {from} buys"
   },
   "FocusMode": {
     "label": "Focus mode",
@@ -918,5 +922,15 @@
     "cleared": "Cleared. No SEC requests will be made.",
     "invalid": "That is not an email address",
     "failed": "Could not save"
+  },
+  "FundingDay": {
+    "help": "The day your income arrives each month. The month's first buy is the first NYSE trading day after it, then one buy each week. A change starts with the next month's buys; this month's dates and amounts stay as they are.",
+    "label": "Day of the month",
+    "save": "Save",
+    "saved": "Saved. Applies from the {from} buys.",
+    "invalid": "Pick a day from {min} to {max}",
+    "failed": "Could not save",
+    "inForce": "In force: day {day}",
+    "pending": "This month: day {current}. Day {next} from the {from} buys."
   }
 }

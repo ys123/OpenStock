@@ -5,6 +5,7 @@ import { fillModel } from '@/database/models/ledger.model';
 import { requireUserIdForRead } from '@/lib/better-auth/auth';
 import { blocksOf, isOffPlanFill, planBuyDates, summarize, type Block, type BlockEvent, type FocusToggle } from '@/lib/behavior';
 import { nowInNewYork } from '@/lib/nyse-calendar';
+import { readFundingSchedule } from '@/lib/funding';
 
 export type BehaviorReview = { blocks: Block[]; summary: ReturnType<typeof summarize>; since: number | null };
 
@@ -18,7 +19,7 @@ export async function getBehaviorReview(): Promise<BehaviorReview> {
     const Events = behaviorEventModel(db);
 
     const fills = await fillModel(db).find({ userId }, { effectiveDate: 1, symbol: 1, qty: 1 }).lean();
-    const dates = planBuyDates(nowInNewYork().date);
+    const dates = planBuyDates(nowInNewYork().date, await readFundingSchedule(userId));
     const off = fills.filter((f) => isOffPlanFill({ id: String(f._id), date: f.effectiveDate, symbol: f.symbol, qty: f.qty }, dates));
     if (off.length) {
         await Events.bulkWrite(off.map((f) => ({

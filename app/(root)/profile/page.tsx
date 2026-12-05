@@ -10,6 +10,8 @@ import BrokerConnectionCard from "@/components/profile/BrokerConnectionCard";
 import FocusModeCard from "@/components/profile/FocusModeCard";
 import PolicyCard from "@/components/profile/PolicyCard";
 import SecEmailCard from "@/components/profile/SecEmailCard";
+import FundingDayCard from "@/components/profile/FundingDayCard";
+import { getFundingState } from "@/lib/actions/funding.actions";
 import { getSecContactEmail } from "@/lib/actions/events.actions";
 import { getPolicyState } from "@/lib/actions/policy.actions";
 import { getFocusMode } from "@/lib/actions/behavior.actions";
@@ -39,7 +41,7 @@ export default async function ProfilePage() {
         github: 'GitHub',
     };
 
-    const [accounts, watchlist, alerts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail] = await Promise.all([
+    const [accounts, watchlist, alerts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail, funding] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
         getUserWatchlist(),
         getUserAlerts(),
@@ -49,6 +51,7 @@ export default async function ProfilePage() {
         getFocusMode(),
         getPolicyState(),
         getSecContactEmail(),
+        getFundingState(),
     ]);
     const linked = new Set(accounts.map((a: { providerId: string }) => a.providerId));
     const activeAlerts = alerts.filter((a: { triggered?: boolean }) => !a.triggered).length;
@@ -127,6 +130,10 @@ export default async function ProfilePage() {
 
             <Panel id="policy" title={t('policyTitle')} sub={t('policySub')}>
                 <PolicyCard state={policy} />
+            </Panel>
+
+            <Panel id="funding-day" title={t('fundingTitle')}>
+                <FundingDayCard state={funding} />
             </Panel>
 
             {/* Data sources: their own full-width row, side by side on wide screens */}

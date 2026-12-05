@@ -10,6 +10,7 @@ import { valueLedger } from '@/lib/ledger/value';
 import { getStoredLatest } from '@/lib/market/daily-bars';
 import { assessFreshness } from '@/lib/market/freshness';
 import { currentCycle, nowInNewYork } from '@/lib/nyse-calendar';
+import { getFundingState } from '@/lib/actions/funding.actions';
 
 export async function generateMetadata() {
     const t = await getTranslations('Dashboard');
@@ -22,7 +23,7 @@ export async function generateMetadata() {
 export default async function Dashboard() {
     const [t, locale] = await Promise.all([getTranslations('Dashboard'), getLocale()]);
     const today = nowInNewYork().date;
-    const cycle = currentCycle(today);
+    const cycle = currentCycle(today, undefined, (await getFundingState()).schedule);
 
     const view = await getLedger().catch(() => null);
     const symbols = view ? Object.keys(view.holdings.positions).sort() : [];

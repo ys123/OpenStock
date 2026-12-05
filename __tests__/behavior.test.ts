@@ -7,8 +7,8 @@ const t0 = Date.UTC(2027, 0, 4);
 describe('off-plan fills', () => {
     const dates = planBuyDates('2027-01-20');
     it('accepts a basket buy inside the plan windows', () => {
-        expect(dates[0]).toBe('2026-12-10');
-        expect(isOffPlanFill({ id: 'a', date: '2026-12-10', symbol: 'QQQI', qty: 3 }, dates)).toBe(false);
+        expect(dates[0]).toBe('2026-12-09'); // funding day 8 (R9)
+        expect(isOffPlanFill({ id: 'a', date: '2026-12-09', symbol: 'QQQI', qty: 3 }, dates)).toBe(false);
         expect(isOffPlanFill({ id: 'b', date: '2026-12-16', symbol: 'JEPQ', qty: 1 }, dates)).toBe(false);
     });
     it('flags sells, other symbols and buys before the plan started', () => {

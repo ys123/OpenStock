@@ -66,13 +66,49 @@ const mondayOf = (s: string) => addDays(s, -((dayOfWeek(s) + 6) % 7));
 
 export const FIRST_CYCLE = '2026-12'; // weekly buying starts with the December 2026 round
 
-/** One funding cycle (keyed by its month): d1 = first trading day on or after the 10th, then the first trading day
- *  of each following Monday–Friday week, while before the next month's d1. Empty before FIRST_CYCLE. */
-export function buyDates(y: number, m: number, extraClosed?: ReadonlySet<string>): string[] {
-    if (ymd(y, m, 1).slice(0, 7) < FIRST_CYCLE) return [];
-    const d1 = nextTradingDay(ymd(y, m, 10), extraClosed);
-    const [ny, nm] = m === 12 ? [y + 1, 1] : [y, m + 1];
-    const nd1 = nextTradingDay(ymd(ny, nm, 10), extraClosed);
+// Funding day (R9): income arrives on this day of every month; d1 is the first NYSE trading day strictly after it.
+// A user setting, not a policy rule. A change applies from the next cycle on, so the schedule is a list of
+// { from: 'YYYY-MM', day } changes; the day in force for a cycle is the newest change whose `from` is not later.
+export const DEFAULT_FUNDING_DAY = 8;
+export const MIN_FUNDING_DAY = 1;
+export const MAX_FUNDING_DAY = 28;
+export type FundingChange = { from: string; day: number };
+export type FundingSchedule = readonly FundingChange[];
+
+export const validFundingDay = (day: unknown): number | null =>
+    Number.isInteger(day) && (day as number) >= MIN_FUNDING_DAY && (day as number) <= MAX_FUNDING_DAY ? (day as number) : null;
+
+/** The funding day for the cycle `key` ('YYYY-MM'). */
+export function fundingDayFor(key: string, funding: FundingSchedule = []): number {
+    let day = DEFAULT_FUNDING_DAY;
+    let from = '';
+    for (const c of funding) if (c.from <= key && c.from >= from && validFundingDay(c.day)) { day = c.day; from = c.from; }
+    return day;
+}
+
+const cycleKey = (y: number, m: number) => `${y}-${pad(m)}`;
+// First trading day strictly after `day` of month y-m
+const afterDay = (y: number, m: number, day: number, extraClosed?: ReadonlySet<string>) => nextTradingDay(addDays(ymd(y, m, day), 1), extraClosed);
+// Where cycle y-m ends: the next month's d1 by this cycle's own funding day, so a later change never moves it
+const endOf = (y: number, m: number, extraClosed?: ReadonlySet<string>, funding?: FundingSchedule) => {
+    const [ny, nm] = shiftMonth(y, m, 1);
+    return afterDay(ny, nm, fundingDayFor(cycleKey(y, m), funding), extraClosed);
+};
+
+/** d1 of cycle y-m: the first trading day after its funding day, and never before the previous cycle's end. */
+export function cycleStart(y: number, m: number, extraClosed?: ReadonlySet<string>, funding?: FundingSchedule): string {
+    const own = afterDay(y, m, fundingDayFor(cycleKey(y, m), funding), extraClosed);
+    const [py, pm] = shiftMonth(y, m, -1);
+    const prevEnd = endOf(py, pm, extraClosed, funding);
+    return own > prevEnd ? own : prevEnd;
+}
+
+/** One funding cycle (keyed by its month): d1 = first trading day after the funding day (default the 8th), then the
+ *  first trading day of each following Monday–Friday week, while before this cycle's end. Empty before FIRST_CYCLE. */
+export function buyDates(y: number, m: number, extraClosed?: ReadonlySet<string>, funding?: FundingSchedule): string[] {
+    if (cycleKey(y, m) < FIRST_CYCLE) return [];
+    const d1 = cycleStart(y, m, extraClosed, funding);
+    const nd1 = endOf(y, m, extraClosed, funding);
     const list = [d1];
     for (let wk = addDays(mondayOf(d1), 7); wk < nd1; wk = addDays(wk, 7)) {
         let s = wk;
@@ -83,6 +119,16 @@ export function buyDates(y: number, m: number, extraClosed?: ReadonlySet<string>
     return list;
 }
 
+/** Schedule after changing the funding day to `day` on `today`: from the cycle after the current one. */
+export function withFundingChange(funding: FundingSchedule, day: number, today: string, extraClosed?: ReadonlySet<string>): { schedule: FundingChange[]; from: string } {
+    const cur = currentCycle(today, extraClosed, funding);
+    const [y, m] = cur ? [cur.year, cur.month] : parts(today);
+    const [ny, nm] = shiftMonth(y, m, 1);
+    const from = cycleKey(ny, nm);
+    const schedule = [...funding.filter((c) => c.from < from), { from, day }];
+    return { schedule, from };
+}
+
 export const shiftMonth = (y: number, m: number, k: number): [number, number] => {
     const t = y * 12 + (m - 1) + k;
     return [Math.floor(t / 12), (t % 12) + 1];
@@ -91,11 +137,11 @@ export const shiftMonth = (y: number, m: number, k: number): [number, number] =>
 export type Cycle = { key: string; year: number; month: number; dates: string[]; next: string };
 
 /** The cycle holding the next buy on or after `today`. */
-export function currentCycle(today: string, extraClosed?: ReadonlySet<string>): Cycle | null {
+export function currentCycle(today: string, extraClosed?: ReadonlySet<string>, funding?: FundingSchedule): Cycle | null {
     const [y, m] = parts(today);
     for (let k = -1; k <= 1; k++) {
         const [cy, cm] = shiftMonth(y, m, k);
-        const dates = buyDates(cy, cm, extraClosed);
+        const dates = buyDates(cy, cm, extraClosed, funding);
         const next = dates.find((d) => d >= today);
         if (next) return { key: `${cy}-${pad(cm)}`, year: cy, month: cm, dates, next };
     }
@@ -103,11 +149,11 @@ export function currentCycle(today: string, extraClosed?: ReadonlySet<string>): 
 }
 
 /** The cycle a date's buy belongs to, if it is a buy date. */
-export function cycleOfDate(s: string, extraClosed?: ReadonlySet<string>) {
+export function cycleOfDate(s: string, extraClosed?: ReadonlySet<string>, funding?: FundingSchedule) {
     const [y, m] = parts(s);
     for (let k = -1; k <= 0; k++) {
         const [cy, cm] = shiftMonth(y, m, k);
-        const dates = buyDates(cy, cm, extraClosed);
+        const dates = buyDates(cy, cm, extraClosed, funding);
         if (dates.includes(s)) return { key: `${cy}-${pad(cm)}`, year: cy, month: cm, dates };
     }
     return null;

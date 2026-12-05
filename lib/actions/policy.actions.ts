@@ -5,7 +5,7 @@ import { connectToDatabase } from '@/database/mongoose';
 import { policyVersionModel } from '@/database/models/policy-version.model';
 import { behaviorEventModel } from '@/database/models/behavior-event.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
-import { checkBasketSymbol, effectiveAtFor, newBasketSymbols, policyAt, samePolicy, validatePolicy, type EtfCheck, type PolicyError, type PolicySettings, type PolicyVersion } from '@/lib/policy';
+import { checkBasketSymbol, effectiveAtFor, leavesPlaceholder, newBasketSymbols, policyAt, samePolicy, validatePolicy, type EtfCheck, type PolicyError, type PolicySettings, type PolicyVersion } from '@/lib/policy';
 import { readPolicyVersions } from '@/lib/policy-store';
 import { isUsEtp } from '@/lib/actions/finnhub.actions';
 import { isRateLimited } from '@/lib/rate-limit';
@@ -63,13 +63,14 @@ export async function proposePolicy(settings: PolicySettings, reason: string): P
         if (!etf.ok) return etf;
     }
     const now = new Date();
+    const legacyPlaceholder = leavesPlaceholder(versions, now, checked.settings);
     const doc = {
         userId,
         version: (latest?.version ?? 0) + 1,
         settings: checked.settings,
         reason: checked.reason,
         createdAt: now,
-        effectiveAt: effectiveAtFor(versions, now),
+        effectiveAt: effectiveAtFor(versions, now, checked.settings),
     };
     const db = await connectToDatabase();
     try {
@@ -81,7 +82,7 @@ export async function proposePolicy(settings: PolicySettings, reason: string): P
     }
     await behaviorEventModel(db).create({
         userId, type: 'rule_change', at: now,
-        data: { setting: 'policy', version: doc.version, effectiveAt: doc.effectiveAt.toISOString() },
+        data: { setting: 'policy', version: doc.version, effectiveAt: doc.effectiveAt.toISOString(), ...(legacyPlaceholder ? { legacyPlaceholder: true } : {}) },
     }).catch(() => {});
     for (const p of ['/profile', '/plan', '/dashboard', '/performance']) revalidatePath(p);
     return { ok: true, version: { version: doc.version, settings: doc.settings, reason: doc.reason, createdAt: now.toISOString(), effectiveAt: doc.effectiveAt.toISOString() } };

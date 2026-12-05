@@ -860,7 +860,7 @@
   },
   "PolicyCard": {
     "current": "Obowiązuje: v{version} · {summary}",
-    "none": "Brak zapisanej polityki: karta zlecenia używa własnych ustawień w tej przeglądarce.",
+    "none": "Nie zapisano jeszcze polityki: karta zlecenia używa polityki domyślnej · {summary}",
     "pending": "Karencja: v{version} obowiązuje od {date} · {summary}",
     "summary": "{symbol}, {orderType}, {shares}, karencja {days, plural, one {# dzień} other {# dni}}",
     "symbol": "Domyślny ETF",
@@ -906,7 +906,8 @@
     "removeEtf": "Usuń {symbol}",
     "weightOf": "Waga docelowa {symbol} (%)",
     "legacyHint": "To stara wartość zastępcza (pięć ETF po 20%). Rozważ zmianę na QQQI 100%.",
-    "legacyApply": "Zmień na QQQI 100%"
+    "legacyApply": "Zmień na QQQI 100%",
+    "legacyNow": "To zastępuje stary zastępczy podział, więc działa od razu po zapisaniu, bez okresu karencji (to nie była Twoja reguła)."
   },
   "PendingEvents": {
     "none": "Brak proponowanych zdarzeń. Propozycje pojawiają się tu ze zdaniem, z którego pochodzą; do kalendarza trafiają tylko potwierdzone.",

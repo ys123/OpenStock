@@ -860,7 +860,7 @@
   },
   "PolicyCard": {
     "current": "生效中：v{version} · {summary}",
-    "none": "还没有保存策略：下单卡使用这个浏览器里自己的设置。",
+    "none": "还没有保存策略：下单卡使用默认策略 · {summary}",
     "pending": "冷静期中：v{version} 于 {date} 生效 · {summary}",
     "summary": "{symbol}，{orderType}，{shares}，冷静期 {days, plural, other {# 天}}",
     "symbol": "默认 ETF",
@@ -906,7 +906,8 @@
     "removeEtf": "移除 {symbol}",
     "weightOf": "{symbol} 的目标权重（%）",
     "legacyHint": "这是旧占位值（5 只 ETF 各 20%），建议改成 QQQI 100%。",
-    "legacyApply": "改成 QQQI 100%"
+    "legacyApply": "改成 QQQI 100%",
+    "legacyNow": "这次是把旧占位值改掉：保存后立即生效，不走冷静期（它不是你定的规则）。"
   },
   "PendingEvents": {
     "none": "没有提议的事件。提议会和它的原文一起出现在这里；只有你确认的才会进入事件日历。",

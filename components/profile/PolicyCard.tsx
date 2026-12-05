@@ -53,6 +53,8 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
     const weightSum = draft.etfTargets.reduce((sum, x) => sum + x.weight, 0);
     // A version saved before R7 may hold the old five-ETF placeholder; it is kept as saved, with a one-time hint
     const legacy = isLegacyPlaceholder(base.etfTargets) && isLegacyPlaceholder(draft.etfTargets);
+    // R14: replacing the placeholder in force takes effect at once (proposePolicy decides; this only says so)
+    const currentLegacy = !!state.current && isLegacyPlaceholder(state.current.settings.etfTargets);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -74,7 +76,7 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
     return (
         <div className="flex flex-col gap-3 p-4 text-[13px]">
             <div className="flex flex-col gap-1">
-                <p>{state.current ? t('current', { version: state.current.version, summary: describe(state.current.settings) }) : t('none')}</p>
+                <p>{state.current ? t('current', { version: state.current.version, summary: describe(state.current.settings) }) : t('none', { summary: describe(DEFAULT_POLICY) })}</p>
                 {state.pending.map((p) => (
                     <p key={p.version} className="text-down">{t('pending', { version: p.version, date: when(p.effectiveAt), summary: describe(p.settings) })}</p>
                 ))}
@@ -130,7 +132,7 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
                     <span className="text-faint">{t('reason')}</span>
                     <textarea required minLength={3} maxLength={1000} rows={2} className="rounded-md border border-input bg-transparent px-3 py-2" value={reason} onChange={(e) => setReason(e.target.value)} />
                 </label>
-                <p className="text-[12px] text-faint">{state.versions.length ? t('coolingNote', { days: state.current?.settings.coolingDays ?? DEFAULT_POLICY.coolingDays }) : t('firstNote')}</p>
+                <p className="text-[12px] text-faint">{currentLegacy && !isLegacyPlaceholder(draft.etfTargets) ? t('legacyNow') : state.versions.length ? t('coolingNote', { days: state.current?.settings.coolingDays ?? DEFAULT_POLICY.coolingDays }) : t('firstNote')}</p>
                 <button type="submit" className="btn btn-primary self-start" disabled={pending || reason.trim().length < 3 || weightSum !== FULL_WEIGHT}>{t('save')}</button>
             </form>
         </div>

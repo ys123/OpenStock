@@ -860,7 +860,7 @@
   },
   "PolicyCard": {
     "current": "In force: v{version} · {summary}",
-    "none": "No policy saved yet: the order card uses its own settings in this browser.",
+    "none": "No policy saved yet: the order card uses the default policy · {summary}",
     "pending": "Cooling off: v{version} takes effect {date} · {summary}",
     "summary": "{symbol}, {orderType}, {shares}, cooling-off {days, plural, one {# day} other {# days}}",
     "symbol": "Default ETF",
@@ -906,7 +906,8 @@
     "removeEtf": "Remove {symbol}",
     "weightOf": "Target weight of {symbol} (%)",
     "legacyHint": "This is the old placeholder (five ETFs at 20% each). Consider changing it to QQQI 100%.",
-    "legacyApply": "Change to QQQI 100%"
+    "legacyApply": "Change to QQQI 100%",
+    "legacyNow": "This replaces the old placeholder, so it takes effect as soon as you save, without a cooling-off period (it was never a rule you set)."
   },
   "PendingEvents": {
     "none": "No proposed events. Proposals appear here with the sentence they came from; only the ones you confirm go into the events calendar.",

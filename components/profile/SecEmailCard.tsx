@@ -1,0 +1,32 @@
+'use client';
+
+import { useState, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
+import { toast } from 'sonner';
+import { setSecContactEmail } from '@/lib/actions/events.actions';
+
+// SEC contact email (R6): SEC asks automated EDGAR clients to name a contact in User-Agent. Kept per user on the
+// server; without it the event agent makes no SEC requests.
+export default function SecEmailCard({ initial }: { initial: string }) {
+    const t = useTranslations('SecEmail');
+    const [value, setValue] = useState(initial);
+    const [pending, start] = useTransition();
+    const save = () => start(async () => {
+        try {
+            const res = await setSecContactEmail(value);
+            if (res.ok) toast.success(value.trim() ? t('saved') : t('cleared'));
+            else toast.error(t('invalid'));
+        } catch {
+            toast.error(t('failed'));
+        }
+    });
+    return (
+        <form className="flex flex-col gap-2 p-4 text-[13px]" onSubmit={(e) => { e.preventDefault(); save(); }}>
+            <p className="text-faint">{t('help')}</p>
+            <div className="flex gap-2">
+                <input type="email" className="h-8 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2" value={value} onChange={(e) => setValue(e.target.value)} placeholder={t('placeholder')} aria-label={t('label')} autoComplete="email" />
+                <button type="submit" className="btn btn-primary h-8" disabled={pending}>{t('save')}</button>
+            </div>
+        </form>
+    );
+}

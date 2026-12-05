@@ -162,7 +162,8 @@
     "brokerConnectionSub": "Skąd pochodzą dane konta i cen i kiedy ostatnio dotarły",
     "focusTitle": "Tryb skupienia",
     "policyTitle": "Polityka inwestycyjna",
-    "policySub": "Zasady planu tygodniowego, wersjonowane, z okresem karencji"
+    "policySub": "Zasady planu tygodniowego, wersjonowane, z okresem karencji",
+    "secEmailTitle": "E-mail kontaktowy dla SEC"
   },
   "LedgerPage": {
     "metaTitle": "Księga",
@@ -268,7 +269,9 @@
       "diff21": "Największy spadek w 21 sesjach, twój − losowy",
       "note": "Wartość ujemna oznacza, że po twoim zakupie spadek był głębszy niż po przeciętnym dniu tygodnia. Werdykt opiera się na 21 sesjach i wymaga t ≤ −2.",
       "pending": "{count, plural, one {# zakup nie jest} few {# zakupy nie są} many {# zakupów nie jest} other {# zakupu nie jest}} jeszcze liczonych (mniej niż 21 sesji lub brak zapisanych notowań)."
-    }
+    },
+    "pendingEventsTitle": "Zdarzenia do potwierdzenia",
+    "pendingEventsSub": "{count, plural, =0 {Nic do potwierdzenia} one {# propozycja ze zdaniem źródłowym} few {# propozycje ze zdaniem źródłowym} many {# propozycji ze zdaniem źródłowym} other {# propozycji ze zdaniem źródłowym}}"
   },
   "Calculator": {
     "metaTitle": "Kalkulator",
@@ -879,5 +882,32 @@
     "singleStockLimit": "Limit jednej akcji",
     "etfTargets": "Wagi docelowe",
     "weightSum": "razem {sum}% (musi być 100%)"
+  },
+  "PendingEvents": {
+    "none": "Brak proponowanych zdarzeń. Propozycje pojawiają się tu ze zdaniem, z którego pochodzą; do kalendarza trafiają tylko potwierdzone.",
+    "confirm": "Potwierdź",
+    "reject": "Odrzuć",
+    "confirmed": "Dodano do kalendarza zdarzeń",
+    "rejected": "Odrzucono. Nie zostanie ponownie zaproponowane.",
+    "failed": "Nie udało się zapisać decyzji",
+    "source": "Źródło",
+    "types": {
+      "lockup_expiry": "Koniec lock-upu",
+      "form144": "Form 144 (planowana sprzedaż)",
+      "form4": "Form 4 (transakcja insidera)",
+      "index_add": "Dodanie do indeksu",
+      "index_remove": "Usunięcie z indeksu",
+      "earnings": "Wyniki finansowe"
+    }
+  },
+  "SecEmail": {
+    "help": "SEC wymaga, by każdy automatyczny klient EDGAR podawał kontakt. Zbieranie zdarzeń wysyła ten adres do sec.gov w nagłówku User-Agent i bez niego nie wysyła zapytań do SEC.",
+    "label": "E-mail kontaktowy dla SEC",
+    "placeholder": "ty@example.com",
+    "save": "Zapisz",
+    "saved": "Zapisano",
+    "cleared": "Wyczyszczono. Żadne zapytania do SEC nie będą wysyłane.",
+    "invalid": "To nie jest adres e-mail",
+    "failed": "Nie udało się zapisać"
   }
 }

@@ -9,6 +9,8 @@ import ApiKeysCard from "@/components/profile/ApiKeysCard";
 import BrokerConnectionCard from "@/components/profile/BrokerConnectionCard";
 import FocusModeCard from "@/components/profile/FocusModeCard";
 import PolicyCard from "@/components/profile/PolicyCard";
+import SecEmailCard from "@/components/profile/SecEmailCard";
+import { getSecContactEmail } from "@/lib/actions/events.actions";
 import { getPolicyState } from "@/lib/actions/policy.actions";
 import { getFocusMode } from "@/lib/actions/behavior.actions";
 import { auth, getSession } from "@/lib/better-auth/auth";
@@ -37,7 +39,7 @@ export default async function ProfilePage() {
         github: 'GitHub',
     };
 
-    const [accounts, watchlist, alerts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy] = await Promise.all([
+    const [accounts, watchlist, alerts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
         getUserWatchlist(),
         getUserAlerts(),
@@ -46,6 +48,7 @@ export default async function ProfilePage() {
         getLedgerSummary(),
         getFocusMode(),
         getPolicyState(),
+        getSecContactEmail(),
     ]);
     const linked = new Set(accounts.map((a: { providerId: string }) => a.providerId));
     const activeAlerts = alerts.filter((a: { triggered?: boolean }) => !a.triggered).length;
@@ -108,6 +111,10 @@ export default async function ProfilePage() {
 
                     <Panel id="focus-mode" title={t('focusTitle')}>
                         <FocusModeCard initial={focusMode} />
+                    </Panel>
+
+                    <Panel id="sec-email" title={t('secEmailTitle')}>
+                        <SecEmailCard initial={secEmail} />
                     </Panel>
 
                     {linked.has('credential') && (

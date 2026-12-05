@@ -1,7 +1,9 @@
 import { Schema, model, models, type Document, type Model } from 'mongoose';
 import { modelOn, type DbHandle } from '@/database/request-connection';
 
-export const USER_SECRET_PROVIDERS = ['adanos', 'alphai', 'twelvedata', 'businessquant', 'alphavantage', 'tiingo'] as const;
+// Keys saved for providers that were removed (Adanos, AlphAI, Twelve Data, Business Quant) stay in the collection,
+// unread; Profile no longer lists them.
+export const USER_SECRET_PROVIDERS = ['tiingo', 'alphavantage'] as const;
 export type UserSecretProvider = (typeof USER_SECRET_PROVIDERS)[number];
 
 // One encrypted API key per user and provider. Never holds the key itself: only AES-256-GCM output (base64)

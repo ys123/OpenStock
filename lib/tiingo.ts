@@ -1,7 +1,7 @@
 // Tiingo (api.tiingo.com): end-of-day prices with each day's cash dividend and split factor, and IEX quotes.
-// The free plan allows 50 requests an hour and 1,000 a day, for US stocks and ETFs. Used as a fallback where the
-// free sources without a key (Yahoo daily bars, Finnhub quotes) fail. Pure functions, covered by tests; the
-// network calls live in lib/market/tiingo.ts.
+// The free plan allows 50 requests an hour and 1,000 a day, for US stocks and ETFs. Tiingo is the one source of
+// daily bars and dividends (stored in market_daily_bars), and of IEX quotes where Finnhub has none. Pure functions,
+// covered by tests; the network calls live in lib/market/tiingo.ts.
 
 import type { DailyBar } from '@/lib/market/daily-bars';
 
@@ -36,17 +36,40 @@ const rowDate = (row: TiingoEodRow) => (typeof row?.date === 'string' ? row.date
 
 const rowsOf = (json: unknown): TiingoEodRow[] | null => (Array.isArray(json) ? (json as TiingoEodRow[]) : null);
 
-// Daily bars oldest first (raw, unadjusted open and close, like Yahoo's), one per date. null = not a price list.
-export function barsFromTiingo(json: unknown): DailyBar[] | null {
+// Daily bars oldest first, one per date: raw (unadjusted) open, high, low and close, plus Tiingo's split- and
+// dividend-adjusted close, the cash dividend whose ex-date is that day and the split factor. A row without a high
+// or low (rare, early history) takes them from its open and close. null = not a price list.
+export function barsFromTiingo(json: unknown, fetchedAt = new Date().toISOString()): DailyBar[] | null {
     const rows = rowsOf(json);
     if (!rows) return null;
     const byDate = new Map<string, DailyBar>();
     for (const row of rows) {
         const date = rowDate(row);
         if (!ISO_DATE.test(date) || !positive(row.open) || !positive(row.close)) continue;
-        byDate.set(date, { date, open: row.open, close: row.close });
+        const high = positive(row.high) ? row.high : Math.max(row.open, row.close);
+        const low = positive(row.low) ? row.low : Math.min(row.open, row.close);
+        byDate.set(date, {
+            date,
+            open: row.open,
+            high,
+            low,
+            close: row.close,
+            adjClose: positive(row.adjClose) ? row.adjClose : row.close,
+            divCash: positive(row.divCash) ? row.divCash : 0,
+            splitFactor: positive(row.splitFactor) ? row.splitFactor : 1,
+            source: 'tiingo',
+            fetchedAt,
+        });
     }
     return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
+// Every cash distribution in stored bars, newest first (the same as payoutsFromTiingo on the raw rows).
+export function payoutsFromBars(bars: readonly DailyBar[]): TiingoPayout[] {
+    return bars
+        .filter((b) => positive(b.divCash))
+        .map((b) => ({ exDate: b.date, payDate: null, amount: b.divCash }))
+        .sort((a, b) => (a.exDate < b.exDate ? 1 : -1));
 }
 
 // Every cash distribution in the rows, newest first. Tiingo has no pay dates in the price feed.
@@ -59,18 +82,6 @@ export function payoutsFromTiingo(json: unknown): TiingoPayout[] | null {
         if (ISO_DATE.test(date) && positive(row.divCash)) byDate.set(date, { exDate: date, payDate: null, amount: row.divCash });
     }
     return [...byDate.values()].sort((a, b) => (a.exDate < b.exDate ? 1 : -1));
-}
-
-// Trailing twelve-month yield in percent: cash with an ex-date in the last 365 days over the latest close.
-// null when there is no price; 0 for a fund that paid nothing.
-export function tiingoTtmYield(json: unknown, now = new Date()): number | null {
-    const bars = barsFromTiingo(json);
-    const payouts = payoutsFromTiingo(json);
-    const price = bars?.at(-1)?.close;
-    if (!bars || !payouts || !positive(price)) return null;
-    const since = new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
-    const ttm = payouts.filter((p) => p.exDate > since).reduce((sum, p) => sum + p.amount, 0);
-    return (ttm / price) * 100;
 }
 
 // The Finnhub /quote shape the rest of the app reads (c current, d change, dp change %, h, l, o, pc previous

@@ -1,37 +1,146 @@
-import { describe, it, expect } from 'vitest';
-import { barsFromChart } from '@/lib/market/daily-bars';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { assessFreshness, lastCompleteSession, sessionsBetween } from '@/lib/market/freshness';
 
-// Yahoo stamps daily bars at the 09:30 New York open; gmtoffset is the exchange's offset in seconds
-const chart = (timestamp: number[], open: (number | null)[], close: (number | null)[], gmtoffset = -18000) =>
-    ({ chart: { result: [{ meta: { gmtoffset }, timestamp, indicators: { quote: [{ open, close }] } }] } });
+// An in-memory market_daily_bars collection with just the query shapes daily-bars.ts uses
+type Row = { symbol: string; date: string; close: number; [k: string]: unknown };
+const h = vi.hoisted(() => ({
+    rows: [] as Row[],
+    held: [] as string[],
+    watched: [] as string[],
+    fetchHistory: vi.fn(),
+    unstored: vi.fn(),
+}));
+const sorted = (rows: Row[], dir: 1 | -1) => [...rows].sort((a, b) => (a.date < b.date ? -dir : dir));
+const query = (rows: Row[]) => ({
+    sort: (spec: { date: 1 | -1 }) => ({ lean: async () => sorted(rows, spec.date) }),
+});
+vi.mock('@/database/mongoose', () => ({ connectToDatabase: async () => ({}) }));
+vi.mock('@/database/models/ledger.model', () => ({ fillModel: () => ({ distinct: async () => h.held }) }));
+vi.mock('@/database/models/watchlist.model', () => ({ watchlistModel: () => ({ distinct: async () => h.watched }) }));
+vi.mock('@/database/models/market-daily-bar.model', () => ({
+    marketDailyBarModel: () => ({
+        findOne: (f: { symbol: string }) => ({
+            sort: (spec: { date: 1 | -1 }) => ({ lean: async () => sorted(h.rows.filter((r) => r.symbol === f.symbol), spec.date)[0] ?? null }),
+        }),
+        find: (f: { symbol: string; date?: { $gte: string } }) =>
+            query(h.rows.filter((r) => r.symbol === f.symbol && (!f.date || r.date >= f.date.$gte))),
+        deleteMany: async (f: { symbol: string }) => { h.rows = h.rows.filter((r) => r.symbol !== f.symbol); },
+        bulkWrite: async (ops: { updateOne: { filter: { symbol: string; date: string }; update: { $set: Row } } }[]) => {
+            for (const { updateOne: { filter, update } } of ops) {
+                h.rows = h.rows.filter((r) => !(r.symbol === filter.symbol && r.date === filter.date));
+                h.rows.push({ ...update.$set });
+            }
+        },
+        countDocuments: async (f: { symbol: string }) => h.rows.filter((r) => r.symbol === f.symbol).length,
+    }),
+}));
+vi.mock('@/lib/market/tiingo', () => ({ fetchTiingoHistory: h.fetchHistory, getUnstoredDailyBars: h.unstored }));
 
-describe('barsFromChart', () => {
-    it('keeps exchange dates, opens and closes, oldest first', () => {
-        // 2026-12-02 and 2026-12-03, 09:30 EST = 14:30 UTC
-        const bars = barsFromChart(chart([1796225400, 1796311800], [49.5, 49.8], [49.75, 50.1]));
-        expect(bars).toEqual([
-            { date: '2026-12-02', open: 49.5, close: 49.75 },
-            { date: '2026-12-03', open: 49.8, close: 50.1 },
-        ]);
+import { getDailyBarsResult, pickTracked, resetDailyBarsState } from '@/lib/market/daily-bars';
+
+const bar = (date: string, close: number, splitFactor = 1) => ({
+    date, open: close, high: close, low: close, close, adjClose: close, divCash: 0, splitFactor, source: 'tiingo' as const, fetchedAt: '2026-12-04T22:00:00.000Z',
+});
+
+describe('freshness', () => {
+    it('takes the last complete session after 16:30 New York, else the trading day before', () => {
+        expect(lastCompleteSession(new Date('2026-12-04T20:00:00Z'))).toBe('2026-12-03'); // Fri 15:00 NY
+        expect(lastCompleteSession(new Date('2026-12-04T21:31:00Z'))).toBe('2026-12-04'); // Fri 16:31 NY
+        expect(lastCompleteSession(new Date('2026-12-06T15:00:00Z'))).toBe('2026-12-04'); // Sunday
+        expect(lastCompleteSession(new Date('2026-11-27T15:00:00Z'))).toBe('2026-11-25'); // the day after Thanksgiving, before the close
     });
 
-    it('drops bars with a missing open or close', () => {
-        const bars = barsFromChart(chart([1796225400, 1796311800], [null, 49.8], [49.75, 50.1]));
-        expect(bars?.map((b) => b.date)).toEqual(['2026-12-03']);
+    it('counts trading days between two dates', () => {
+        expect(sessionsBetween('2026-12-03', '2026-12-04')).toBe(1);
+        expect(sessionsBetween('2026-12-04', '2026-12-07')).toBe(1); // over a weekend
+        expect(sessionsBetween('2026-12-04', '2026-12-04')).toBe(0);
     });
 
-    it('lets a repeated date keep the later row', () => {
-        const bars = barsFromChart(chart([1796311800, 1796325000], [49.8, 49.8], [50.0, 50.2]));
-        expect(bars).toEqual([{ date: '2026-12-03', open: 49.8, close: 50.2 }]);
+    it('is stale only more than one session behind, or with no data', () => {
+        const fri = new Date('2026-12-04T22:00:00Z');
+        expect(assessFreshness('2026-12-04', fri)).toMatchObject({ behind: 0, stale: false });
+        expect(assessFreshness('2026-12-03', fri)).toMatchObject({ behind: 1, stale: false });
+        expect(assessFreshness('2026-12-02', fri)).toMatchObject({ behind: 2, stale: true });
+        expect(assessFreshness(null, fri)).toMatchObject({ behind: null, stale: true });
+    });
+});
+
+describe('tracked symbols', () => {
+    it('takes held, then the basket, then watchlists, without repeats, at most 30', () => {
+        expect(pickTracked(['qqqi', 'AAPL'], ['QQQI', 'JEPQ'], ['MSFT', 'BINANCE:BTCUSDT'])).toEqual(['QQQI', 'AAPL', 'JEPQ', 'MSFT']);
+        const many = Array.from({ length: 40 }, (_, i) => `W${i}`);
+        const picked = pickTracked(['QQQI'], ['JEPQ'], many);
+        expect(picked).toHaveLength(30);
+        expect(picked.slice(0, 2)).toEqual(['QQQI', 'JEPQ']);
+    });
+});
+
+describe('the bars store', () => {
+    beforeEach(() => {
+        resetDailyBarsState();
+        h.rows = [];
+        h.held = [];
+        h.watched = [];
+        h.fetchHistory.mockReset();
+        h.unstored.mockReset();
+        vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-04T22:00:00Z') }); // Fri 17:00 NY
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('backfills ten years on first sight, then reads the store', async () => {
+        h.fetchHistory.mockResolvedValue({ ok: true, bars: [bar('2026-12-03', 50), bar('2026-12-04', 51)] });
+        const result = await getDailyBarsResult('QQQI');
+        expect(h.fetchHistory).toHaveBeenCalledWith('QQQI', '2016-12-04');
+        expect(result).toMatchObject({ stored: true, freshness: { lastDate: '2026-12-04', stale: false } });
+        expect(result?.bars.map((b) => b.close)).toEqual([50, 51]);
+        await getDailyBarsResult('QQQI');
+        expect(h.fetchHistory).toHaveBeenCalledTimes(1); // current: no request
     });
 
-    it('uses the exchange offset, not UTC, for the date', () => {
-        // 2026-12-03 23:30 New York is already 12-04 in UTC
-        expect(barsFromChart(chart([1796358600], [50], [50]))?.[0].date).toBe('2026-12-03');
+    it('asks only for the days after the newest stored bar', async () => {
+        h.rows = [{ ...bar('2026-12-02', 49), symbol: 'QQQI' }];
+        h.fetchHistory.mockResolvedValue({ ok: true, bars: [bar('2026-12-03', 50), bar('2026-12-04', 51)] });
+        const result = await getDailyBarsResult('QQQI', '2026-12-03');
+        expect(h.fetchHistory).toHaveBeenCalledWith('QQQI', '2026-12-03');
+        expect(result?.bars.map((b) => b.date)).toEqual(['2026-12-03', '2026-12-04']);
     });
 
-    it('returns null for anything that is not a chart', () => {
-        expect(barsFromChart({})).toBeNull();
-        expect(barsFromChart(null)).toBeNull();
+    it('fetches the whole history again after a split', async () => {
+        h.rows = [{ ...bar('2026-12-02', 98), symbol: 'QQQI' }];
+        h.fetchHistory
+            .mockResolvedValueOnce({ ok: true, bars: [bar('2026-12-03', 50, 2)] })
+            .mockResolvedValueOnce({ ok: true, bars: [bar('2026-12-02', 49), bar('2026-12-03', 50, 2), bar('2026-12-04', 51)] });
+        const result = await getDailyBarsResult('QQQI');
+        expect(h.fetchHistory).toHaveBeenLastCalledWith('QQQI', '2016-12-04');
+        expect(result?.bars.map((b) => b.close)).toEqual([49, 50, 51]);
+    });
+
+    it('keeps serving stale bars, marked stale, when Tiingo fails, and waits before asking again', async () => {
+        h.rows = [{ ...bar('2026-12-01', 48), symbol: 'QQQI' }];
+        h.fetchHistory.mockResolvedValue({ ok: false, error: 'invalid' });
+        const result = await getDailyBarsResult('QQQI');
+        expect(result).toMatchObject({ stored: true, freshness: { lastDate: '2026-12-01', stale: true } });
+        await getDailyBarsResult('QQQI');
+        expect(h.fetchHistory).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers null with no data at all', async () => {
+        h.fetchHistory.mockResolvedValue({ ok: false, error: 'invalid' });
+        await expect(getDailyBarsResult('QQQI')).resolves.toBeNull();
+    });
+
+    it('does not store an untracked symbol', async () => {
+        h.unstored.mockResolvedValue([bar('2026-12-04', 200)]);
+        const result = await getDailyBarsResult('AAPL');
+        expect(result).toMatchObject({ stored: false, freshness: { stale: false } });
+        expect(h.fetchHistory).not.toHaveBeenCalled();
+        expect(h.rows).toEqual([]);
+    });
+
+    it('stores watchlist symbols too', async () => {
+        h.watched = ['AAPL'];
+        h.fetchHistory.mockResolvedValue({ ok: true, bars: [bar('2026-12-04', 200)] });
+        await expect(getDailyBarsResult('aapl')).resolves.toMatchObject({ stored: true });
+        expect(h.unstored).not.toHaveBeenCalled();
     });
 });

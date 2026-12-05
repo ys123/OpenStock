@@ -41,12 +41,9 @@ const optionalVars = {
     'NODEMAILER_EMAIL': 'Gmail address that sends password reset emails',
     'NODEMAILER_PASSWORD': 'Gmail app password (use App Passwords if 2FA enabled; not your regular password)',
 
-    // Adanos sentiment insights (optional alternative data source)
-    'ADANOS_API_KEY': 'Server-wide fallback Adanos key for the sentiment card, used when a user has not saved one in Profile → API keys',
-    'ADANOS_API_BASE_URL': 'Adanos API base URL override (default: https://api.adanos.org)',
-
-    // AlphAI scored news (optional)
-    'ALPHAI_API_KEY': 'Server-wide fallback AlphAI key for the scored news card, used when a user has not saved one in Profile → API keys',
+    // Market data with a key: Tiingo (daily bars, dividends, live prices) and Alpha Vantage (ETF holdings, financials)
+    'TIINGO_API_KEY': 'Server-wide fallback Tiingo key, used when a user has not saved one in Profile → API keys',
+    'ALPHA_VANTAGE_API_KEY': 'Server-wide fallback Alpha Vantage key, used when a user has not saved one in Profile → API keys',
 
     // Encrypts the API keys users save in Profile (checked separately below)
     'SECRETS_ENCRYPTION_KEY': 'Master key for saved API keys: 32 random bytes as base64 (generate with: openssl rand -base64 32)',
@@ -154,7 +151,7 @@ const secretsKey = process.env.SECRETS_ENCRYPTION_KEY?.trim();
 if (!secretsKey) {
     state.notices.push({
         key: 'SECRETS_ENCRYPTION_KEY',
-        message: 'Not set: API keys can\'t be saved in Profile (the server-wide ADANOS_API_KEY / ALPHAI_API_KEY still work). Generate one with: openssl rand -base64 32',
+        message: 'Not set: API keys can\'t be saved in Profile (the server-wide TIINGO_API_KEY / ALPHA_VANTAGE_API_KEY still work). Generate one with: openssl rand -base64 32',
     });
 } else if (!/^[A-Za-z0-9+/]+={0,2}$/.test(secretsKey) || Buffer.from(secretsKey, 'base64').length !== 32) {
     state.invalid.push({

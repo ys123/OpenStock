@@ -6,7 +6,8 @@ import { revalidatePath } from 'next/cache';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { hasFinnhubQuotes } from '@/lib/markets';
 import { alertsEnabled } from '@/lib/market-data';
-import { getDailyCloses, isSmaPeriod, sideOf, sma } from '@/lib/sma';
+import { isSmaPeriod, sideOf, sma } from '@/lib/sma';
+import { daysAgo, getDailyBars } from '@/lib/market/daily-bars';
 import { getQuote } from '@/lib/actions/finnhub.actions';
 
 // A ticker (AAPL, BRK.B) or a Binance pair. Anything else, including markup, is rejected:
@@ -50,13 +51,14 @@ export async function createAlert(params: {
     // server-action errors, and the modal translates these.
     let smaFields = {};
     if (isSma) {
-        const [daily, quote] = await Promise.all([getDailyCloses(symbol), getQuote(symbol)]);
-        if (!daily) return { error: 'historyUnavailable' as const };
-        const average = sma(daily.closes, params.smaPeriod!);
+        // A year of stored Tiingo closes covers SMA 200 (about 250 trading days)
+        const [bars, quote] = await Promise.all([getDailyBars(symbol, daysAgo(370)), getQuote(symbol)]);
+        if (!bars) return { error: 'historyUnavailable' as const };
+        const average = sma(bars.map((b) => b.close), params.smaPeriod!);
         if (average === null) return { error: 'notEnoughHistory' as const };
         // The side comes from the same Finnhub quote the checker compares, so the two can't disagree about which
-        // side the price starts on; Yahoo's price (up to an hour old) only when Finnhub has none
-        const price = quote?.c && quote.c > 0 ? quote.c : daily.price;
+        // side the price starts on; the last daily close only when Finnhub has none
+        const price = quote?.c && quote.c > 0 ? quote.c : bars.at(-1)?.close ?? null;
         smaFields = { target: 'SMA', smaPeriod: params.smaPeriod, targetPrice: average, lastSide: price ? sideOf(price, average) ?? undefined : undefined };
     }
 

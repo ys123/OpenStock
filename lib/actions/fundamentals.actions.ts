@@ -1,36 +1,25 @@
 import 'server-only';
-// Deliberately NOT a 'use server' module: these spend the user's Twelve Data, Business Quant and Alpha Vantage quota, so the
-// browser can't call them directly. Only server components import this.
+// Deliberately NOT a 'use server' module: these spend the user's Alpha Vantage quota (25 requests a day), so the
+// browser can't call them directly. Only server components import this. Alpha Vantage has two jobs here: ETF
+// holdings (ETF_PROFILE, weekly) and a stock's annual income statement (daily cache).
 
 import { createHash } from 'node:crypto';
 import { getApiKey } from '@/lib/secrets/api-keys';
-import { getQuote, getStockMetrics } from '@/lib/actions/finnhub.actions';
 import { hasFinnhubCompanyData } from '@/lib/markets';
-import { getTiingoDividendYield } from '@/lib/market/tiingo';
+import { markFailure, markSuccess } from '@/lib/market/provider-health';
 import {
     ALPHA_VANTAGE_URL,
-    BUSINESS_QUANT_URL,
-    FINANCIAL_YEARS,
-    TWELVE_DATA_URL,
     alphaVantageError,
     alphaVantageEtfProfile,
     alphaVantageFinancials,
-    alphaVantageTtmYield,
-    businessQuantError,
-    businessQuantFinancials,
-    businessQuantTtmYield,
-    twelveDataDividendYield,
-    twelveDataError,
-    twelveDataFinancials,
     type EtfProfile,
     type Financials,
-    type FundamentalsSource,
     type ProviderError,
 } from './fundamentals.helpers';
 
 const FETCH_TIMEOUT_MS = 8000;
-// Fundamentals change once a quarter and dividends a few times a year; the free Alpha Vantage key has 25 requests
-// a day, so a symbol is asked about at most once a day per key.
+// Fundamentals change once a quarter; the free Alpha Vantage key has 25 requests a day, so a symbol is asked about
+// at most once a day per key.
 const SUCCESS_TTL_MS = 24 * 3600_000;
 // How long a failure is remembered before the next try, by kind
 const FAILURE_TTL_MS: Record<ProviderError, number> = {
@@ -45,11 +34,10 @@ const MAX_CACHE_ENTRIES = 1000;
 // Alpha Vantage's free key also allows only one request a second
 const ALPHA_VANTAGE_SPACING_MS = 1100;
 
-type Provider = 'twelvedata' | 'businessquant' | 'alphavantage';
 type Outcome = { ok: true; body: unknown } | { ok: false; error: ProviderError };
 
-// Not the Next data cache: both providers answer errors (quota, plan) with HTTP 200, which it would keep for a day.
-// Keyed by provider, key fingerprint (8 hex of its SHA-256, never the key) and request, so users don't share failures.
+// Not the Next data cache: Alpha Vantage answers errors (quota, plan) with HTTP 200, which it would keep for a day.
+// Keyed by key fingerprint (8 hex of its SHA-256, never the key) and request, so users don't share failures.
 const cache = new Map<string, { outcome: Outcome; until: number }>();
 const inFlight = new Map<string, Promise<Outcome>>();
 
@@ -72,68 +60,48 @@ function spaced<T>(task: () => Promise<T>): Promise<T> {
     return run;
 }
 
-const BASE_URL: Record<Provider, string> = { twelvedata: TWELVE_DATA_URL, businessquant: BUSINESS_QUANT_URL, alphavantage: ALPHA_VANTAGE_URL };
-
-function headersFor(provider: Provider, apiKey: string): Record<string, string> {
-    if (provider === 'twelvedata') return { Authorization: `apikey ${apiKey}` };
-    if (provider === 'businessquant') return { 'X-API-Key': apiKey };
-    return {};
-}
-
-async function request(provider: Provider, apiKey: string, path: string, params: Record<string, string>): Promise<Outcome> {
-    // Twelve Data and Business Quant take the key in a header. Alpha Vantage only takes it in the query string, so
-    // its URL is never logged.
-    const url = new URL(provider === 'alphavantage' ? ALPHA_VANTAGE_URL : `${BASE_URL[provider]}/${path}`);
-    if (provider === 'alphavantage') url.searchParams.set('function', path);
+async function request(apiKey: string, fn: string, params: Record<string, string>): Promise<Outcome> {
+    // Alpha Vantage only takes the key in the query string, so this URL is never logged
+    const url = new URL(ALPHA_VANTAGE_URL);
+    url.searchParams.set('function', fn);
     for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
-    if (provider === 'alphavantage') url.searchParams.set('apikey', apiKey);
-    const what = `${provider} ${path} ${params.symbol ?? params.ticker ?? ''}`;
+    url.searchParams.set('apikey', apiKey);
+    const what = `alphavantage ${fn} ${params.symbol ?? ''}`;
     try {
-        const response = await fetch(url.toString(), {
-            headers: headersFor(provider, apiKey),
-            cache: 'no-store',
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        });
-        if (provider === 'businessquant') {
-            // Its error bodies say more than the status (plan vs. revoked key), and a 200 can be a sample
-            const body = await response.json().catch(() => null);
-            const error = businessQuantError(body, response.status);
-            if (error) {
-                if (error !== 'no-data') console.warn(`[fundamentals] ${what}: ${error} (HTTP ${response.status})`);
-                return { ok: false, error };
-            }
-            return { ok: true, body };
-        }
-        if (response.status === 401 || response.status === 403) return { ok: false, error: provider === 'twelvedata' && response.status === 403 ? 'plan' : 'invalid' };
-        if (response.status === 429) return { ok: false, error: 'quota' };
+        const response = await fetch(url.toString(), { cache: 'no-store', signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+        if (response.status === 401 || response.status === 403) return fail('invalid');
+        if (response.status === 429) return fail('quota');
         if (!response.ok) {
             console.error(`[fundamentals] ${what} failed: HTTP ${response.status}`);
-            return { ok: false, error: 'other' };
+            return fail('other');
         }
         const body = await response.json();
-        const error = provider === 'twelvedata' ? twelveDataError(body) : alphaVantageError(body);
+        const error = alphaVantageError(body);
         if (error) {
             if (error !== 'no-data') console.warn(`[fundamentals] ${what}: ${error}`);
-            return { ok: false, error };
+            return error === 'no-data' ? (markSuccess('alphavantage'), { ok: false, error }) : fail(error);
         }
+        markSuccess('alphavantage');
         return { ok: true, body };
     } catch {
         console.error(`[fundamentals] ${what} failed: no answer`);
-        return { ok: false, error: 'other' };
+        return fail('other');
     }
 }
 
+function fail(error: ProviderError): Outcome {
+    markFailure('alphavantage', error);
+    return { ok: false, error };
+}
+
 // One cached, de-duplicated request
-async function fetchCached(provider: Provider, apiKey: string, path: string, params: Record<string, string>, longTtlMs?: number): Promise<Outcome> {
-    const key = `${provider}:${fingerprint(apiKey)}:${path}:${new URLSearchParams(params).toString()}`;
+async function fetchCached(apiKey: string, fn: string, params: Record<string, string>, longTtlMs?: number): Promise<Outcome> {
+    const key = `${fingerprint(apiKey)}:${fn}:${new URLSearchParams(params).toString()}`;
     const hit = cache.get(key);
     if (hit && hit.until > Date.now()) return hit.outcome;
     const pending = inFlight.get(key);
     if (pending) return pending;
-    const load = (provider === 'alphavantage'
-        ? spaced(() => request(provider, apiKey, path, params))
-        : request(provider, apiKey, path, params)
-    ).then((outcome) => {
+    const load = spaced(() => request(apiKey, fn, params)).then((outcome) => {
         remember(key, outcome, longTtlMs);
         return outcome;
     }).finally(() => inFlight.delete(key));
@@ -141,87 +109,18 @@ async function fetchCached(provider: Provider, apiKey: string, path: string, par
     return load;
 }
 
-export type DividendYield = { value: number; source: FundamentalsSource };
-
-// Finnhub first (no extra quota), then Twelve Data (needs a Pro plan for /statistics), then Business Quant (free
-// plan: 300 calls a day, ETFs included), then Alpha Vantage (25 a day). The last two divide the dividends paid in
-// the last year by today's price. Covers ETFs, which Finnhub's metrics leave out.
-export async function getDividendYield(symbol: string): Promise<DividendYield | null> {
-    if (!hasFinnhubCompanyData(symbol)) return null;
-    const upper = symbol.toUpperCase();
-
-    const finnhub = await getStockMetrics(upper);
-    if (finnhub !== null) return { value: finnhub, source: 'finnhub' };
-
-    const twelveDataKey = await getApiKey('twelvedata');
-    if (twelveDataKey) {
-        const outcome = await fetchCached('twelvedata', twelveDataKey, 'statistics', { symbol: upper });
-        const value = outcome.ok ? twelveDataDividendYield(outcome.body) : null;
-        if (value !== null) return { value, source: 'twelvedata' };
-    }
-
-    const businessQuantKey = await getApiKey('businessquant');
-    if (businessQuantKey) {
-        const [outcome, quote] = await Promise.all([
-            fetchCached('businessquant', businessQuantKey, 'dividends', { ticker: upper }),
-            getQuote(upper, 3600),
-        ]);
-        const value = outcome.ok ? businessQuantTtmYield(outcome.body, quote?.c) : null;
-        if (value !== null) return { value, source: 'businessquant' };
-    }
-
-    // Tiingo's daily prices carry each ex-date's cash; its own cache and hourly budget (lib/market/tiingo.ts)
-    const tiingo = await getTiingoDividendYield(upper);
-    if (tiingo !== null) return { value: tiingo, source: 'tiingo' };
-
-    const alphaVantageKey = await getApiKey('alphavantage');
-    if (alphaVantageKey) {
-        const [outcome, quote] = await Promise.all([
-            fetchCached('alphavantage', alphaVantageKey, 'DIVIDENDS', { symbol: upper }),
-            getQuote(upper, 3600),
-        ]);
-        const value = outcome.ok ? alphaVantageTtmYield(outcome.body, quote?.c) : null;
-        if (value !== null) return { value, source: 'alphavantage' };
-    }
-    return null;
-}
-
-// Whether a Financials table could come from a key at all; without one the page keeps TradingView's widget
+// Whether a Financials table could come from a key at all; without one the stock page shows no financials
 export async function hasFinancialsSource(): Promise<boolean> {
-    const keys = await Promise.all([getApiKey('twelvedata'), getApiKey('businessquant'), getApiKey('alphavantage')]);
-    return keys.some(Boolean);
+    return Boolean(await getApiKey('alphavantage'));
 }
 
-// Annual income statement, newest year first: Twelve Data (Pro plan), then Business Quant, then Alpha Vantage.
-// Business Quant's free plan has only the latest two years, so a short answer from it gives way to Alpha Vantage's
-// four, and is kept when Alpha Vantage has nothing.
+// Annual income statement, newest year first, from Alpha Vantage INCOME_STATEMENT (cached a day).
 export async function getFinancials(symbol: string): Promise<Financials | null> {
     if (!hasFinnhubCompanyData(symbol)) return null;
-    const upper = symbol.toUpperCase();
-
-    const twelveDataKey = await getApiKey('twelvedata');
-    if (twelveDataKey) {
-        const outcome = await fetchCached('twelvedata', twelveDataKey, 'income_statement', { symbol: upper, period: 'annual' });
-        const financials = outcome.ok ? twelveDataFinancials(outcome.body) : null;
-        if (financials) return financials;
-    }
-
-    let short: Financials | null = null;
-    const businessQuantKey = await getApiKey('businessquant');
-    if (businessQuantKey) {
-        const outcome = await fetchCached('businessquant', businessQuantKey, 'statements', { ticker: upper, statement: 'IS', frequency: 'Annual', period: '5y' });
-        const financials = outcome.ok ? businessQuantFinancials(outcome.body) : null;
-        if (financials && financials.years.length >= FINANCIAL_YEARS) return financials;
-        short = financials;
-    }
-
-    const alphaVantageKey = await getApiKey('alphavantage');
-    if (alphaVantageKey) {
-        const outcome = await fetchCached('alphavantage', alphaVantageKey, 'INCOME_STATEMENT', { symbol: upper });
-        const financials = outcome.ok ? alphaVantageFinancials(outcome.body) : null;
-        if (financials) return financials;
-    }
-    return short;
+    const apiKey = await getApiKey('alphavantage');
+    if (!apiKey) return null;
+    const outcome = await fetchCached(apiKey, 'INCOME_STATEMENT', { symbol: symbol.toUpperCase() });
+    return outcome.ok ? alphaVantageFinancials(outcome.body) : null;
 }
 
 // An ETF's facts, holdings and sectors move slowly; with 25 Alpha Vantage requests a day, one per fund per week
@@ -233,7 +132,7 @@ export async function getEtfProfile(symbol: string): Promise<EtfProfile | null> 
     if (!hasFinnhubCompanyData(symbol)) return null;
     const alphaVantageKey = await getApiKey('alphavantage');
     if (!alphaVantageKey) return null;
-    const outcome = await fetchCached('alphavantage', alphaVantageKey, 'ETF_PROFILE', { symbol: symbol.toUpperCase() }, ETF_PROFILE_TTL_MS);
+    const outcome = await fetchCached(alphaVantageKey, 'ETF_PROFILE', { symbol: symbol.toUpperCase() }, ETF_PROFILE_TTL_MS);
     return outcome.ok ? alphaVantageEtfProfile(outcome.body) : null;
 }
 
@@ -242,14 +141,4 @@ export async function resetFundamentalsCache() {
     cache.clear();
     inFlight.clear();
     alphaVantageQueue = Promise.resolve();
-}
-
-// Business Quant /dividends as it answered (pay dates and declared dividends for the last year), for the dividends
-// card; shares the cache with getDividendYield's request. null without a key or on any failure.
-export async function getBusinessQuantDividends(symbol: string): Promise<unknown | null> {
-    if (!hasFinnhubCompanyData(symbol)) return null;
-    const apiKey = await getApiKey('businessquant');
-    if (!apiKey) return null;
-    const outcome = await fetchCached('businessquant', apiKey, 'dividends', { ticker: symbol.toUpperCase() });
-    return outcome.ok ? outcome.body : null;
 }

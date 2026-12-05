@@ -32,30 +32,22 @@ OpenStock is a Next.js app with server actions and MongoDB. Every request is han
 
 </details>
 
-<details>
-<summary><b>🌍 Saudi and Polish quotes: Yahoo Finance</b></summary>
-<br/>
-
-*   **Role:** Delayed quotes for Tadawul (`.SR`) and GPW Warsaw (`.WA`) on the dashboard, stock pages and watchlist, because TradingView embeds block Tadawul and show Warsaw only end of day.
-*   **Auth:** None.
-
-</details>
 
 <details>
 <summary><b>📊 Charts and widgets: TradingView</b></summary>
 <br/>
 
-*   **Role:** Candle charts, heatmaps, financials, technicals and company profiles, as free embeds loaded in the browser.
+*   **Role:** The price chart on stock pages (and, until the Overview is rebuilt, its market widgets), as free embeds loaded in the browser.
 *   **Auth:** None.
 
 </details>
 
 <details>
-<summary><b>🧭 Optional cards: Adanos and AlphAI</b></summary>
+<summary><b>📈 Daily bars and dividends: Tiingo; ETF holdings and financials: Alpha Vantage</b></summary>
 <br/>
 
-*   **Adanos:** the sentiment card (Reddit, X, news, Polymarket). Auth: the user's key from Profile → API keys, or `ADANOS_API_KEY` in `.env` as the fallback. Sent as `X-API-Key`.
-*   **AlphAI:** the scored news card. Auth: the user's key from Profile → API keys, or `ALPHAI_API_KEY` in `.env` as the fallback. Sent as `Authorization: Bearer`.
+*   **Tiingo:** end-of-day prices (`/tiingo/daily/<ticker>/prices`: open, high, low, close, adjClose, divCash, splitFactor) stored in the `market_daily_bars` collection, ten years per tracked symbol (held, ETF basket, watchlists; at most 30) and then one request per trading day after 16:30 New York. Also IEX quotes and the IEX WebSocket for live prices. Auth: the user's key from Profile → API keys, or `TIINGO_API_KEY`. Sent as `Authorization: Token`.
+*   **Alpha Vantage:** `ETF_PROFILE` (holdings, weekly) and `INCOME_STATEMENT` (daily). Auth: the user's key, or `ALPHA_VANTAGE_API_KEY`. Sent as a query parameter (the only way it accepts), never logged.
 *   Saved keys are encrypted with AES-256-GCM under `SECRETS_ENCRYPTION_KEY` (`lib/secrets/`).
 
 </details>
@@ -65,7 +57,7 @@ OpenStock is a Next.js app with server actions and MongoDB. Every request is han
 <br/>
 
 *   **Connection:** Standard URI. Node, Docker and Vercel share one connection; on Cloudflare Workers each request opens its own.
-*   **Collections:** `user`, `session` and `account` (Better Auth), `watchlists`, `watchlistlists` (named lists), `alerts`, `rate_limits`, `user_secrets` (encrypted API keys saved in Profile).
+*   **Collections:** `user`, `session` and `account` (Better Auth), `watchlists`, `watchlistlists` (named lists), `alerts`, `rate_limits`, `user_secrets` (encrypted API keys saved in Profile), `ledger_*` (the Schwab ledger), `market_daily_bars` (Tiingo daily bars).
 
 </details>
 

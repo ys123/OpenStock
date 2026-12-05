@@ -5,10 +5,9 @@ import { POPULAR_STOCKS } from '@/lib/constants';
 import { cache } from 'react';
 import { QUOTE_TTL_SECONDS } from '@/lib/market-data';
 import { hasFinnhubCompanyData, hasFinnhubQuotes } from '@/lib/markets';
-import { getYahooDailyQuotes } from '@/lib/actions/yahoo.actions';
-import { isYahooSymbol } from '@/lib/yahoo';
 import { getSession } from '@/lib/better-auth/auth';
 import { getTiingoQuotes } from '@/lib/market/tiingo';
+import { markFailure, markSuccess } from '@/lib/market/provider-health';
 import { getTranslations } from 'next-intl/server';
 
 const FINNHUB_BASE_URL = 'https://finnhub.io/api/v1';
@@ -122,11 +121,16 @@ function request<T>(url: string, ttl = 0): Promise<T> {
     let pending = inFlight.get(url) as Promise<T> | undefined;
     if (!pending) {
         pending = withSlot(async () => {
-            const res = await fetchWithKeyPool(url, ttl);
+            const res = await fetchWithKeyPool(url, ttl).catch((e) => {
+                markFailure('finnhub', 'unreachable');
+                throw e;
+            });
             if (!res.ok) {
+                markFailure('finnhub', `HTTP ${res.status}`);
                 const text = await res.text().catch(() => '');
                 throw new Error(`Fetch failed ${res.status}: ${text}`);
             }
+            markSuccess('finnhub');
             return (await res.json()) as T;
         }).finally(() => inFlight.delete(url));
         inFlight.set(url, pending);
@@ -291,13 +295,8 @@ export async function getStockMetrics(symbol: string): Promise<number | null> {
 export async function getWatchlistData(symbols: string[]) {
     if (!symbols || symbols.length === 0) return [];
 
-    // Finnhub free doesn't price Tadawul or Warsaw; Yahoo does (delayed)
-    const yahoo = await getYahooDailyQuotes(symbols.filter(isYahooSymbol));
-
     // Fetch quotes and profiles in parallel
     const promises = symbols.map(async (sym) => {
-        const y = yahoo[sym];
-        if (y) return { symbol: sym, price: y.price, change: y.change, changePercent: y.changePercent, currency: y.currency, name: y.name || sym, logo: undefined, marketCap: undefined, peRatio: 0 };
         const covered = hasFinnhubQuotes(sym);
         const [quote, profile] = covered
             ? await Promise.all([getQuote(sym, LIVE_QUOTE_TTL), getCompanyProfile(sym)])
@@ -319,33 +318,6 @@ export async function getWatchlistData(symbols: string[]) {
     return await Promise.all(promises);
 }
 
-
-// Raw Finnhub news for the Overview's Top stories. Ten minutes in the shared cache: one request per category
-// (or symbol) every ten minutes however many people open the page.
-const NEWS_TTL_SECONDS = 600;
-
-export async function getFinnhubMarketNews(category: 'general' | 'crypto' | 'forex'): Promise<RawNewsArticle[]> {
-    if (FINNHUB_KEYS.length === 0) return [];
-    try {
-        return (await fetchJSON<RawNewsArticle[]>(`${FINNHUB_BASE_URL}/news?category=${category}`, NEWS_TTL_SECONDS)) ?? [];
-    } catch (e) {
-        logFailure('news', category, e);
-        return [];
-    }
-}
-
-export async function getFinnhubCompanyNews(symbol: string, days = 5): Promise<RawNewsArticle[]> {
-    const sym = symbol?.trim().toUpperCase();
-    if (FINNHUB_KEYS.length === 0 || !sym || !hasFinnhubCompanyData(sym)) return [];
-    const range = getDateRange(days);
-    try {
-        const url = `${FINNHUB_BASE_URL}/company-news?symbol=${encodeURIComponent(sym)}&from=${range.from}&to=${range.to}`;
-        return (await fetchJSON<RawNewsArticle[]>(url, NEWS_TTL_SECONDS)) ?? [];
-    } catch (e) {
-        logFailure('company-news', sym, e);
-        return [];
-    }
-}
 
 export async function getNews(symbols?: string[]): Promise<MarketNewsArticle[]> {
     try {

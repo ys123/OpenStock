@@ -101,21 +101,6 @@ export const CRYPTO_HEATMAP_CONFIG = {
     isTransparent: true,
 };
 
-export const symbolInfoConfig = (symbol: string, locale: Locale = 'en') => ({
-    symbol,
-    colorTheme: 'dark',
-    isTransparent: true,
-    locale: tvLocale(locale),
-    width: '100%',
-});
-
-export const singleQuoteConfig = (symbol: string, locale: Locale = 'en') => ({
-    symbol,
-    colorTheme: 'dark',
-    isTransparent: true,
-    locale: tvLocale(locale),
-});
-
 export const CANDLE_CHART_WIDGET_CONFIG = (symbol: string, locale: Locale = 'en') => ({
     allow_symbol_change: false,
     calendar: false,
@@ -142,39 +127,6 @@ export const CANDLE_CHART_WIDGET_CONFIG = (symbol: string, locale: Locale = 'en'
     height: 600,
 });
 
-export const TECHNICAL_ANALYSIS_WIDGET_CONFIG = (symbol: string, locale: Locale = 'en') => ({
-    symbol: symbol.toUpperCase(),
-    colorTheme: 'dark',
-    isTransparent: true,
-    locale: tvLocale(locale),
-    width: '100%',
-    height: 400,
-    interval: '1h',
-    largeChartUrl: '',
-});
-
-// embed-widget-company-profile.js was retired by TradingView (403); symbol-profile.js takes the same config
-export const COMPANY_PROFILE_WIDGET_CONFIG = (symbol: string, locale: Locale = 'en') => ({
-    symbol: symbol.toUpperCase(),
-    colorTheme: 'dark',
-    isTransparent: true,
-    locale: tvLocale(locale),
-    width: '100%',
-    height: 440,
-});
-
-export const COMPANY_FINANCIALS_WIDGET_CONFIG = (symbol: string, locale: Locale = 'en') => ({
-    symbol: symbol.toUpperCase(),
-    colorTheme: 'dark',
-    isTransparent: true,
-    locale: tvLocale(locale),
-    width: '100%',
-    height: 464,
-    displayMode: 'regular',
-    largeChartUrl: '',
-});
-
-// Default list in the search palette (static on purpose, see searchStocks)
 export const POPULAR_STOCKS = [
     { symbol: 'AAPL', name: 'Apple Inc', exchange: 'NASDAQ' },
     { symbol: 'MSFT', name: 'Microsoft Corp', exchange: 'NASDAQ' },

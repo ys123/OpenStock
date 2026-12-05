@@ -26,11 +26,14 @@ vi.mock('@/database/models/alert.model', () => ({
 const getQuote = vi.fn();
 vi.mock('@/lib/actions/finnhub.actions', () => ({ getQuote: (...args: unknown[]) => getQuote(...args) }));
 
-// Real SMA math, canned daily closes
+// Real SMA math, canned stored daily closes (market_daily_bars)
 const getDailyCloses = vi.fn();
-vi.mock('@/lib/sma', async (importOriginal) => ({
-    ...(await importOriginal<typeof import('@/lib/sma')>()),
-    getDailyCloses: (...args: unknown[]) => getDailyCloses(...args),
+vi.mock('@/lib/market/daily-bars', () => ({
+    daysAgo: () => '2025-11-30',
+    getDailyBars: async (symbol: string) => {
+        const r = await getDailyCloses(symbol);
+        return r === null ? null : r.closes.map((close: number) => ({ close }));
+    },
 }));
 
 import { createAlert, deleteAlert } from '@/lib/actions/alert.actions';
@@ -143,7 +146,7 @@ describe('createAlert for a moving average', () => {
 
     it('answers with a code the modal can translate when the history is too short', async () => {
         await expect(createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 200 })).resolves.toEqual({ error: 'notEnoughHistory' });
-        getDailyCloses.mockResolvedValue({ closes: [], price: null }); // Yahoo has no data for the symbol
+        getDailyCloses.mockResolvedValue({ closes: [], price: null }); // Tiingo has no data for the symbol
         await expect(createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 20 })).resolves.toEqual({ error: 'notEnoughHistory' });
         expect(create).not.toHaveBeenCalled();
     });
@@ -162,7 +165,7 @@ describe('createAlert for a moving average', () => {
 });
 
 describe('createAlert starts an SMA alert from the checker’s price', () => {
-    // The last 50 closes average 105; Yahoo's cached price says 110 (above)
+    // The last 50 closes average 105; the last stored close is above it too
     const closes = Array.from({ length: 50 }, (_, i) => 80.5 + i);
 
     beforeEach(() => {
@@ -172,14 +175,14 @@ describe('createAlert starts an SMA alert from the checker’s price', () => {
         getDailyCloses.mockResolvedValue({ closes, price: 110 });
     });
 
-    it('takes the side from the Finnhub quote the checker uses, not Yahoo’s older price', async () => {
-        getQuote.mockResolvedValue({ c: 100 }); // below the average, while Yahoo still says above
+    it('takes the side from the Finnhub quote the checker uses, not the last daily close', async () => {
+        getQuote.mockResolvedValue({ c: 100 }); // below the average, while the last close is above
         await createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 50 });
         expect(getQuote).toHaveBeenCalledWith('AAPL');
         expect(create).toHaveBeenCalledWith(expect.objectContaining({ lastSide: 'BELOW' }));
     });
 
-    it('falls back to Yahoo’s price only when Finnhub has none', async () => {
+    it('falls back to the last daily close only when Finnhub has none', async () => {
         getQuote.mockResolvedValue(null);
         await createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 50 });
         expect(create).toHaveBeenCalledWith(expect.objectContaining({ lastSide: 'ABOVE' }));

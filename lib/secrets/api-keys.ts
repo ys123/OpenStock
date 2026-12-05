@@ -8,25 +8,11 @@ import { userSecretModel, type UserSecretProvider } from '@/database/models/user
 import { getSession } from '@/lib/better-auth/auth';
 import { decryptSecret, secretAad } from '@/lib/secrets/crypto';
 import { TIINGO_URL, tiingoError } from '@/lib/tiingo';
-import { getAdanosBaseUrl, SOURCE_CONFIG } from '@/lib/actions/adanos.helpers';
-import { ALPHAI_NEWS_URL } from '@/lib/actions/alphai.helpers';
-import {
-    ALPHA_VANTAGE_URL,
-    BUSINESS_QUANT_URL,
-    TWELVE_DATA_URL,
-    alphaVantageError,
-    businessQuantError,
-    twelveDataError,
-    type ProviderError,
-} from '@/lib/actions/fundamentals.helpers';
+import { ALPHA_VANTAGE_URL, alphaVantageError, type ProviderError } from '@/lib/actions/fundamentals.helpers';
 
 export type ApiKeyProvider = UserSecretProvider;
 
 const ENV_NAMES: Record<ApiKeyProvider, string> = {
-    adanos: 'ADANOS_API_KEY',
-    alphai: 'ALPHAI_API_KEY',
-    twelvedata: 'TWELVE_DATA_API_KEY',
-    businessquant: 'BUSINESS_QUANT_API_KEY',
     alphavantage: 'ALPHA_VANTAGE_API_KEY',
     tiingo: 'TIINGO_API_KEY',
 };
@@ -85,7 +71,7 @@ export type ProbeResult =
 
 const PROBE_TIMEOUT_MS = 5000;
 
-// Twelve Data and Alpha Vantage answer most errors with HTTP 200 and an error body, so the body decides.
+// Alpha Vantage answers most errors with HTTP 200 and an error body, so the body decides.
 function probeFromBody(error: ProviderError | null, status: number): ProbeResult {
     if (!error || error === 'no-data' || error === 'plan') return { result: 'ok', status }; // the key itself was accepted
     if (error === 'invalid') return { result: 'invalid', status };
@@ -93,30 +79,13 @@ function probeFromBody(error: ProviderError | null, status: number): ProbeResult
     return { result: 'unreachable', status };
 }
 
-// One cheap request with the given key (Business Quant counts it against its 300 a day, Tiingo against its 50 an hour). The key goes in a header, except for Alpha Vantage, which only takes it
-// as a query parameter: that URL is built here and in fundamentals.actions.ts only, and never logged.
+// One cheap request with the given key (Tiingo counts it against its 50 an hour). The key goes in a header, except
+// for Alpha Vantage, which only takes it as a query parameter: that URL is built here and in
+// fundamentals.actions.ts only, and never logged.
 export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Promise<ProbeResult> {
     let url: URL;
     let headers: Record<string, string> = {};
-    if (provider === 'adanos') {
-        url = new URL(`${getAdanosBaseUrl()}${SOURCE_CONFIG.reddit.path}`);
-        url.searchParams.set('tickers', 'AAPL');
-        url.searchParams.set('days', '1');
-        headers = { 'X-API-Key': apiKey };
-    } else if (provider === 'alphai') {
-        url = new URL(ALPHAI_NEWS_URL);
-        url.searchParams.set('symbol', 'AAPL');
-        url.searchParams.set('page_size', '1');
-        headers = { Authorization: `Bearer ${apiKey}`, Accept: 'application/json' };
-    } else if (provider === 'twelvedata') {
-        url = new URL(`${TWELVE_DATA_URL}/quote`);
-        url.searchParams.set('symbol', 'AAPL');
-        headers = { Authorization: `apikey ${apiKey}` };
-    } else if (provider === 'businessquant') {
-        url = new URL(`${BUSINESS_QUANT_URL}/stocks/profile`);
-        url.searchParams.set('ticker', 'IBM');
-        headers = { 'X-API-Key': apiKey };
-    } else if (provider === 'tiingo') {
+    if (provider === 'tiingo') {
         // Ticker metadata: one request against the hourly 50, and it checks the token (the /api/test ping doesn't)
         url = new URL(`${TIINGO_URL}/tiingo/daily/spy`);
         headers = { Authorization: `Token ${apiKey}` };
@@ -133,11 +102,6 @@ export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Pro
             signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
         });
         const { status } = response;
-        if (provider === 'businessquant') {
-            const body = await response.json().catch(() => null);
-            const error = businessQuantError(body, status);
-            return error === 'other' && status < 400 ? { result: 'ok', status } : probeFromBody(error, status);
-        }
         if (provider === 'tiingo') {
             const error = tiingoError(status, await response.json().catch(() => null));
             if (error === 'invalid') return { result: 'invalid', status };
@@ -146,12 +110,7 @@ export async function probeApiKey(provider: ApiKeyProvider, apiKey: string): Pro
         }
         if (status === 401 || status === 403) return { result: 'invalid', status };
         if (status === 429) return { result: 'quota', status };
-        if (response.ok && (provider === 'twelvedata' || provider === 'alphavantage')) {
-            const body = await response.json().catch(() => null);
-            return probeFromBody(provider === 'twelvedata' ? twelveDataError(body) : alphaVantageError(body), status);
-        }
-        // 404 is "no data for this ticker" on Adanos: the key itself was accepted
-        if (response.ok || status === 404) return { result: 'ok', status };
+        if (response.ok) return probeFromBody(alphaVantageError(await response.json().catch(() => null)), status);
         return { result: 'unreachable', status };
     } catch {
         return { result: 'unreachable' };

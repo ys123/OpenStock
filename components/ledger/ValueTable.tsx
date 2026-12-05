@@ -1,15 +1,17 @@
 import { getTranslations } from 'next-intl/server';
 import { formatCents } from '@/lib/ledger/money';
 import type { LedgerValue } from '@/lib/ledger/value';
+import type { LedgerPrices } from '@/lib/ledger/prices';
 
 const tone = (n: number | null) => (n === null || n === 0 ? '' : n > 0 ? 'text-up' : 'text-down');
 const signed = (n: number) => `${n > 0 ? '+' : ''}${formatCents(n)}`;
 const pct = (n: number | null) => (n === null ? '' : `${n > 0 ? '+' : ''}${(n * 100).toFixed(2)}%`);
 const money = (n: number | null) => (n === null ? '—' : formatCents(n));
 
-// Holdings with what they are worth now: shares, price, market value, average cost, unrealized gain and the
-// distributions each one has paid after withholding. Totals and the whole account underneath.
-export default async function ValueTable({ value, delayed }: { value: LedgerValue; delayed: string[] }) {
+// Holdings valued at the last complete session's close (Tiingo): shares, close, market value, average cost,
+// unrealized gain and the distributions each one has paid after withholding. Totals and the whole account
+// underneath. Finnhub's live price is only a small "intraday" line under the close.
+export default async function ValueTable({ value, prices }: { value: LedgerValue; prices: Pick<LedgerPrices, 'asOf' | 'intraday' | 'stale'> }) {
     const t = await getTranslations('LedgerPage');
     const v = value.totals;
     const th = 'px-3.5 py-2 font-medium';
@@ -46,7 +48,11 @@ export default async function ValueTable({ value, delayed }: { value: LedgerValu
                                 <td className={`${td} text-end`}>{p.qty}</td>
                                 <td className={`${td} text-end`}>
                                     {p.price === null ? '—' : `$${p.price.toFixed(2)}`}
-                                    {delayed.includes(p.symbol) && <span className="ms-0.5 text-faint" title={t('value.delayedHint')}>*</span>}
+                                    {prices.stale.includes(p.symbol) && <span className="ms-0.5 text-down" title={t('value.staleHint')}>*</span>}
+                                    {prices.asOf[p.symbol] && <div className="text-[12px] text-faint">{t('value.closeOf', { date: prices.asOf[p.symbol].slice(5) })}</div>}
+                                    {p.qty !== 0 && prices.intraday[p.symbol] != null && (
+                                        <div className="text-[12px] text-faint">{t('value.intraday', { price: `$${prices.intraday[p.symbol]!.toFixed(2)}` })}</div>
+                                    )}
                                 </td>
                                 <td className={`${td} text-end`}>{money(p.marketValueCents)}</td>
                                 <td className={`${td} text-end`}>
@@ -89,13 +95,11 @@ export default async function ValueTable({ value, delayed }: { value: LedgerValu
                     </div>
                 ))}
             </dl>
-            {(value.missingPrices.length > 0 || delayed.length > 0) && (
-                <p className="px-3.5 pb-3 text-[12px] text-faint">
-                    {value.missingPrices.length > 0 && t('value.noPrice', { symbols: value.missingPrices.join(', ') })}
-                    {value.missingPrices.length > 0 && delayed.length > 0 && ' '}
-                    {delayed.length > 0 && `* ${t('value.delayedHint')}`}
-                </p>
-            )}
+            <p className="px-3.5 pb-3 text-[12px] text-faint">
+                {t('value.closeNote')}
+                {value.missingPrices.length > 0 && ` ${t('value.noPrice', { symbols: value.missingPrices.join(', ') })}`}
+                {prices.stale.length > 0 && ` * ${t('value.staleHint')}`}
+            </p>
         </div>
     );
 }

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { closesFromChart, getDailyCloses, hasCrossed, isSmaPeriod, sideOf, sma, yahooChartSymbol } from '@/lib/sma';
+import { describe, expect, it } from 'vitest';
+import { hasCrossed, isSmaPeriod, sideOf, sma } from '@/lib/sma';
 
 describe('sma', () => {
     it('averages the last N closes', () => {
@@ -49,58 +49,5 @@ describe('crossing check', () => {
     it('needs a previous side before it can call anything a cross', () => {
         expect(hasCrossed('ABOVE', undefined, 150, 100)).toBe(false);
         expect(hasCrossed('BELOW', null, 50, 100)).toBe(false);
-    });
-});
-
-describe('daily closes from Yahoo', () => {
-    it('maps alert symbols to Yahoo chart symbols', () => {
-        expect(yahooChartSymbol('AAPL')).toBe('AAPL');
-        expect(yahooChartSymbol('brk.b')).toBe('BRK-B');
-        expect(yahooChartSymbol('BINANCE:BTCUSDT')).toBe('BTC-USD');
-        expect(yahooChartSymbol('BINANCE:ETHBTC')).toBeNull();
-        expect(yahooChartSymbol('2222.SR')).toBeNull();
-        expect(yahooChartSymbol('')).toBeNull();
-    });
-
-    it('reads closes oldest first, skipping gaps, with Yahoo’s latest price', () => {
-        const json = { chart: { result: [{ meta: { regularMarketPrice: 12 }, indicators: { quote: [{ close: [10, null, 11, 0, 12.5] }] } }] } };
-        expect(closesFromChart(json)).toEqual({ closes: [10, 11, 12.5], price: 12 });
-    });
-
-    it('falls back to the last close for the price, and to null for an empty chart', () => {
-        expect(closesFromChart({ chart: { result: [{ indicators: { quote: [{ close: [5, 6] }] } }] } })).toEqual({ closes: [5, 6], price: 6 });
-        expect(closesFromChart({ chart: { result: [] } })).toBeNull();
-        expect(closesFromChart(null)).toBeNull();
-    });
-});
-
-describe('getDailyCloses', () => {
-    afterEach(() => vi.restoreAllMocks());
-    const respond = (status: number, body: unknown = {}) => vi.spyOn(global, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status }));
-
-    it('returns the closes from a good response', async () => {
-        respond(200, { chart: { result: [{ meta: { regularMarketPrice: 3 }, indicators: { quote: [{ close: [1, 2, 3] }] } }] } });
-        await expect(getDailyCloses('AAPL')).resolves.toEqual({ closes: [1, 2, 3], price: 3 });
-    });
-
-    it('answers "no history" when Yahoo has no such symbol or no bars', async () => {
-        respond(404);
-        await expect(getDailyCloses('ZZZZQ')).resolves.toEqual({ closes: [], price: null });
-        respond(200, { chart: { result: [] } });
-        await expect(getDailyCloses('ZZZZQ')).resolves.toEqual({ closes: [], price: null });
-    });
-
-    it('answers null (try again) when Yahoo is down or slow', async () => {
-        vi.spyOn(console, 'error').mockImplementation(() => {});
-        respond(503);
-        await expect(getDailyCloses('AAPL')).resolves.toBeNull();
-        vi.spyOn(global, 'fetch').mockRejectedValue(new DOMException('timed out', 'TimeoutError'));
-        await expect(getDailyCloses('AAPL')).resolves.toBeNull();
-    });
-
-    it('never asks Yahoo about a symbol it has no series for', async () => {
-        const fetchSpy = vi.spyOn(global, 'fetch');
-        await expect(getDailyCloses('BINANCE:ETHBTC')).resolves.toEqual({ closes: [], price: null });
-        expect(fetchSpy).not.toHaveBeenCalled();
     });
 });

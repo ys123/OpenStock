@@ -102,7 +102,9 @@ export default function Calculator() {
     const r = ref[sym];
     const fetched = r && r !== 'loading' ? r : null;
     const manual = st.manual[sym];
-    const P = manual ? cents(manual) : fetched?.closeCents ?? 0;
+    // Bars more than one session old: no limit and no quantity, unless the close was typed in by hand (A3)
+    const stale = !manual && !!fetched?.freshness.stale;
+    const P = manual ? cents(manual) : stale ? 0 : fetched?.closeCents ?? 0;
     const mk = fetched?.markup ?? DEFAULT_MARKUP;
     const cap = P > 0 ? capOf(P, mk) : 0;
 
@@ -182,7 +184,9 @@ export default function Calculator() {
                     </div>
                 </div>
                 <div className="flex flex-col gap-2.5" aria-live="polite">
-                    {M > 0 && P > 0 && !me && over == null ? (
+                    {stale ? (
+                        <div className="card p-4 text-[14px] text-down">{t('stale', { date: fetched?.freshness.lastDate ? fmt(fetched.freshness.lastDate) : '—' })}</div>
+                    ) : M > 0 && P > 0 && !me && over == null ? (
                         <div className="card p-4 text-[14px]">{t('skipWeek', { amount: usd(M), k, date: next ? fmt(next) : '' })}{nextBuy ? ` ${t('nextBuy', { date: fmt(nextBuy), amount: usd(plan[nextBuy].amount) })}` : ''}</div>
                     ) : !(C > 0 && P > 0) ? (
                         <div className="card p-4 text-[14px] text-faint">{t('empty', { symbol: sym })}</div>
@@ -236,7 +240,7 @@ export default function Calculator() {
                     <label className="flex flex-col gap-1">
                         <span className="text-faint">{t('atClose')}</span>
                         <input className="num h-10 rounded-md border border-input bg-transparent px-3 text-[16px]" type="number" inputMode="decimal" min={0} step="0.01"
-                            value={manual ?? (fetched ? (fetched.closeCents / 100).toFixed(2) : '')}
+                            value={manual ?? (fetched && !stale ? (fetched.closeCents / 100).toFixed(2) : '')}
                             onChange={(e) => update({ manual: { ...st.manual, [sym]: e.target.value } })} />
                     </label>
                 </div>
@@ -250,7 +254,7 @@ export default function Calculator() {
                 ) : null}
                 <p className="flex flex-wrap items-center gap-2 text-faint" aria-live="polite">
                     {manual ? t('sourceManual', { symbol: sym }) : r === 'loading' ? t('sourceLoading', { symbol: sym }) : fetched
-                        ? t('source', { symbol: sym, date: fmt(fetched.date, { month: 'numeric', day: 'numeric' }), markup: (fetched.markup * 100).toFixed(1), source: { yahoo: 'Yahoo', tiingo: 'Tiingo', twelvedata: 'Twelve Data' }[fetched.source] })
+                        ? t('source', { symbol: sym, date: fmt(fetched.date, { month: 'numeric', day: 'numeric' }), markup: (fetched.markup * 100).toFixed(1), source: 'Tiingo' })
                         : t('sourceFailed', { symbol: sym })}
                     <button type="button" className="btn btn-ghost h-7" onClick={() => { const m = { ...st.manual }; delete m[sym]; update({ manual: m }); load1(sym); }}>
                         <RefreshCw className="size-3.5" /> {t('refresh')}

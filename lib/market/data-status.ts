@@ -1,7 +1,8 @@
 import 'server-only';
 // What the Profile "Broker connection" card shows about market data: for each tracked symbol, the newest stored
 // Tiingo bar and whether it is current; when each source (Tiingo, Finnhub, Alpha Vantage) last answered; and how
-// many Tiingo requests the server made in the last hour and day (acceptance A4). Reading it makes no requests.
+// many Tiingo requests the server made in the last hour and day (acceptance A4), kept across restarts in
+// provider_events (R3). Reading it makes no requests to the sources.
 
 import { connectToDatabase } from '@/database/mongoose';
 import { fillModel } from '@/database/models/ledger.model';
@@ -10,7 +11,7 @@ import { getStoredLatest, getTrackedSymbols } from '@/lib/market/daily-bars';
 import { ETF_BASKET } from '@/lib/etf/basket';
 import { assessFreshness } from '@/lib/market/freshness';
 import { getProviderHealth, type DataProvider, type ProviderHealth } from '@/lib/market/provider-health';
-import { getTiingoUsage } from '@/lib/market/tiingo';
+import { getTiingoUsage, restoreTiingoBudget } from '@/lib/market/tiingo';
 import { envApiKey, readStoredKey } from '@/lib/secrets/api-keys';
 
 export type SymbolDataStatus =
@@ -51,10 +52,12 @@ async function ownSymbols(userId: string): Promise<Set<string>> {
 export async function getMarketDataStatus(userId: string): Promise<MarketDataStatus> {
     const [all, own] = await Promise.all([getTrackedSymbols(), ownSymbols(userId)]);
     const tracked = all.filter((s) => own.has(s) || (ETF_BASKET as readonly string[]).includes(s));
-    const [latest, tiingo, alphavantage] = await Promise.all([
+    const [latest, tiingo, alphavantage, health] = await Promise.all([
         getStoredLatest(tracked),
         keySource(userId, 'tiingo'),
         keySource(userId, 'alphavantage'),
+        getProviderHealth(),
+        restoreTiingoBudget(),
     ]);
     const now = new Date();
     const symbols = tracked.map((symbol): SymbolDataStatus => {
@@ -68,7 +71,7 @@ export async function getMarketDataStatus(userId: string): Promise<MarketDataSta
         checkedAt: now.toISOString(),
         expected: assessFreshness(null, now).expected,
         symbols,
-        health: getProviderHealth(),
+        health,
         tiingoUsage: getTiingoUsage(),
         keys: { tiingo, alphavantage, finnhub },
     };

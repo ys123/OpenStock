@@ -1,0 +1,37 @@
+import { Schema, model, models, type Model } from 'mongoose';
+import { modelOn, type DbHandle } from '@/database/request-connection';
+
+// Market-data source events (R3), so health and the Tiingo request budget survive a container restart. One row per
+// Tiingo request (request: true; the budget counts these), plus success/failure marks for Finnhub and Alpha Vantage
+// at most once a minute each. Rows expire after 30 days.
+export interface IProviderEvent {
+    provider: 'tiingo' | 'finnhub' | 'alphavantage';
+    ok: boolean;
+    error?: string;
+    request: boolean;
+    at: Date;
+}
+
+export const PROVIDER_EVENT_TTL_SECONDS = 30 * 24 * 3600;
+
+const ProviderEventSchema = new Schema<IProviderEvent>(
+    {
+        provider: { type: String, enum: ['tiingo', 'finnhub', 'alphavantage'], required: true },
+        ok: { type: Boolean, required: true },
+        error: { type: String },
+        request: { type: Boolean, default: false },
+        at: { type: Date, required: true },
+    },
+    { collection: 'provider_events', versionKey: false }
+);
+
+ProviderEventSchema.index({ at: 1 }, { expireAfterSeconds: PROVIDER_EVENT_TTL_SECONDS });
+ProviderEventSchema.index({ provider: 1, ok: 1, at: -1 });
+ProviderEventSchema.index({ provider: 1, request: 1, at: -1 });
+
+const compiled: Model<IProviderEvent> =
+    (models?.ProviderEvent as Model<IProviderEvent>) || model<IProviderEvent>('ProviderEvent', ProviderEventSchema);
+
+export function providerEventModel(db: DbHandle): Model<IProviderEvent> {
+    return modelOn(db, 'ProviderEvent', ProviderEventSchema, compiled);
+}

@@ -10,7 +10,7 @@ import PendingEventsCard from '@/components/ledger/PendingEventsCard';
 import { getPendingEvents } from '@/lib/actions/events.actions';
 import { getEntryAudit } from '@/lib/market/entry-audit';
 import { getLedger } from '@/lib/actions/ledger.actions';
-import { ETF_BASKET } from '@/lib/etf/basket';
+import { basketInForce } from '@/lib/market/is-fund';
 import { formatCents } from '@/lib/ledger/money';
 import { getLedgerPrices } from '@/lib/ledger/prices';
 import { valueLedger } from '@/lib/ledger/value';
@@ -82,7 +82,7 @@ export default async function LedgerPage() {
                     <LedgerImport />
                 </Panel>
                 <Panel title={t('statementTitle')}>
-                    <StatementForm symbols={symbols.length ? symbols : [...ETF_BASKET]} />
+                    <StatementForm symbols={symbols.length ? symbols : await basketInForce()} />
                 </Panel>
                 <Panel title={t('manualTitle')} sub={t('manualSub')}>
                     <ManualEntryForm />

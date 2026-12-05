@@ -4,10 +4,10 @@ import WatchlistButton from "@/components/WatchlistButton";
 import CreateAlertModal from "@/components/watchlist/CreateAlertModal";
 import StockLivePrice from "@/components/stocks/StockLivePrice";
 import { isStockInWatchlist } from "@/lib/actions/watchlist.actions";
-import { getCompanyProfile, getLiveQuotes, isUsEtp } from "@/lib/actions/finnhub.actions";
+import { getCompanyProfile, getLiveQuotes } from "@/lib/actions/finnhub.actions";
 import { getEtfProfile } from "@/lib/actions/fundamentals.actions";
 import { formatCompactMoney } from "@/lib/actions/fundamentals.helpers";
-import { ETF_BASKET } from "@/lib/etf/basket";
+import { isFund } from "@/lib/market/is-fund";
 import { formatNumber, formatPrice, formatSymbolForTradingView } from "@/lib/utils";
 import { hasFinnhubQuotes } from "@/lib/markets";
 
@@ -37,7 +37,7 @@ async function UnpricedHeader({ symbol }: { symbol: string }) {
 // Finnhub has no market cap for a fund; its net assets (Alpha Vantage ETF_PROFILE, cached a week and shared with the
 // holdings band below) fill that slot instead. null for a stock, or without a key.
 async function getFundNetAssets(symbol: string): Promise<number | null> {
-    const isEtf = (ETF_BASKET as readonly string[]).includes(symbol) || await isUsEtp(symbol);
+    const isEtf = await isFund(symbol);
     return isEtf ? (await getEtfProfile(symbol))?.netAssets ?? null : null;
 }
 

@@ -17,10 +17,10 @@ import type { BaseRates } from '@/lib/base-rates';
 import type { ExposureView } from '@/lib/market/exposure';
 import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
 import { addDays, currentCycle, cycleOfDate, dayOfWeek, fundingDayFor, holidayOn, isTradingDay, nowInNewYork, shiftMonth, ymd, type Cycle, type FundingSchedule } from '@/lib/nyse-calendar';
-import { ETF_BASKET } from '@/lib/etf/basket';
 import { cn } from '@/lib/utils';
 import { getOrderGuide, getOrderSettings, markOrderPlaced, saveOrderSettings, type OrderGuide } from '@/lib/actions/order-settings.actions';
 import { DEFAULT_ORDER_SETTINGS, hasUserInput, marketOpenAt, sanitizeOrderSettings, SYMBOL_RE, type OrderSettings } from '@/lib/order-settings';
+import { DEFAULT_POLICY, basketOf, defaultSymbol, underweightHint } from '@/lib/policy';
 
 // The weekly order card (requirements §3.6, §9 "下单卡的界面要求"). The first screen is this week's order with
 // Symbol / Quantity / Limit as copy buttons; the only number typed in is this month's amount. Everything else is
@@ -136,21 +136,27 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     }, [st, synced, t]);
     const update = (patch: Partial<Settings>) => { dirty.current = true; setSt((s) => ({ ...s, ...patch })); };
 
-    // The investment policy in force (T11) decides the order type and share mode, and the symbol the card opens on.
-    // A change saved in Profile waits out its cooling-off period; until then the old version keeps applying here.
-    const [policy, setPolicy] = useState<PolicyState | null>(null);
-    useEffect(() => {
-        if (!synced) return;
-        getPolicyState().then((p) => {
-            setPolicy(p);
-            if (p.current) setSt((s) => ({ ...s, sym: p.current!.settings.symbol }));
-        }).catch(() => {});
-    }, [synced]);
+    // The investment policy in force (T11) decides the order type and share mode, and the ETF basket (R7). A change
+    // saved in Profile waits out its cooling-off period; until then the old version keeps applying here.
+    const [policy, setPolicy] = useState<PolicyState | null | undefined>(undefined);
+    useEffect(() => { if (synced) getPolicyState().then(setPolicy).catch(() => setPolicy(null)); }, [synced]);
     const ruled = policy?.current ?? null;
-    // Target weights of the policy in force (R1): the most underweight ETF, as information next to the order
-    const [allocation, setAllocation] = useState<AllocationView | null>(null);
-    useEffect(() => { if (ready) fetchAllocation().then(setAllocation).catch(() => {}); }, [ready]);
-    const under = allocation?.rows.find((r) => r.gap !== null && r.gap > 0) ?? null;
+    const inForce = ruled?.settings ?? DEFAULT_POLICY;
+    const basket = useMemo(() => basketOf(inForce), [inForce]);
+    // Target weights of the policy in force (R1): with several ETFs, the most underweight one
+    const [allocation, setAllocation] = useState<AllocationView | null | undefined>(undefined);
+    useEffect(() => { if (ready) fetchAllocation().then(setAllocation).catch(() => setAllocation(null)); }, [ready]);
+    const under = underweightHint(inForce, allocation?.rows ?? []);
+    // The symbol the card opens on, once both have loaded: with several ETFs and something held, the most
+    // underweight; otherwise the policy's symbol. A symbol picked by hand before then is kept.
+    const picked = useRef(false);
+    const defaulted = useRef(false);
+    useEffect(() => {
+        if (defaulted.current || policy === undefined || allocation === undefined) return;
+        defaulted.current = true;
+        if (picked.current) return;
+        setSt((s) => ({ ...s, sym: defaultSymbol(inForce, allocation?.rows ?? []) }));
+    }, [policy, allocation, inForce]);
     const planType = ruled?.settings.orderType ?? st.plan;
     const shareMode = ruled?.settings.shares ?? st.mode;
     const closed = useMemo(() => new Set(st.closed), [st.closed]);
@@ -194,7 +200,7 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     }, [ready, sym, rates]);
     const rate = rates[sym];
     const [exposures, setExposures] = useState<Record<string, ExposureView | null>>({});
-    const isBasket = (ETF_BASKET as readonly string[]).includes(sym);
+    const isBasket = basket.includes(sym);
     useEffect(() => {
         if (!ready || isBasket || sym in exposures) return;
         let cancelled = false;
@@ -258,7 +264,8 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     const pick = (raw: string) => {
         const s = raw.trim().toUpperCase();
         if (!SYM.test(s)) return toast.error(t('badSymbol'));
-        update({ sym: s, recent: ETF_BASKET.includes(s as never) || st.recent.includes(s) ? st.recent : [s, ...st.recent].slice(0, 4) });
+        picked.current = true;
+        update({ sym: s, recent: basket.includes(s) || st.recent.includes(s) ? st.recent : [s, ...st.recent].slice(0, 4) });
         setSymInput('');
     };
 
@@ -464,8 +471,8 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                     </button>
                 </p>
                 <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={t('whichEtf')}>
-                    {[...ETF_BASKET, ...st.recent].map((s) => (
-                        <button key={s} type="button" role="radio" aria-checked={s === sym} className={cn('btn btn-ghost mono h-8', s === sym && 'is-on')} onClick={() => update({ sym: s })}>{s}</button>
+                    {[...basket, ...st.recent.filter((s) => !basket.includes(s))].map((s) => (
+                        <button key={s} type="button" role="radio" aria-checked={s === sym} className={cn('btn btn-ghost mono h-8', s === sym && 'is-on')} onClick={() => { picked.current = true; update({ sym: s }); }}>{s}</button>
                     ))}
                     <input className="mono h-8 w-24 rounded-md border border-input bg-transparent px-2 uppercase" placeholder={t('symbolPlaceholder')} maxLength={10} value={symInput}
                         onChange={(e) => setSymInput(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); pick(symInput); } }} aria-label={t('anySymbol')} />

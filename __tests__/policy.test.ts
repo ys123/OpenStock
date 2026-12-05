@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_POLICY, allocationVsTargets, effectiveAtFor, equalTargets, policyAt, policyDiff, settingsInForce, validatePolicy, withDefaults, type PolicyVersion } from '@/lib/policy';
+import { DEFAULT_POLICY, allocationVsTargets, effectiveAtFor, policyAt, policyDiff, settingsInForce, validatePolicy, withDefaults, type PolicyVersion } from '@/lib/policy';
 import { exposureOf } from '@/lib/exposure';
 
 const v = (version: number, createdAt: string, effectiveAt: string, patch: Partial<typeof DEFAULT_POLICY> = {}): PolicyVersion => ({
@@ -11,8 +11,9 @@ describe('policy versions', () => {
         expect(validatePolicy(DEFAULT_POLICY, '')).toEqual({ ok: false, error: 'reason' });
         expect(validatePolicy({ ...DEFAULT_POLICY, symbol: 'NVDA' }, 'try a stock')).toEqual({ ok: false, error: 'symbol' });
         expect(validatePolicy({ ...DEFAULT_POLICY, coolingDays: -1 }, 'no wait')).toEqual({ ok: false, error: 'coolingDays' });
-        expect(validatePolicy({ ...DEFAULT_POLICY, symbol: 'jepq', coolingDays: 0 }, '  diversify  ')).toEqual({
-            ok: true, settings: { ...DEFAULT_POLICY, symbol: 'JEPQ', coolingDays: 0 }, reason: 'diversify',
+        const two = [{ symbol: 'QQQI', weight: 5000 }, { symbol: 'VOO', weight: 5000 }];
+        expect(validatePolicy({ ...DEFAULT_POLICY, etfTargets: two, symbol: 'voo', coolingDays: 0 }, '  diversify  ')).toEqual({
+            ok: true, settings: { ...DEFAULT_POLICY, etfTargets: two, symbol: 'VOO', coolingDays: 0 }, reason: 'diversify',
         });
     });
 
@@ -68,14 +69,15 @@ describe('policy settings that change orders (R1)', () => {
     it('reads versions saved before R1 with defaults, without rewriting them (B2)', () => {
         const old = withDefaults({ symbol: 'QQQI', orderType: 'single', shares: 'whole', coolingDays: 7 });
         expect(old.singleStockLimit).toBe(0.15);
-        expect(old.etfTargets).toEqual(equalTargets());
+        expect(old.etfTargets).toEqual([{ symbol: 'QQQI', weight: 10_000 }]);
         expect(old.etfTargets.reduce((s, x) => s + x.weight, 0)).toBe(10_000);
     });
 
-    it('refuses targets that do not add up to 10000 or name an ETF outside the basket (B2)', () => {
+    it('refuses targets that do not add up to 10000, repeat an ETF or are not symbols (B2)', () => {
         const bad = (etfTargets: { symbol: string; weight: number }[]) => validatePolicy({ ...DEFAULT_POLICY, etfTargets }, 'rebalance');
         expect(bad([{ symbol: 'QQQI', weight: 5000 }, { symbol: 'JEPQ', weight: 4000 }])).toEqual({ ok: false, error: 'etfTargets' });
-        expect(bad([{ symbol: 'QQQI', weight: 5000 }, { symbol: 'NVDA', weight: 5000 }])).toEqual({ ok: false, error: 'etfTargets' });
+        expect(bad([{ symbol: 'QQQI', weight: 5000 }, { symbol: 'QQQI', weight: 5000 }])).toEqual({ ok: false, error: 'etfTargets' });
+        expect(bad([{ symbol: 'QQQI', weight: 5000 }, { symbol: 'not a symbol', weight: 5000 }])).toEqual({ ok: false, error: 'etfTargets' });
         expect(bad([{ symbol: 'QQQI', weight: 5000.5 }, { symbol: 'JEPQ', weight: 4999.5 }])).toEqual({ ok: false, error: 'etfTargets' });
         expect(bad([{ symbol: 'QQQI', weight: 6000 }, { symbol: 'JEPQ', weight: 4000 }])).toMatchObject({ ok: true });
         expect(validatePolicy({ ...DEFAULT_POLICY, singleStockLimit: 0.6 }, 'bigger')).toEqual({ ok: false, error: 'singleStockLimit' });
@@ -92,7 +94,7 @@ describe('policy settings that change orders (R1)', () => {
         const before = at('2026-12-10T00:00:00Z');
         expect(before.singleStockLimit).toBe(0.15);
         expect(exposureOf('NVDA', ibkr, { positions: {}, cashCents: 0 }, {}, before.singleStockLimit).overLimit).toBe(true);
-        expect(allocationVsTargets(before.etfTargets, { QQQI: 100 })[0].symbol).not.toBe('QQQI');
+        expect(before.etfTargets).toEqual([{ symbol: 'QQQI', weight: 10_000 }]);
 
         const after = at('2026-12-12T00:00:01Z');
         expect(after.singleStockLimit).toBe(0.25);
@@ -109,7 +111,7 @@ describe('policy settings that change orders (R1)', () => {
         const diff = policyDiff(a, b);
         expect(diff[0]).toEqual({ field: 'singleStockLimit', from: 0.15, to: 0.2 });
         expect(diff[1]).toMatchObject({ field: 'etfTargets' });
-        expect((diff[1] as { changes: unknown[] }).changes).toContainEqual({ symbol: 'QQQI', from: 2000, to: 6000 });
-        expect((diff[1] as { changes: unknown[] }).changes).toContainEqual({ symbol: 'SCHD', from: 2000, to: 0 });
+        expect((diff[1] as { changes: unknown[] }).changes).toContainEqual({ symbol: 'QQQI', from: 10_000, to: 6000 });
+        expect((diff[1] as { changes: unknown[] }).changes).toContainEqual({ symbol: 'JEPQ', from: 0, to: 4000 });
     });
 });

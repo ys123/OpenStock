@@ -4,13 +4,13 @@ import { useState, useTransition, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
-import { proposePolicy, type PolicyState } from '@/lib/actions/policy.actions';
-import { DEFAULT_POLICY, FULL_WEIGHT, MAX_COOLING_DAYS, MAX_SINGLE_STOCK_LIMIT, MIN_SINGLE_STOCK_LIMIT, type PolicySettings } from '@/lib/policy';
-import { ETF_BASKET } from '@/lib/etf/basket';
+import { checkPolicyEtf, proposePolicy, type PolicyState } from '@/lib/actions/policy.actions';
+import { DEFAULT_POLICY, FULL_WEIGHT, MAX_COOLING_DAYS, MAX_ETFS, MAX_SINGLE_STOCK_LIMIT, MIN_SINGLE_STOCK_LIMIT, basketOf, isLegacyPlaceholder, type PolicySettings } from '@/lib/policy';
 import { cn } from '@/lib/utils';
 
 // Investment policy (T11): the plan's settings as numbered versions. A change needs a reason and takes effect after
-// the cooling-off period of the version in force; the old rules apply until then.
+// the cooling-off period of the version in force; the old rules apply until then. The ETF basket is the list of
+// target ETFs (R7): one ETF needs no weights; several need weights that add up to 100%.
 export default function PolicyCard({ state }: { state: PolicyState }) {
     const t = useTranslations('PolicyCard');
     const locale = useLocale();
@@ -24,20 +24,43 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
         limit: +(s.singleStockLimit * 100).toFixed(2),
         targets: s.etfTargets.map((x) => `${x.symbol} ${+(x.weight / 100).toFixed(2)}%`).join(' / '),
     })}`;
-    const weightOf = (symbol: string) => draft.etfTargets.find((x) => x.symbol === symbol)?.weight ?? 0;
+    const basket = basketOf(draft);
+    const single = basket.length === 1;
     const setWeight = (symbol: string, pct: string) => {
         const bps = Math.max(0, Math.min(FULL_WEIGHT, Math.round((Number(pct) || 0) * 100)));
-        const others = draft.etfTargets.filter((x) => x.symbol !== symbol);
-        setDraft({ ...draft, etfTargets: ETF_BASKET.map((s) => (s === symbol ? { symbol, weight: bps } : others.find((x) => x.symbol === s) ?? { symbol: s, weight: 0 })) });
+        setDraft({ ...draft, etfTargets: draft.etfTargets.map((x) => (x.symbol === symbol ? { symbol, weight: bps } : x)) });
+    };
+    const removeEtf = (symbol: string) => {
+        const rest = draft.etfTargets.filter((x) => x.symbol !== symbol);
+        if (!rest.length) return;
+        const etfTargets = rest.length === 1 ? [{ symbol: rest[0].symbol, weight: FULL_WEIGHT }] : rest;
+        setDraft({ ...draft, etfTargets, symbol: draft.symbol === symbol ? rest[0].symbol : draft.symbol });
+    };
+    // A new ETF is checked on the server (US exchange-traded product, daily bars on Tiingo) before it joins the list
+    const [adding, setAdding] = useState('');
+    const [checking, startCheck] = useTransition();
+    const addEtf = () => {
+        const symbol = adding.trim().toUpperCase();
+        if (!symbol || basket.includes(symbol) || basket.length >= MAX_ETFS) return;
+        startCheck(async () => {
+            const res = await checkPolicyEtf(symbol).catch(() => null);
+            if (!res) return void toast.error(t('errors.failed'));
+            if (!res.ok) return void toast.error(t(`errors.${res.error}`, { symbol: res.symbol }));
+            setDraft((d) => ({ ...d, etfTargets: [...d.etfTargets, { symbol: res.symbol, weight: 0 }] }));
+            setAdding('');
+        });
     };
     const weightSum = draft.etfTargets.reduce((sum, x) => sum + x.weight, 0);
+    // A version saved before R7 may hold the old five-ETF placeholder; it is kept as saved, with a one-time hint
+    const legacy = isLegacyPlaceholder(base.etfTargets) && isLegacyPlaceholder(draft.etfTargets);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
         start(async () => {
-            const res = await proposePolicy(draft, reason).catch(() => null);
+            const settings = basket.includes(draft.symbol) ? draft : { ...draft, symbol: basket[0] };
+            const res = await proposePolicy(settings, reason).catch(() => null);
             if (!res) return void toast.error(t('errors.failed'));
-            if (!res.ok) return void toast.error(t(`errors.${res.error}`));
+            if (!res.ok) return void toast.error('symbol' in res ? t(`errors.${res.error}`, { symbol: res.symbol }) : t(`errors.${res.error}`));
             toast.success(Date.parse(res.version.effectiveAt) <= Date.now() ? t('savedNow', { version: res.version.version }) : t('savedLater', { version: res.version.version, date: when(res.version.effectiveAt) }));
             setReason('');
             router.refresh();
@@ -57,7 +80,39 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
                 ))}
             </div>
             <form onSubmit={submit} className="flex flex-col gap-3 border-t border-line pt-3">
-                <div className="flex flex-wrap items-center gap-1.5"><span className="w-28 text-faint">{t('symbol')}</span>{ETF_BASKET.map((s) => pick('symbol', s, s))}</div>
+                {legacy && (
+                    <p className="flex flex-wrap items-center gap-2 rounded-md bg-brand-soft px-3 py-2 text-brand-ink">
+                        {t('legacyHint')}
+                        <button type="button" className="btn btn-ghost h-7" onClick={() => setDraft({ ...draft, symbol: DEFAULT_POLICY.symbol, etfTargets: DEFAULT_POLICY.etfTargets.map((x) => ({ ...x })) })}>{t('legacyApply')}</button>
+                    </p>
+                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="w-28 text-faint">{t('etfTargets')}</span>
+                    {draft.etfTargets.map((x) => (
+                        <span key={x.symbol} className="flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5">
+                            <span className="mono">{x.symbol}</span>
+                            {!single && (
+                                <input type="number" min={0} max={100} step={0.01} aria-label={t('weightOf', { symbol: x.symbol })}
+                                    className="num h-7 w-20 rounded-md border border-input bg-transparent px-2"
+                                    value={+(x.weight / 100).toFixed(2)} onChange={(e) => setWeight(x.symbol, e.target.value)} />
+                            )}
+                            {!single && <span className="text-faint">%</span>}
+                            {!single && (
+                                <button type="button" className="btn btn-ghost h-7 px-1.5" aria-label={t('removeEtf', { symbol: x.symbol })} title={t('removeEtf', { symbol: x.symbol })} onClick={() => removeEtf(x.symbol)}>×</button>
+                            )}
+                        </span>
+                    ))}
+                    {!single && <span className={cn('num', weightSum === FULL_WEIGHT ? 'text-faint' : 'text-down')}>{t('weightSum', { sum: +(weightSum / 100).toFixed(2) })}</span>}
+                </div>
+                {basket.length < MAX_ETFS && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="w-28 text-faint">{t('addEtf')}</span>
+                        <input className="mono h-8 w-24 rounded-md border border-input bg-transparent px-2 uppercase" maxLength={10} placeholder={t('addEtfPlaceholder')}
+                            value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addEtf(); } }} />
+                        <button type="button" className="btn btn-ghost h-8" disabled={checking || !adding.trim()} onClick={addEtf}>{checking ? t('checkingEtf') : t('addEtfButton')}</button>
+                    </div>
+                )}
+                {!single && <div className="flex flex-wrap items-center gap-1.5"><span className="w-28 text-faint">{t('symbol')}</span>{basket.map((s) => pick('symbol', s, s))}</div>}
                 <div className="flex flex-wrap items-center gap-1.5"><span className="w-28 text-faint">{t('orderType')}</span>{pick('orderType', 'single', t('orderTypes.single'))}{pick('orderType', 'ladder', t('orderTypes.ladder'))}</div>
                 <div className="flex flex-wrap items-center gap-1.5"><span className="w-28 text-faint">{t('shares')}</span>{pick('shares', 'whole', t('shareModes.whole'))}{pick('shares', 'frac', t('shareModes.frac'))}</div>
                 <label className="flex flex-wrap items-center gap-1.5">
@@ -71,17 +126,6 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
                         value={+(draft.singleStockLimit * 100).toFixed(2)} onChange={(e) => setDraft({ ...draft, singleStockLimit: (Number(e.target.value) || 0) / 100 })} />
                     <span className="text-faint">%</span>
                 </label>
-                <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="w-28 text-faint">{t('etfTargets')}</span>
-                    {ETF_BASKET.map((s) => (
-                        <label key={s} className="flex items-center gap-1">
-                            <span className="mono">{s}</span>
-                            <input type="number" min={0} max={100} step={0.01} className="num h-8 w-20 rounded-md border border-input bg-transparent px-2"
-                                value={+(weightOf(s) / 100).toFixed(2)} onChange={(e) => setWeight(s, e.target.value)} />
-                        </label>
-                    ))}
-                    <span className={cn('num', weightSum === FULL_WEIGHT ? 'text-faint' : 'text-down')}>{t('weightSum', { sum: +(weightSum / 100).toFixed(2) })}</span>
-                </div>
                 <label className="flex flex-col gap-1">
                     <span className="text-faint">{t('reason')}</span>
                     <textarea required minLength={3} maxLength={1000} rows={2} className="rounded-md border border-input bg-transparent px-3 py-2" value={reason} onChange={(e) => setReason(e.target.value)} />

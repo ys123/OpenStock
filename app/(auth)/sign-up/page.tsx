@@ -3,10 +3,8 @@
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import InputField from "@/components/forms/InputField";
-import ChoiceChips from "@/components/forms/ChoiceChips";
 import PasswordRequirements from "@/components/forms/PasswordRequirements";
-import { INVESTMENT_GOALS, passwordValidation, PREFERRED_INDUSTRIES, RISK_TOLERANCE_OPTIONS } from "@/lib/constants";
-import { CountrySelectField } from "@/components/forms/CountrySelectField";
+import { passwordValidation } from "@/lib/constants";
 import FooterLink from "@/components/forms/FooterLink";
 import { signUpWithEmail } from "@/lib/actions/auth.actions";
 import { useRouter } from "next/navigation";
@@ -19,14 +17,12 @@ import React from "react";
 const SignUp = () => {
     const t = useTranslations('SignUp');
     const tFields = useTranslations('AuthFields');
-    const tPrefs = useTranslations('PreferenceFields');
     const tPassword = useTranslations('Password');
     const tBrand = useTranslations('OpenDevSocietyBranding');
     const router = useRouter()
     const {
         register,
         handleSubmit,
-        control,
         watch,
         formState: { errors, isSubmitting },
     } = useForm<SignUpFormData>({
@@ -34,10 +30,6 @@ const SignUp = () => {
             fullName: '',
             email: '',
             password: '',
-            country: 'IN',
-            investmentGoals: 'Growth',
-            riskTolerance: 'Medium',
-            preferredIndustry: 'Technology'
         },
         mode: 'onBlur'
     },);
@@ -107,22 +99,6 @@ const SignUp = () => {
                     </div>
                 </section>
 
-                <section className="flex flex-col gap-5 border-t border-line pt-6" aria-labelledby="personalize">
-                    <div>
-                        <p id="personalize" className="kicker text-brand-ink">{t('personalize')}</p>
-                        <p className="mt-1 text-[13px] text-faint">{t('personalizeHint')}</p>
-                    </div>
-                    <CountrySelectField
-                        name="country"
-                        label={tPrefs('country')}
-                        control={control}
-                        error={errors.country}
-                        required
-                    />
-                    <ChoiceChips name="investmentGoals" label={tPrefs('investmentGoal')} options={INVESTMENT_GOALS} optionGroup="investmentGoals" control={control} />
-                    <ChoiceChips name="riskTolerance" label={tPrefs('riskTolerance')} options={RISK_TOLERANCE_OPTIONS} optionGroup="riskTolerance" control={control} />
-                    <ChoiceChips name="preferredIndustry" label={tPrefs('preferredIndustry')} options={PREFERRED_INDUSTRIES} optionGroup="industries" control={control} />
-                </section>
 
                 <div className="flex flex-col gap-4">
                     <Button type="submit" disabled={isSubmitting} className="yellow-btn w-full">

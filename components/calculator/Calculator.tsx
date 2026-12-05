@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Copy, RefreshCw } from 'lucide-react';
 import { fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
 import { useLiveQuotes } from '@/hooks/useLiveQuotes';
@@ -109,7 +110,8 @@ function CopyField({ label, value, big }: { label: string; value: string; big?: 
     );
 }
 
-export default function Calculator() {
+// `compact` (Overview, T4): only this week's order, with a link to /plan for the amount, calendar and settings.
+export default function Calculator({ compact = false }: { compact?: boolean }) {
     const t = useTranslations('Calculator');
     const locale = useLocale();
     const [st, setSt] = useState<Settings>(DEFAULTS);
@@ -282,6 +284,12 @@ export default function Calculator() {
                 </div>
             </section>
 
+            {compact ? (
+                <p className="text-[13px] text-faint">
+                    {M > 0 ? t('summary', { amount: usd(M), k, n: cyc?.dates.length ?? 0 }) : t('summaryEmpty')}{' '}
+                    <Link href="/plan" className="underline">{t('openPlan')}</Link>
+                </p>
+            ) : <>
             {/* 2. The one input */}
             <div className="card flex flex-col gap-3 p-4 text-[13px]">
                 <div className="grid grid-cols-2 gap-3">
@@ -397,6 +405,7 @@ export default function Calculator() {
                     {(['rule1', 'rule2', 'rule3', 'rule4', 'rule5'] as const).map((k) => <p key={k}>{t(k)}</p>)}
                 </div>
             </details>
+            </>}
         </div>
     );
 }

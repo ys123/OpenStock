@@ -37,44 +37,6 @@
     "minLength": "يجب ألا تقل كلمة المرور عن ٨ أحرف",
     "pattern": "يجب أن تحتوي كلمة المرور على حرف كبير وحرف صغير ورقم"
   },
-  "Markets": {
-    "names": {
-      "us": "الولايات المتحدة",
-      "in": "الهند",
-      "de": "ألمانيا",
-      "ca": "كندا",
-      "au": "أستراليا",
-      "sa": "السعودية",
-      "crypto": "العملات الرقمية",
-      "fx": "الفوركس",
-      "pl": "بولندا"
-    },
-    "feed": {
-      "live": "مباشرة",
-      "delayed": "متأخر",
-      "endOfDay": "عند الإغلاق"
-    },
-    "groups": {
-      "financial": "الخدمات المالية",
-      "technology": "التقنية",
-      "consumer": "الاستهلاك",
-      "banks": "البنوك",
-      "industry": "الصناعة",
-      "finance": "المالية",
-      "energy": "الطاقة",
-      "growth": "النمو",
-      "resources": "الموارد",
-      "consumerHealth": "الاستهلاك والصحة",
-      "energyMaterials": "الطاقة والمواد",
-      "telecomConsumer": "الاتصالات والاستهلاك",
-      "majors": "العملات الرئيسية",
-      "more": "المزيد",
-      "commodityFX": "عملات السلع",
-      "banksInsurance": "البنوك والتأمين",
-      "energyIndustry": "الطاقة والصناعة",
-      "consumerTech": "الاستهلاك والتقنية"
-    }
-  },
   "WatchlistTable": {
     "headers": {
       "company": "الشركة",
@@ -376,7 +338,8 @@
     "liveFills": "الآن {price} · الحد {limit} · يُنفَّذ بسعر اليوم",
     "liveAbove": "السعر الآن {price} أعلى من الحد {limit} بنسبة {pct}%: قد لا يُنفَّذ. يبقى الحد كما تحدده القواعد.",
     "liveViaTiingo": "مباشر، Tiingo",
-    "liveViaFinnhub": "Finnhub، كل 60 ثانية (بث Tiingo متوقف)"
+    "liveViaFinnhub": "Finnhub، كل 60 ثانية (بث Tiingo متوقف)",
+    "openPlan": "المبلغ والتقويم والإعدادات في صفحة الخطة"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -462,20 +425,21 @@
     "purposeTiingo": "الشموع اليومية والتوزيعات والأسعار الحية (مجانًا: 50 طلبًا في الساعة)"
   },
   "Dashboard": {
-    "title": "السوق",
-    "sub": "{market} · {status, select, open {مفتوح الآن} other {مغلق الآن}} · {feed, select, live {بيانات مباشرة} delayed {بيانات متأخرة} other {بيانات إغلاق اليوم}}",
-    "leadersTitle": "القادة",
-    "leadersSub": "اتجاه ١٢ شهراً حسب المجموعة",
-    "stockHeatmapTitle": "خريطة مؤشر إس آند بي ٥٠٠",
-    "cryptoHeatmapTitle": "خريطة العملات الرقمية",
-    "heatmapSub": "بحجم القيمة السوقية، وبلون حركة اليوم",
-    "quotesTitle": "الأسعار",
-    "quotesSub": "{market} · القادة حسب المجموعة"
-  },
-  "MarketSwitcher": {
-    "label": "السوق",
-    "openNow": "مفتوح الآن",
-    "closedNow": "مغلق الآن"
+    "title": "نظرة عامة",
+    "totalReturnTitle": "العائد الإجمالي",
+    "totalReturnSub": "الحساب كله، بسعر آخر إغلاق، شاملًا التوزيعات",
+    "totalReturnSplit": "السعر {price} · التوزيعات {dist}",
+    "totalReturnEmpty": "لا توجد قيود في الدفتر بعد. استورد سجل Schwab من صفحة الدفتر.",
+    "totalReturnNoPrice": "لا يوجد سعر إغلاق لكل المراكز بعد.",
+    "openLedger": "افتح الدفتر",
+    "nextBuyTitle": "موعد الشراء التالي",
+    "nextBuyToday": "اليوم، قبل الإغلاق",
+    "nextBuyIn": "الشراء {index} من {count} لشهر {month}",
+    "freshnessTitle": "حداثة البيانات",
+    "freshnessSub": "الأشرطة اليومية المخزنة من Tiingo",
+    "freshnessOk": "محدّثة: آخر إغلاق {date}",
+    "freshnessStale": "متأخرة أكثر من جلسة: {symbols}. بطاقة الأمر تخفي السعر المحدد لها.",
+    "freshnessNone": "لا بيانات"
   },
   "DataFreshness": {
     "live": "مباشر · ١٥ ث",

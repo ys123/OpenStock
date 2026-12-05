@@ -37,44 +37,6 @@
     "minLength": "Hasło musi mieć co najmniej 8 znaków",
     "pattern": "Hasło musi zawierać wielką literę, małą literę i cyfrę"
   },
-  "Markets": {
-    "names": {
-      "us": "Stany Zjednoczone",
-      "in": "Indie",
-      "de": "Niemcy",
-      "ca": "Kanada",
-      "au": "Australia",
-      "sa": "Arabia Saudyjska",
-      "crypto": "Kryptowaluty",
-      "fx": "Forex",
-      "pl": "Polska"
-    },
-    "feed": {
-      "live": "Na żywo",
-      "delayed": "Opóźnione",
-      "endOfDay": "Na koniec dnia"
-    },
-    "groups": {
-      "financial": "Finanse",
-      "technology": "Technologia",
-      "consumer": "Konsumpcja",
-      "banks": "Banki",
-      "industry": "Przemysł",
-      "finance": "Finanse",
-      "energy": "Energia",
-      "growth": "Wzrost",
-      "resources": "Surowce",
-      "consumerHealth": "Konsumpcja i zdrowie",
-      "energyMaterials": "Energetyka i surowce",
-      "telecomConsumer": "Telekomunikacja i konsumpcja",
-      "majors": "Główne",
-      "more": "Więcej",
-      "commodityFX": "Waluty surowcowe",
-      "banksInsurance": "Banki i ubezpieczenia",
-      "energyIndustry": "Energetyka i przemysł",
-      "consumerTech": "Konsumpcja i technologie"
-    }
-  },
   "WatchlistTable": {
     "headers": {
       "company": "Firma",
@@ -376,7 +338,8 @@
     "liveFills": "Teraz {price} · limit {limit} · zrealizuje się po obecnej cenie",
     "liveAbove": "Teraz {price} jest o {pct}% powyżej limitu {limit}: może się nie zrealizować. Limit zostaje zgodnie z zasadami.",
     "liveViaTiingo": "na żywo, Tiingo",
-    "liveViaFinnhub": "Finnhub, co 60 s (strumień Tiingo nie działa)"
+    "liveViaFinnhub": "Finnhub, co 60 s (strumień Tiingo nie działa)",
+    "openPlan": "Kwota, kalendarz i ustawienia na stronie planu"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -462,20 +425,21 @@
     "purposeTiingo": "Świece dzienne, dywidendy i ceny na żywo (darmowo: 50 zapytań na godzinę)"
   },
   "Dashboard": {
-    "title": "Rynki",
-    "leadersTitle": "Liderzy",
-    "leadersSub": "12-miesięczny trend według grup",
-    "stockHeatmapTitle": "Mapa cieplna indeksu S&P 500",
-    "cryptoHeatmapTitle": "Mapa cieplna kryptowalut",
-    "heatmapSub": "Wielkość według kapitalizacji, kolor według dzisiejszej zmiany",
-    "quotesTitle": "Notowania",
-    "quotesSub": "Liderzy według grup · {market}",
-    "sub": "{market} · {status, select, open {rynek otwarty} other {rynek zamknięty}} · {feed, select, live {dane na żywo} delayed {dane opóźnione} other {dane na koniec dnia}}"
-  },
-  "MarketSwitcher": {
-    "label": "Rynki",
-    "openNow": "Teraz otwarty",
-    "closedNow": "Teraz zamknięty"
+    "title": "Przegląd",
+    "totalReturnTitle": "Całkowity zwrot",
+    "totalReturnSub": "Całe konto, po ostatnim zamknięciu, z dystrybucjami",
+    "totalReturnSplit": "cena {price} · dystrybucje {dist}",
+    "totalReturnEmpty": "Brak wpisów w rejestrze. Zaimportuj historię Schwab na stronie rejestru.",
+    "totalReturnNoPrice": "Brak jeszcze ceny zamknięcia dla każdej pozycji.",
+    "openLedger": "Otwórz rejestr",
+    "nextBuyTitle": "Następny dzień zakupu",
+    "nextBuyToday": "Dziś, przed zamknięciem",
+    "nextBuyIn": "Zakup {index} z {count} za {month}",
+    "freshnessTitle": "Aktualność danych",
+    "freshnessSub": "Zapisane dzienne notowania Tiingo",
+    "freshnessOk": "Aktualne: ostatnie zamknięcie {date}",
+    "freshnessStale": "Ponad jedną sesję w tyle: {symbols}. Karta zlecenia ukrywa dla nich limit.",
+    "freshnessNone": "brak danych"
   },
   "DataFreshness": {
     "live": "Na żywo · 15 s",

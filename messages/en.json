@@ -37,44 +37,6 @@
     "minLength": "Password must be at least 8 characters",
     "pattern": "Password must include uppercase, lowercase, and a number"
   },
-  "Markets": {
-    "names": {
-      "us": "United States",
-      "in": "India",
-      "de": "Germany",
-      "ca": "Canada",
-      "au": "Australia",
-      "sa": "Saudi Arabia",
-      "crypto": "Crypto",
-      "fx": "Forex",
-      "pl": "Poland"
-    },
-    "feed": {
-      "live": "Live",
-      "delayed": "Delayed",
-      "endOfDay": "End of day"
-    },
-    "groups": {
-      "financial": "Financial",
-      "technology": "Technology",
-      "consumer": "Consumer",
-      "banks": "Banks",
-      "industry": "Industry",
-      "finance": "Finance",
-      "energy": "Energy",
-      "growth": "Growth",
-      "resources": "Resources",
-      "consumerHealth": "Consumer & health",
-      "energyMaterials": "Energy & materials",
-      "telecomConsumer": "Telecom & consumer",
-      "majors": "Majors",
-      "more": "More",
-      "commodityFX": "Commodity FX",
-      "banksInsurance": "Banks & insurance",
-      "energyIndustry": "Energy & industry",
-      "consumerTech": "Consumer & tech"
-    }
-  },
   "WatchlistTable": {
     "headers": {
       "company": "Company",
@@ -376,7 +338,8 @@
     "liveFills": "Now {price} · limit {limit} · fills at today's price",
     "liveAbove": "Now {price} is {pct}% over the limit {limit}: may not fill. The limit stays as the rules set it.",
     "liveViaTiingo": "live, Tiingo",
-    "liveViaFinnhub": "Finnhub, every 60 s (Tiingo stream down)"
+    "liveViaFinnhub": "Finnhub, every 60 s (Tiingo stream down)",
+    "openPlan": "Amount, calendar and settings on the plan page"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -462,20 +425,21 @@
     "purposeTiingo": "Daily bars, dividends and live prices (free: 50 requests an hour)"
   },
   "Dashboard": {
-    "title": "Markets",
-    "sub": "{market} · {status, select, open {open now} other {closed now}} · {feed, select, live {live data} delayed {delayed data} other {end of day data}}",
-    "leadersTitle": "Leaders",
-    "leadersSub": "12-month trend by group",
-    "stockHeatmapTitle": "S&P 500 heatmap",
-    "cryptoHeatmapTitle": "Crypto heatmap",
-    "heatmapSub": "Sized by market cap, coloured by today’s move",
-    "quotesTitle": "Quotes",
-    "quotesSub": "{market} leaders by group"
-  },
-  "MarketSwitcher": {
-    "label": "Markets",
-    "openNow": "Open now",
-    "closedNow": "Closed now"
+    "title": "Overview",
+    "totalReturnTitle": "Total return",
+    "totalReturnSub": "Whole account, at the last close, distributions included",
+    "totalReturnSplit": "price {price} · distributions {dist}",
+    "totalReturnEmpty": "No ledger entries yet. Import Schwab history on the ledger page.",
+    "totalReturnNoPrice": "No closing price yet for every holding.",
+    "openLedger": "Open the ledger",
+    "nextBuyTitle": "Next buy date",
+    "nextBuyToday": "Today, before the close",
+    "nextBuyIn": "Buy {index} of {count} for {month}",
+    "freshnessTitle": "Data freshness",
+    "freshnessSub": "Stored Tiingo daily bars",
+    "freshnessOk": "Up to date: last close {date}",
+    "freshnessStale": "More than one session behind: {symbols}. The order card hides the limit for these.",
+    "freshnessNone": "no data"
   },
   "DataFreshness": {
     "live": "Live · 15s",

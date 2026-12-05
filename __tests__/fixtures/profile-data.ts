@@ -1,0 +1,44 @@
+import { DEFAULT_POLICY } from '@/lib/policy';
+import type { ProfileData } from '@/components/profile/ProfileColumns';
+import type { SymbolDataStatus } from '@/lib/market/data-status';
+
+// A full Profile as the user had it on 2026-12-06 (R16): IBKR connected, 19 tracked symbols with 6 not stored yet,
+// one saved policy version, email + password sign-in.
+const EMPTY = ['IEF', 'QQQ', 'SCHD', 'TLT', 'VGT', 'VOO'];
+const OK = ['AAPL', 'AMZN', 'GOOGL', 'JEPI', 'JEPQ', 'META', 'MSFT', 'NVDA', 'QQQI', 'SPY', 'TSLA', 'VTI', 'XLK'];
+export const symbols: SymbolDataStatus[] = [...OK, ...EMPTY].sort().map((symbol) => EMPTY.includes(symbol)
+    ? { symbol, state: 'empty' }
+    : { symbol, state: 'ok', bars: 85, lastDate: '2026-12-04', lastClose: 52.31, fetchedAt: '2026-12-05T01:00:00Z' });
+
+const at = '2026-12-05T01:00:00.000Z';
+export const profileData: ProfileData = {
+    name: 'Rupert',
+    linked: ['credential'],
+    policy: {
+        versions: [{ version: 1, settings: DEFAULT_POLICY, reason: 'start', createdAt: at, effectiveAt: at }],
+        current: { version: 1, settings: DEFAULT_POLICY, reason: 'start', createdAt: at, effectiveAt: at },
+        pending: [],
+    },
+    funding: { schedule: [], current: 8, next: 8, nextFrom: null },
+    ledger: { lastImportAt: at, reconciled: true },
+    ibkr: {
+        connected: true, unreadable: false, last4: 'ab12', queryId: '1234567', expiresOn: '2027-12-01',
+        token: { state: 'ok', daysLeft: 361 }, lastSyncAt: at, lastSyncOk: true, lastAdded: 3, paused: [], canSave: true,
+    },
+    apiKeys: {
+        providers: [{ provider: 'tiingo', source: 'user', last4: 'wxyz', updatedAt: at }, { provider: 'alphavantage', source: 'user', last4: 'qrst', updatedAt: at }],
+        finnhub: 'server', canSave: true,
+    },
+    marketData: {
+        checkedAt: at, expected: '2026-12-04', symbols,
+        health: {
+            tiingo: { lastSuccessAt: at, lastFailureAt: null, lastError: null },
+            finnhub: { lastSuccessAt: at, lastFailureAt: null, lastError: null },
+            alphavantage: { lastSuccessAt: null, lastFailureAt: null, lastError: null },
+        },
+        tiingoUsage: { hour: 0, day: 13, hourlyBudget: 40, dailyBudget: 200 },
+        keys: { tiingo: 'user', alphavantage: 'user', finnhub: 'server' },
+    },
+    focusMode: false,
+    secEmail: 'me@example.com',
+};

@@ -126,12 +126,14 @@
     "apiKeysTitle": "مفاتيح API",
     "apiKeysSub": "مفاتيح للبطاقات الاختيارية في صفحات الأسهم. تُحفظ مشفّرة ولا تُعرض مرة أخرى.",
     "brokerConnectionTitle": "الاتصال بالوسيط",
-    "brokerConnectionSub": "مصدر بيانات الحساب والأسعار وآخر وقت وصولها",
+    "brokerConnectionSub": "من أين تأتي بيانات الحسابات ومتى وصلت آخر مرة",
     "focusTitle": "وضع التركيز",
     "policyTitle": "سياسة الاستثمار",
     "policySub": "قواعد الخطة الأسبوعية، بإصدارات وفترة تهدئة",
     "secEmailTitle": "بريد التواصل مع SEC",
-    "fundingTitle": "يوم وصول الدخل الشهري"
+    "fundingTitle": "يوم وصول الدخل الشهري",
+    "dataSourcesTitle": "مصادر البيانات",
+    "dataSourcesSub": "من أين تأتي بيانات الأسعار، ومتى استجاب كل مصدر آخر مرة، والشموع اليومية المخزّنة"
   },
   "LedgerPage": {
     "metaTitle": "دفتر الحسابات",
@@ -372,7 +374,6 @@
     "schwabHow": "استيراد CSV من History (لا توجد واجهة برمجية متاحة لدى Schwab)",
     "schwabTraits": "صناديق ETF فقط · أسهم كسرية",
     "neverImported": "لم يُستورد بعد",
-    "marketData": "الشموع اليومية (Tiingo، مخزنة)",
     "marketDataHow": "المملوكة والسلة وقائمة المراقبة (حتى 30) · آخر جلسة مكتملة {date}",
     "lastBar": "{date} · إغلاق {close} · {bars} جلسة",
     "noHistory": "لا توجد شموع مخزنة بعد",
@@ -394,7 +395,9 @@
     "ibkr": "Interactive Brokers",
     "ibkrHow": "Flex Web Service: يُسحب يوميًا الساعة 09:00 بتوقيت سنغافورة؛ لا يُحفظ اسم المستخدم ولا كلمة المرور",
     "ibkrOk": "آخر سحب ناجح",
-    "ibkrFailed": "فشل آخر سحب"
+    "ibkrFailed": "فشل آخر سحب",
+    "barsSummary": "الشموع اليومية {ok}/{total} سليمة",
+    "barsAll": "عرض كل الرموز ({total})"
   },
   "ProfileForm": {
     "nameLabel": "الاسم",

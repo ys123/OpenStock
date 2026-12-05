@@ -126,12 +126,14 @@
     "apiKeysTitle": "API keys",
     "apiKeysSub": "股票页可选卡片用的 key。加密保存，保存后不再显示。",
     "brokerConnectionTitle": "券商连接",
-    "brokerConnectionSub": "账户和价格数据从哪里来、最近一次是什么时候到的",
+    "brokerConnectionSub": "账户数据从哪里来、最近一次是什么时候到的",
     "focusTitle": "专注模式",
     "policyTitle": "投资政策",
     "policySub": "每周计划的规则，带版本和冷静期",
     "secEmailTitle": "SEC 联系邮箱",
-    "fundingTitle": "每月到账日"
+    "fundingTitle": "每月到账日",
+    "dataSourcesTitle": "数据源状态",
+    "dataSourcesSub": "价格数据从哪里来、最近一次响应和存储的日线"
   },
   "LedgerPage": {
     "metaTitle": "账本",
@@ -372,7 +374,6 @@
     "schwabHow": "从 History 导入 CSV（Schwab 没有可用的 API）",
     "schwabTraits": "仅 ETF · 可碎股",
     "neverImported": "还没有导入",
-    "marketData": "日线（Tiingo，已存储）",
     "marketDataHow": "持仓、篮子和自选里的代码（最多 30 个）· 最近完整交易日 {date}",
     "lastBar": "{date} · 收盘 {close} · {bars} 根日线",
     "noHistory": "还没有存储日线",
@@ -394,7 +395,9 @@
     "ibkr": "盈透证券（IBKR）",
     "ibkrHow": "Flex Web Service：每天新加坡时间 09:00 自动拉取；不保存用户名和密码",
     "ibkrOk": "上次拉取成功",
-    "ibkrFailed": "上次拉取失败"
+    "ibkrFailed": "上次拉取失败",
+    "barsSummary": "日线 {ok}/{total} 正常",
+    "barsAll": "查看全部 {total} 个代码"
   },
   "ProfileForm": {
     "nameLabel": "姓名",

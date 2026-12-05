@@ -126,12 +126,14 @@
     "apiKeysTitle": "Klucze API",
     "apiKeysSub": "Klucze do opcjonalnych kart na stronach akcji. Zapisywane w postaci zaszyfrowanej i nigdy więcej nie pokazywane.",
     "brokerConnectionTitle": "Połączenie z brokerem",
-    "brokerConnectionSub": "Skąd pochodzą dane konta i cen i kiedy ostatnio dotarły",
+    "brokerConnectionSub": "Skąd pochodzą dane kont i kiedy ostatnio dotarły",
     "focusTitle": "Tryb skupienia",
     "policyTitle": "Polityka inwestycyjna",
     "policySub": "Zasady planu tygodniowego, wersjonowane, z okresem karencji",
     "secEmailTitle": "E-mail kontaktowy dla SEC",
-    "fundingTitle": "Miesięczny dzień wpływu"
+    "fundingTitle": "Miesięczny dzień wpływu",
+    "dataSourcesTitle": "Źródła danych",
+    "dataSourcesSub": "Skąd pochodzą dane cenowe, kiedy każde źródło ostatnio odpowiedziało i zapisane świece dzienne"
   },
   "LedgerPage": {
     "metaTitle": "Księga",
@@ -372,7 +374,6 @@
     "schwabHow": "Import CSV z History (Schwab nie ma dostępnego API)",
     "schwabTraits": "Tylko ETF · ułamkowe akcje",
     "neverImported": "Jeszcze nie zaimportowano",
-    "marketData": "Świece dzienne (Tiingo, zapisane)",
     "marketDataHow": "Posiadane, koszyk i obserwowane (do 30) · ostatnia pełna sesja {date}",
     "lastBar": "{date} · zamknięcie {close} · {bars} sesji",
     "noHistory": "Brak zapisanych świec",
@@ -394,7 +395,9 @@
     "ibkr": "Interactive Brokers",
     "ibkrHow": "Flex Web Service: pobierane codziennie o 09:00 czasu singapurskiego; bez zapisywania loginu i hasła",
     "ibkrOk": "Ostatnie pobranie OK",
-    "ibkrFailed": "Ostatnie pobranie nieudane"
+    "ibkrFailed": "Ostatnie pobranie nieudane",
+    "barsSummary": "Świece dzienne {ok}/{total} OK",
+    "barsAll": "Pokaż wszystkie symbole ({total})"
   },
   "ProfileForm": {
     "nameLabel": "Imię",

@@ -184,6 +184,37 @@ Every push to `strip-marketing` (or a manual run of the **Docker image (arm64)**
 
 then run `docker compose pull && docker compose up -d`. The prebuilt image runs in cached mode; build it yourself for realtime. If the package is private, run `docker login ghcr.io -u <github-user>` first, with a personal access token that has `read:packages` as the password.
 
+### Backups and restore drill <a name="backups"></a>
+
+`scripts/backup-mongo.sh` dumps the whole MongoDB instance to `/mnt/nvme0n1p1/openstock/backups/<date>.archive.gz` with `mongodump --archive --gzip`. It keeps the newest 30 archives.
+
+- If `/mnt/nvme0n1p1/openstock/schwab-csv/` exists, the original Schwab CSV exports in it are copied into `backups/csv/`.
+- With `BACKUP_REMOTE=user@host:/path` set, the backup folder is also copied there with `rsync`.
+- The script reads the MongoDB root password inside the container, so the password never appears on the command line or in the script.
+
+**What is not backed up.** `.env` and `SECRETS_ENCRYPTION_KEY` are left out. Keep the key safe on its own. The API keys stored in the database are encrypted with it, so without the key a restored database only needs the keys typed in again.
+
+Run it every day at 03:00 router time. Copy both scripts next to `docker-compose.yml`, then add one line to the router's crontab (`crontab -e`, or `/etc/crontabs/root` on OpenWrt):
+
+```sh
+0 3 * * * /mnt/nvme0n1p1/openstock/scripts/backup-mongo.sh >> /mnt/nvme0n1p1/openstock/backups/backup.log 2>&1
+```
+
+On OpenWrt, run `/etc/init.d/cron restart` after editing.
+
+**Restore drill.** Do this after the first backup, then now and then:
+
+```sh
+/mnt/nvme0n1p1/openstock/scripts/backup-mongo.sh
+/mnt/nvme0n1p1/openstock/scripts/restore-check.sh /mnt/nvme0n1p1/openstock/backups/$(date +%F).archive.gz
+```
+
+- **What it does.** `restore-check.sh` runs `mongorestore --archive --gzip --drop` into a scratch database, `openstock_restore`. The live database is never written.
+- **What it checks.** It compares every ledger collection with the live one: the same number of documents, and the same SHA-256 over all of them. It prints `ledger matches` and drops the scratch database. Set `KEEP_RESTORE=1` to keep the scratch database for a look.
+- **A real restore.** Stop the app, then run
+  `docker exec -i openstock-mongodb sh -c 'mongorestore --archive --gzip --drop -u root -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' < backups/<date>.archive.gz`.
+  Start the app again and check the reconciliation card on `/ledger` against your latest Schwab statement.
+
 ### One-click deploys
 
 [![Deploy on RepoCloud](https://d16t0pc4846x52.cloudfront.net/deploylobe.svg)](https://repocloud.io/details/OpenStock/)

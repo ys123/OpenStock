@@ -10,7 +10,8 @@ const SATURDAY = () => new Date('2026-12-05T15:00:00Z');
 const WEDNESDAY_OPEN = () => new Date('2026-12-09T16:00:00Z'); // 11:00 in New York
 
 type Listener = (ev: { data?: string; message?: string }) => void;
-function fakeSocket(script: (ws: FakeWs) => void) {
+type Scripted = { message(body: unknown): void };
+function fakeSocket(script: (ws: Scripted) => void) {
     const sent: string[] = [];
     class FakeWs {
         listeners: Record<string, Listener[]> = {};

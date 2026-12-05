@@ -6,6 +6,7 @@ import { getQuote } from '@/lib/actions/finnhub.actions';
 import { getBaseRates } from '@/lib/market/base-rates';
 import type { BaseRates } from '@/lib/base-rates';
 import { getExposure, type ExposureView } from '@/lib/market/exposure';
+import { getAllocation, type AllocationView } from '@/lib/market/allocation';
 
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
@@ -41,4 +42,10 @@ export async function fetchExposure(symbol: string): Promise<ExposureView | null
     const s = String(symbol ?? '').trim().toUpperCase();
     if (!SYMBOL.test(s)) return null;
     return getExposure(s).catch(() => null);
+}
+
+// The basket against the target weights in force (R1): which ETF is furthest under its target.
+export async function fetchAllocation(): Promise<AllocationView | null> {
+    await requireUserIdForRead();
+    return getAllocation().catch(() => null);
 }

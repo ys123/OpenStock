@@ -5,7 +5,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Copy, RefreshCw } from 'lucide-react';
-import { fetchBaseRates, fetchExposure, fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
+import { fetchAllocation, fetchBaseRates, fetchExposure, fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
+import type { AllocationView } from '@/lib/market/allocation';
 import { getRegretPrompt, recordRegret, type RegretPrompt } from '@/lib/actions/behavior.actions';
 import { getPolicyState, type PolicyState } from '@/lib/actions/policy.actions';
 import { useLiveQuotes } from '@/hooks/useLiveQuotes';
@@ -13,7 +14,6 @@ import { compareLive, FINNHUB_POLL_MS, isRegularHours, shouldPollFinnhub, STREAM
 import type { Reference } from '@/lib/market/reference';
 import type { BaseRates } from '@/lib/base-rates';
 import type { ExposureView } from '@/lib/market/exposure';
-import { SINGLE_STOCK_LIMIT } from '@/lib/exposure';
 import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
 import { addDays, currentCycle, cycleOfDate, dayOfWeek, holidayOn, isTradingDay, nowInNewYork, shiftMonth, ymd, type Cycle } from '@/lib/nyse-calendar';
 import { ETF_BASKET } from '@/lib/etf/basket';
@@ -141,6 +141,10 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
         }).catch(() => {});
     }, [ready]);
     const ruled = policy?.current ?? null;
+    // Target weights of the policy in force (R1): the most underweight ETF, as information next to the order
+    const [allocation, setAllocation] = useState<AllocationView | null>(null);
+    useEffect(() => { if (ready) fetchAllocation().then(setAllocation).catch(() => {}); }, [ready]);
+    const under = allocation?.rows.find((r) => r.gap !== null && r.gap > 0) ?? null;
     const planType = ruled?.settings.orderType ?? st.plan;
     const shareMode = ruled?.settings.shares ?? st.mode;
     const closed = useMemo(() => new Set(st.closed), [st.closed]);
@@ -334,11 +338,16 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                         {t('baseRates', { symbol: sym, years: Math.max(1, Math.round(rate.n / 252)), touch21: `${(rate.touch21 * 100).toFixed(0)}%`, mae21: `${(rate.medianMae21 * 100).toFixed(1)}%` })}
                     </p>
                 )}
+                {under && (
+                    <p className="mt-1 px-1 text-[12px] text-faint num">
+                        {t('underweight', { symbol: under.symbol, target: (under.targetWeight * 100).toFixed(1), current: ((under.currentWeight ?? 0) * 100).toFixed(1) })}
+                    </p>
+                )}
                 {exposure && (
                     <p className={cn('mt-1 px-1 text-[12px] num', exposure.overLimit ? 'text-down' : 'text-faint')}>
                         {t('exposure', {
                             ibkr: exposure.ibkrShare === null ? t('exposureNoIbkr') : `${(exposure.ibkrShare * 100).toFixed(1)}%`,
-                            limit: `${SINGLE_STOCK_LIMIT * 100}%`,
+                            limit: `${+(exposure.limit * 100).toFixed(2)}%`,
                             look: exposure.lookThroughShare === null ? '—' : `${(exposure.lookThroughShare * 100).toFixed(2)}%`,
                         })}
                         {exposure.missingWeights.length > 0 && ` ${t('exposureMissing', { symbols: exposure.missingWeights.join(', ') })}`}

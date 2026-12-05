@@ -6,7 +6,12 @@ import { modelOn, type DbHandle } from '@/database/request-connection';
 export interface IPolicyVersion {
     userId: string;
     version: number;
-    settings: { symbol: string; orderType: 'single' | 'ladder'; shares: 'whole' | 'frac'; coolingDays: number };
+    settings: {
+        symbol: string; orderType: 'single' | 'ladder'; shares: 'whole' | 'frac'; coolingDays: number;
+        // Added in R1; versions saved before have neither, and are read with defaults (lib/policy.ts withDefaults)
+        singleStockLimit?: number;
+        etfTargets?: { symbol: string; weight: number }[];
+    };
     reason: string;
     createdAt: Date;
     effectiveAt: Date;
@@ -21,6 +26,8 @@ const PolicyVersionSchema = new Schema<IPolicyVersion>(
             orderType: { type: String, enum: ['single', 'ladder'], required: true },
             shares: { type: String, enum: ['whole', 'frac'], required: true },
             coolingDays: { type: Number, required: true },
+            singleStockLimit: { type: Number },
+            etfTargets: { type: [{ _id: false, symbol: String, weight: Number }], default: undefined },
         },
         reason: { type: String, required: true },
         createdAt: { type: Date, required: true },

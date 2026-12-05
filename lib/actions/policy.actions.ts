@@ -5,7 +5,7 @@ import { connectToDatabase } from '@/database/mongoose';
 import { policyVersionModel } from '@/database/models/policy-version.model';
 import { behaviorEventModel } from '@/database/models/behavior-event.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
-import { effectiveAtFor, policyAt, samePolicy, validatePolicy, type PolicyError, type PolicySettings, type PolicyVersion } from '@/lib/policy';
+import { effectiveAtFor, policyAt, samePolicy, validatePolicy, withDefaults, type PolicyError, type PolicySettings, type PolicyVersion } from '@/lib/policy';
 
 export type PolicyState = { versions: PolicyVersion[]; current: PolicyVersion | null; pending: PolicyVersion[] };
 
@@ -14,7 +14,7 @@ async function load(userId: string): Promise<PolicyVersion[]> {
     const rows = await policyVersionModel(db).find({ userId }).sort({ version: 1 }).lean();
     return rows.map((r) => ({
         version: r.version,
-        settings: { symbol: r.settings.symbol, orderType: r.settings.orderType, shares: r.settings.shares, coolingDays: r.settings.coolingDays },
+        settings: withDefaults(r.settings),
         reason: r.reason,
         createdAt: new Date(r.createdAt).toISOString(),
         effectiveAt: new Date(r.effectiveAt).toISOString(),

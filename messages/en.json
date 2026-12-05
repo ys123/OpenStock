@@ -126,12 +126,14 @@
     "apiKeysTitle": "API keys",
     "apiKeysSub": "Keys for the optional cards on stock pages. Saved encrypted and never shown again.",
     "brokerConnectionTitle": "Broker connection",
-    "brokerConnectionSub": "Where account and price data come from, and when they last arrived",
+    "brokerConnectionSub": "Where account data comes from, and when it last arrived",
     "focusTitle": "Focus mode",
     "policyTitle": "Investment policy",
     "policySub": "The weekly plan's rules, versioned, with a cooling-off period",
     "secEmailTitle": "SEC contact email",
-    "fundingTitle": "Monthly funding day"
+    "fundingTitle": "Monthly funding day",
+    "dataSourcesTitle": "Data sources",
+    "dataSourcesSub": "Where price data comes from, when each source last answered, and the stored daily bars"
   },
   "LedgerPage": {
     "metaTitle": "Ledger",
@@ -372,7 +374,6 @@
     "schwabHow": "CSV import from History (Schwab has no usable API)",
     "schwabTraits": "ETFs only · fractional shares",
     "neverImported": "Not imported yet",
-    "marketData": "Daily bars (Tiingo, stored)",
     "marketDataHow": "Held, basket and watchlist symbols (up to 30) · last complete session {date}",
     "lastBar": "{date} · close {close} · {bars} bars",
     "noHistory": "No bars stored yet",
@@ -394,7 +395,9 @@
     "ibkr": "Interactive Brokers",
     "ibkrHow": "Flex Web Service: pulled every day at 09:00 Singapore time; no username or password stored",
     "ibkrOk": "Last pull OK",
-    "ibkrFailed": "Last pull failed"
+    "ibkrFailed": "Last pull failed",
+    "barsSummary": "Daily bars {ok}/{total} OK",
+    "barsAll": "Show all {total} symbols"
   },
   "ProfileForm": {
     "nameLabel": "Name",

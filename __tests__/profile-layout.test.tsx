@@ -1,0 +1,85 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { NextIntlClientProvider } from 'next-intl';
+import postcss from 'postcss';
+import tailwind from '@tailwindcss/postcss';
+import { chromium, type Browser } from 'playwright';
+import { profileData } from './fixtures/profile-data';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh() {}, push() {}, replace() {} }), usePathname: () => '/profile' }));
+
+// R16 (B27, B28, B42): Profile's two columns, rendered from the real components with a full set of data and laid out
+// in Chromium with the app's own Tailwind CSS and shell (248px sidebar, padded workspace).
+let browser: Browser;
+let page: string;
+
+beforeAll(async () => {
+    const { default: ProfileColumns } = await import('@/components/profile/ProfileColumns');
+    const messages = JSON.parse(readFileSync(join(process.cwd(), 'messages/zh.json'), 'utf8'));
+    const body = renderToString(
+        <NextIntlClientProvider locale="zh" messages={messages} timeZone="Asia/Singapore">
+            <ProfileColumns data={profileData} />
+        </NextIntlClientProvider>,
+    );
+    const from = join(process.cwd(), 'app/globals.css');
+    const css = (await postcss([tailwind({ base: process.cwd() })]).process(readFileSync(from, 'utf8'), { from })).css;
+    page = `<!doctype html><html lang="zh"><head><meta charset="utf-8"><style>${css}</style></head><body>
+<div class="shell"><div class="min-h-0 max-lg:fixed max-lg:-translate-x-full"><aside class="sidebar"></aside></div>
+<div class="shell-container"><div class="app"><main class="workspace"><div class="workspace-inner">
+<section class="hatch"><div class="card flex items-center gap-4 p-5"><h1 class="text-[22px] font-bold">Rupert</h1></div></section>
+${body}</div></main></div></div></div></body></html>`;
+    browser = await chromium.launch();
+}, 60_000);
+
+afterAll(async () => { await browser?.close(); });
+
+async function measure(width: number) {
+    const p = await browser.newPage({ viewport: { width, height: 900 } });
+    await p.setContent(page);
+    const m = await p.evaluate(() => {
+        const box = (id: string) => document.getElementById(id)!.getBoundingClientRect();
+        const L = box('profile-left');
+        const R = box('profile-right');
+        const scroller = document.querySelector('.workspace') as HTMLElement;
+        return {
+            left: { top: L.top, bottom: L.bottom, x: L.left },
+            right: { top: R.top, bottom: R.bottom, x: R.left },
+            scrollWidth: Math.max(document.documentElement.scrollWidth, scroller.scrollWidth),
+            clientWidth: Math.min(document.documentElement.clientWidth, scroller.clientWidth),
+            openDetails: [...document.querySelectorAll('details')].filter((d) => d.open).length,
+            problems: [...document.querySelectorAll('[data-testid="bars-problems"] [data-symbol]')].map((e) => e.getAttribute('data-symbol')),
+        };
+    });
+    const shots = process.env.PROFILE_SHOTS;
+    if (shots) {
+        mkdirSync(shots, { recursive: true });
+        // let the page grow so the full-page shot holds both columns
+        await p.addStyleTag({ content: '.shell{height:auto;overflow:visible}.shell-container,.app,.workspace{height:auto;overflow:visible}' });
+        await p.screenshot({ path: join(shots, `profile-${width}.png`), fullPage: true });
+        writeFileSync(join(shots, `profile-${width}.json`), JSON.stringify(m, null, 1));
+    }
+    await p.close();
+    return m;
+}
+
+describe('Profile two columns (R16)', () => {
+    it.each([1440, 1280])('at %ipx the two columns end within 400px of each other (B27)', async (w) => {
+        const m = await measure(w);
+        expect(m.right.x).toBeGreaterThan(m.left.x); // side by side
+        expect(Math.abs(m.left.bottom - m.right.bottom)).toBeLessThanOrEqual(400);
+    }, 30_000);
+
+    it('at 375px one column without sideways scroll (B28)', async () => {
+        const m = await measure(375);
+        expect(m.right.top).toBeGreaterThanOrEqual(m.left.bottom);
+        expect(m.scrollWidth).toBeLessThanOrEqual(m.clientWidth);
+    }, 30_000);
+
+    it('opens with the IBKR setup and the per-symbol list folded; problem symbols stay visible (B42)', async () => {
+        const m = await measure(1440);
+        expect(m.openDetails).toBe(0);
+        expect(m.problems).toEqual(['IEF', 'QQQ', 'SCHD', 'TLT', 'VGT', 'VOO']);
+    }, 30_000);
+});

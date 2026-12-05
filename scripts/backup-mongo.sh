@@ -37,7 +37,8 @@ tmp="$out.partial"
 # The password never leaves the container: mongodump reads the root password from the container's own environment.
 log "dumping $MONGO_CONTAINER to $out"
 docker exec "$MONGO_CONTAINER" sh -c \
-    'mongodump --quiet --archive --gzip --username root --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' \
+    'set -- ; [ -n "${MONGO_INITDB_ROOT_PASSWORD:-}" ] && set -- --username "${MONGO_INITDB_ROOT_USERNAME:-root}" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin
+     mongodump --quiet --archive --gzip "$@"' \
     > "$tmp"
 if [ ! -s "$tmp" ]; then
     rm -f "$tmp"

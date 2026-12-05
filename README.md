@@ -214,7 +214,19 @@ read -rs K && docker exec -e TIINGO_API_KEY="$K" openstock node scripts/check-ti
 
 **What is not backed up.** `.env` and `SECRETS_ENCRYPTION_KEY` are left out. Keep the key safe on its own. The API keys stored in the database are encrypted with it, so without the key a restored database only needs the keys typed in again.
 
-Run it every day at 03:00 router time. Copy both scripts next to `docker-compose.yml`, then add one line to the router's crontab (`crontab -e`, or `/etc/crontabs/root` on OpenWrt):
+The router only has the compose folder, not the repository, so download both scripts there first (BusyBox `wget` is enough):
+
+```sh
+cd /mnt/nvme0n1p1/openstock && mkdir -p scripts
+for f in backup-mongo.sh restore-check.sh; do
+  wget -q -O scripts/$f https://raw.githubusercontent.com/ys123/OpenStock/strip-marketing/scripts/$f
+done
+chmod +x scripts/*.sh
+```
+
+Both run on the router with BusyBox `ash`; `mongodump`, `mongorestore` and the shell run inside the MongoDB container. The database name is read from the app container's `MONGODB_URI` (set `DB=` to override), and the legacy `mongo` shell of MongoDB 4.x images works too.
+
+Run it every day at 03:00 router time. Then add one line to the router's crontab (`crontab -e`, or `/etc/crontabs/root` on OpenWrt):
 
 ```sh
 0 3 * * * /mnt/nvme0n1p1/openstock/scripts/backup-mongo.sh >> /mnt/nvme0n1p1/openstock/backups/backup.log 2>&1
@@ -229,7 +241,7 @@ On OpenWrt, run `/etc/init.d/cron restart` after editing.
 /mnt/nvme0n1p1/openstock/scripts/restore-check.sh /mnt/nvme0n1p1/openstock/backups/$(date +%F).archive.gz
 ```
 
-- **What it does.** `restore-check.sh` runs `mongorestore --archive --gzip --drop` into a scratch database, `openstock_restore`. The live database is never written.
+- **What it does.** `restore-check.sh` runs `mongorestore --archive --gzip --drop` into a scratch database, `<db>_restore`. The live database is never written.
 - **What it checks.** It compares every ledger collection with the live one: the same number of documents, and the same SHA-256 over all of them. It prints `ledger matches` and drops the scratch database. Set `KEEP_RESTORE=1` to keep the scratch database for a look.
 - **A real restore.** Stop the app, then run
   `docker exec -i openstock-mongodb sh -c 'mongorestore --archive --gzip --drop -u root -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' < backups/<date>.archive.gz`.

@@ -254,7 +254,7 @@ IBKR's activity comes in through the Flex Web Service: no IB Gateway, and no IBK
 
 Stored daily bars are otherwise only brought up to date when a page reads them, so a symbol that is only on a watchlist (the watchlist shows live prices, not daily bars) was never stored. `POST /api/market/sync-bars` fills every tracked symbol (held, basket, watchlists; at most 30, unchanged) without waiting for a page: symbols with nothing stored first, then the most out of date. One run makes at most 20 Tiingo requests, inside the shared budget (40 an hour, 200 a day); whatever is left waits for the next run. Each symbol's last failure (unknown symbol, no data, 429, network) shows in Profile → Data sources, and every run writes one `provider_events` row (provider `tiingo`, job `sync-bars`).
 
-On the router, with the same `CRON_SECRET`, copy `scripts/sync-bars.sh` next to `scripts/ibkr-sync.sh` (it calls that script) and add a second crontab line at 06:00 Singapore time, after the US close (`0 22 * * *` if the router runs on UTC), then `/etc/init.d/cron restart`:
+On the router, with the same `CRON_SECRET`, copy `scripts/sync-bars.sh` (it stands alone and runs from any directory) and add a second crontab line at 06:00 Singapore time, after the US close (`0 22 * * *` if the router runs on UTC), then `/etc/init.d/cron restart`:
 
 ```sh
 0 6 * * * /mnt/nvme0n1p1/openstock/scripts/sync-bars.sh >> /mnt/nvme0n1p1/openstock/backups/sync-bars.log 2>&1

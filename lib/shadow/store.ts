@@ -3,7 +3,10 @@ import { connectToDatabase } from '@/database/mongoose';
 import { shadowPredictionModel } from '@/database/models/shadow-prediction.model';
 import { getDailyBarsResult } from '@/lib/market/daily-bars';
 import { lastCompleteSession } from '@/lib/market/freshness';
-import { buyDates, FIRST_CYCLE, nowInNewYork, shiftMonth } from '@/lib/nyse-calendar';
+import { nowInNewYork } from '@/lib/nyse-calendar';
+import { DEFAULT_SCHEDULE, shadowBuyDates, type PlanSchedule } from '@/lib/plan-dates';
+import { readPlanSchedule } from '@/lib/plan-schedule';
+import { requireUserIdForRead } from '@/lib/better-auth/auth';
 import { evaluateGate, type GateResult } from '@/lib/shadow/gates';
 import { SHADOW_SIGNALS, SHADOW_SYMBOLS, SHADOW_TESTS, type ShadowSignal } from '@/lib/shadow/signals';
 import { edgeOf, predictWeek, settleWeek, weekStartOf, type LadderLeg } from '@/lib/shadow/simulate';
@@ -18,26 +21,14 @@ export type ShadowProgress = GateResult & {
 
 const BARS_FROM = '2026-08-01'; // enough sessions before the first buy date for the 60-gap markup
 
-// Every buy date from the first cycle up to the next one ahead of today
-function plannedBuyDates(today: string): string[] {
-    const out: string[] = [];
-    let [y, m] = FIRST_CYCLE.split('-').map(Number);
-    const [ty, tm] = today.split('-').map(Number);
-    while (y * 12 + m <= ty * 12 + tm + 1) {
-        out.push(...buyDates(y, m));
-        [y, m] = shiftMonth(y, m, 1);
-    }
-    const upcoming = out.find((d) => d >= today);
-    return out.filter((d) => d < today || d === upcoming);
-}
-
 // Called when /performance is read (no cron): records the prediction for every buy week once the session before it
-// has closed, and settles weeks that have ended. A prediction only ever uses bars from before its buy date, so one
+// has closed, and settles weeks that have ended. The buy dates follow the user's schedule (R15); a week already
+// recorded is never rewritten when the schedule changes later (like R9, nothing is retroactive). A prediction only ever uses bars from before its buy date, so one
 // recorded late still says what the signal would have said in time.
-export async function syncShadow(): Promise<void> {
+export async function syncShadow(schedule: PlanSchedule = DEFAULT_SCHEDULE): Promise<void> {
     const db = await connectToDatabase();
     const Shadow = shadowPredictionModel(db);
-    const dates = plannedBuyDates(nowInNewYork().date);
+    const dates = shadowBuyDates(nowInNewYork().date, schedule);
     for (const symbol of SHADOW_SYMBOLS) {
         const result = await getDailyBarsResult(symbol, BARS_FROM).catch(() => null);
         if (!result) continue;
@@ -67,7 +58,10 @@ export async function syncShadow(): Promise<void> {
 }
 
 export async function getShadowProgress(): Promise<ShadowProgress[]> {
-    try { await syncShadow(); } catch (e) { console.warn('[shadow] sync failed', e instanceof Error ? e.message : e); }
+    try {
+        const schedule = await requireUserIdForRead().then(readPlanSchedule).catch(() => DEFAULT_SCHEDULE);
+        await syncShadow(schedule);
+    } catch (e) { console.warn('[shadow] sync failed', e instanceof Error ? e.message : e); }
     const db = await connectToDatabase();
     const Shadow = shadowPredictionModel(db);
     const out: ShadowProgress[] = [];

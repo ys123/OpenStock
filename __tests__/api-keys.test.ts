@@ -10,6 +10,7 @@ const h = vi.hoisted(() => {
         session: { userId: 'user-a' as string | null },
         model: {
             findOne: (q: { userId: string; provider: string }) => ({ lean: async () => rows.get(id(q)) ?? null }),
+            find: (q: { provider: string }) => ({ sort: () => ({ limit: () => ({ lean: async () => [...rows.values()].filter((r) => r.provider === q.provider).reverse() }) }) }),
             updateOne: async (q: { userId: string; provider: string }, update: { $set?: object; $unset?: Record<string, 1> }) => {
                 const next: Record<string, unknown> = { ...(rows.get(id(q)) ?? { ...q, createdAt: new Date() }), ...update.$set, updatedAt: new Date() };
                 for (const field of Object.keys(update.$unset ?? {})) delete next[field];
@@ -27,7 +28,7 @@ vi.mock('@/lib/better-auth/auth', () => ({
 }));
 
 import { encryptSecret, secretAad } from '@/lib/secrets/crypto';
-import { getApiKey, readStoredKey } from '@/lib/secrets/api-keys';
+import { getApiKey, getBackgroundTiingoKey, readStoredKey } from '@/lib/secrets/api-keys';
 
 const store = (userId: string, provider: 'tiingo' | 'alphavantage', key: string) =>
     h.model.updateOne({ userId, provider }, { $set: { ...encryptSecret(key, secretAad(userId, provider)), keyVersion: 1 } });
@@ -83,5 +84,22 @@ describe('getApiKey', () => {
         expect(warn).toHaveBeenCalled();
         expect(JSON.stringify(warn.mock.calls)).not.toContain('user-a-tiingo-key');
         await expect(readStoredKey('user-a', 'tiingo')).resolves.toMatchObject({ state: 'unreadable' });
+    });
+});
+
+describe('getBackgroundTiingoKey (the router fill, no session)', () => {
+    it('uses the .env key first, else the saved Tiingo key; a visitor without a session still gets only .env', async () => {
+        h.session.userId = null;
+        await store('user-a', 'tiingo', 'user-a-tiingo-key');
+        await expect(getBackgroundTiingoKey()).resolves.toBe('user-a-tiingo-key');
+        await expect(getApiKey('tiingo')).resolves.toBe('');
+        process.env.TIINGO_API_KEY = 'server-tiingo-key';
+        await expect(getBackgroundTiingoKey()).resolves.toBe('server-tiingo-key');
+    });
+
+    it('never hands out an Alpha Vantage key, and is empty with no key anywhere', async () => {
+        h.session.userId = null;
+        await store('user-a', 'alphavantage', 'user-a-av-key');
+        await expect(getBackgroundTiingoKey()).resolves.toBe('');
     });
 });

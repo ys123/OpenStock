@@ -239,7 +239,7 @@ IBKR's activity comes in through the Flex Web Service: no IB Gateway, and no IBK
 2. On the same page, open **Flex Web Service Configuration**, enable it and generate the **Current Token** with the longest validity. If your home IP is fixed, add it to the whitelist. Note the expiry date.
 3. In OpenStock: Profile → Broker connection → IBKR. Enter the token, Query ID and expiry, save with your password, then press **Test connection**.
 
-**On the router.** Put `CRON_SECRET=<openssl rand -hex 24>` in `.env`, recreate the app container, copy `scripts/ibkr-sync.sh` next to the backup script, and add to the crontab. The pull runs at 09:00 Singapore time, after the US close. Check the router's time zone with `date`. If it shows UTC, use `0 1 * * *` instead.
+**On the router.** Put `CRON_SECRET=<openssl rand -hex 24>` in `.env`, recreate the app container (if compose publishes the port on the LAN address only, also add `OPENSTOCK_URL=http://192.168.100.1:3000`; the scripts read it, the app ignores it), copy `scripts/ibkr-sync.sh` next to the backup script, and add to the crontab. The pull runs at 09:00 Singapore time, after the US close. Check the router's time zone with `date`. If it shows UTC, use `0 1 * * *` instead.
 
 ```sh
 0 9 * * * /mnt/nvme0n1p1/openstock/scripts/ibkr-sync.sh >> /mnt/nvme0n1p1/openstock/backups/ibkr-sync.log 2>&1

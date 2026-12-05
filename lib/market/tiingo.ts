@@ -8,7 +8,7 @@ import 'server-only';
 
 import { createHash } from 'node:crypto';
 import type { DailyBar } from '@/lib/market/daily-bars';
-import { getApiKey } from '@/lib/secrets/api-keys';
+import { getApiKey, getBackgroundTiingoKey } from '@/lib/secrets/api-keys';
 import { markFailure, markSuccess, storedRequestTimes } from '@/lib/market/provider-health';
 import {
     TIINGO_URL,
@@ -111,8 +111,8 @@ async function request(apiKey: string, url: string): Promise<Outcome> {
 }
 
 // One cached, de-duplicated GET. Nothing without a key.
-async function get(path: string, params: Record<string, string>, ttlMs: number): Promise<Outcome> {
-    const apiKey = await getApiKey('tiingo');
+async function get(path: string, params: Record<string, string>, ttlMs: number, background = false): Promise<Outcome> {
+    const apiKey = background ? await getBackgroundTiingoKey() : await getApiKey('tiingo');
     if (!apiKey) return { ok: false, error: 'invalid' };
     const url = new URL(`${TIINGO_URL}${path}`);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
@@ -136,10 +136,11 @@ const isoDaysAgo = (days: number, now = new Date()) => new Date(now.getTime() - 
 export type TiingoHistory = { ok: true; bars: DailyBar[] } | { ok: false; error: TiingoError | 'budget' };
 
 // Daily rows from startDate (YYYY-MM-DD) to today, oldest first, uncached: the caller stores them. One request.
-export async function fetchTiingoHistory(symbol: string, startDate: string): Promise<TiingoHistory> {
+// `background`: the cron-authorized fill (R18), which has no session; see getBackgroundTiingoKey.
+export async function fetchTiingoHistory(symbol: string, startDate: string, background = false): Promise<TiingoHistory> {
     const ticker = tiingoTicker(symbol);
     if (!ticker) return { ok: false, error: 'no-data' };
-    const outcome = await get(`/tiingo/daily/${encodeURIComponent(ticker)}/prices`, { startDate }, 0);
+    const outcome = await get(`/tiingo/daily/${encodeURIComponent(ticker)}/prices`, { startDate }, 0, background);
     if (!outcome.ok) return outcome;
     const bars = barsFromTiingo(outcome.body);
     return bars ? { ok: true, bars } : { ok: false, error: 'other' };

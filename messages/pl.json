@@ -938,7 +938,8 @@
     "weightOf": "Waga docelowa {symbol} (%)",
     "legacyHint": "To stara wartość zastępcza (pięć ETF po 20%). Rozważ zmianę na QQQI 100%.",
     "legacyApply": "Zmień na QQQI 100%",
-    "legacyNow": "To zastępuje stary zastępczy podział, więc działa od razu po zapisaniu, bez okresu karencji (to nie była Twoja reguła)."
+    "legacyNow": "To zastępuje stary zastępczy podział, więc działa od razu po zapisaniu, bez okresu karencji (to nie była Twoja reguła).",
+    "legacyMixed": "Oprócz zastąpienia starej wartości zastępczej zmieniasz też inne zasady, więc cała nowa wersja czeka na okres karencji. Aby koszyk działał od razu, najpierw zapisz sam koszyk jako QQQI 100%, potem zmień inne zasady."
   },
   "PendingEvents": {
     "none": "Brak proponowanych zdarzeń. Propozycje pojawiają się tu ze zdaniem, z którego pochodzą; do kalendarza trafiają tylko potwierdzone.",

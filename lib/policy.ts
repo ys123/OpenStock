@@ -54,11 +54,18 @@ const LEGACY_PLACEHOLDER = 'DIVO:2000,JEPI:2000,JEPQ:2000,QQQI:2000,SCHD:2000';
 export const isLegacyPlaceholder = (t: EtfTarget[]) => targetsKey(t) === LEGACY_PLACEHOLDER;
 
 /** R14: true when the version in force at `now` holds the placeholder and `next` replaces it. The placeholder was
- *  never a rule the user set, so replacing it skips the cooling-off period (this once). */
-export function leavesPlaceholder(versions: PolicyVersion[], now: Date, next: Pick<PolicySettings, 'etfTargets'>): boolean {
+ *  never a rule the user set, so replacing it skips the cooling-off period (this once). R25: only when the save
+ *  changes nothing but the basket (`etfTargets`, and `symbol`, which must be in it); a save that also changes the
+ *  order type, shares, cooling-off days or single-stock limit waits out the cooling-off period as a whole. */
+export function leavesPlaceholder(versions: PolicyVersion[], now: Date, next: PolicySettings): boolean {
     const current = policyAt(versions, now).current;
-    return !!current && isLegacyPlaceholder(current.settings.etfTargets) && !isLegacyPlaceholder(next.etfTargets);
+    if (!current || !isLegacyPlaceholder(current.settings.etfTargets) || isLegacyPlaceholder(next.etfTargets)) return false;
+    return basketOnly(current.settings, next);
 }
+
+/** R25: whether `next` differs from `prev` only in the basket (etfTargets / symbol). */
+export const basketOnly = (prev: PolicySettings, next: PolicySettings) =>
+    policyDiff(prev, next).every((c) => c.field === 'etfTargets' || c.field === 'symbol');
 
 /** Fills in fields an older stored version did not have (R1). History is read this way, never rewritten. */
 export function withDefaults(stored: Partial<PolicySettings> & Pick<PolicySettings, 'symbol' | 'orderType' | 'shares' | 'coolingDays'>): PolicySettings {
@@ -196,7 +203,7 @@ export const basketAt = (versions: PolicyVersion[], at: Date): string[] => baske
 
 /** When a change made at `now` takes effect: after the cooling-off period of the policy in force. The very first
  *  version takes effect at once, since there are no old rules to keep. */
-export function effectiveAtFor(versions: PolicyVersion[], now: Date, next?: Pick<PolicySettings, 'etfTargets'>): Date {
+export function effectiveAtFor(versions: PolicyVersion[], now: Date, next?: PolicySettings): Date {
     if (!versions.length) return now;
     if (next && leavesPlaceholder(versions, now, next)) return now;
     const { current } = policyAt(versions, now);

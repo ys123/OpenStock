@@ -64,23 +64,38 @@ export const getApiKey = cache(async (provider: ApiKeyProvider): Promise<string>
 });
 
 /**
- * The Tiingo key for the router's daily-bar fill (R18), which runs with no signed-in user: the usual key (the .env one)
- * first; without one, the most recently saved Tiingo key that still decrypts. Only the cron-authorized fill asks for it,
- * never a request a visitor can make. Daily bars are market data shared by every user, so the
- * key only pays for the request; nothing user-specific is read with it. Never used for anything but Tiingo.
+ * R25: the instance owner, the only account whose saved key a background job may use. The account with the
+ * `OWNER_EMAIL` address from .env; without that setting, the account that signed up first. '' when there is none
+ * (or OWNER_EMAIL names no account: then nobody's key is used, rather than guessing).
+ */
+export async function ownerUserId(): Promise<string> {
+    const db = (await connectToDatabase()).connection.db;
+    if (!db) return '';
+    const email = process.env.OWNER_EMAIL?.trim().toLowerCase();
+    const users = db.collection<{ _id: unknown; id?: string; email?: string; createdAt?: Date }>('user');
+    const row = email
+        ? await users.findOne({ email }, { projection: { _id: 1, id: 1 } })
+        : (await users.find({}, { projection: { _id: 1, id: 1 } }).sort({ createdAt: 1, _id: 1 }).limit(1).toArray())[0];
+    if (!row) return '';
+    return String(row.id ?? row._id);
+}
+
+/**
+ * The Tiingo key for the router's daily-bar fill (R18), which runs with no signed-in user: the .env key first; without
+ * one, the instance owner's saved Tiingo key (R25). Another account's key is never used for a background job, however
+ * recently it was saved. Only the cron-authorized fill asks for it, never a request a visitor can make. Daily bars are
+ * market data shared by every user, so the key only pays for the request. Never used for anything but Tiingo.
  */
 export async function getBackgroundTiingoKey(): Promise<string> {
-    const key = await getApiKey('tiingo');
+    const key = envApiKey('tiingo');
     if (key) return key;
     try {
-        const db = await connectToDatabase();
-        const rows = await userSecretModel(db).find({ provider: 'tiingo' }, { userId: 1 }).sort({ updatedAt: -1 }).limit(5).lean();
-        for (const r of rows) {
-            const stored = await readStoredKey(r.userId, 'tiingo');
-            if (stored.state === 'ok') return stored.key;
-        }
+        const owner = await ownerUserId();
+        if (!owner) return '';
+        const stored = await readStoredKey(owner, 'tiingo');
+        if (stored.state === 'ok') return stored.key;
     } catch {
-        console.warn('[api-keys] could not read a saved Tiingo key for a background call');
+        console.warn('[api-keys] could not read the owner\'s Tiingo key for a background call');
     }
     return '';
 }

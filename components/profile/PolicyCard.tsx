@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { checkPolicyEtf, proposePolicy, type PolicyState } from '@/lib/actions/policy.actions';
-import { DEFAULT_POLICY, FULL_WEIGHT, MAX_COOLING_DAYS, MAX_ETFS, MAX_SINGLE_STOCK_LIMIT, MIN_SINGLE_STOCK_LIMIT, basketOf, isLegacyPlaceholder, type PolicySettings } from '@/lib/policy';
+import { DEFAULT_POLICY, FULL_WEIGHT, MAX_COOLING_DAYS, MAX_ETFS, MAX_SINGLE_STOCK_LIMIT, MIN_SINGLE_STOCK_LIMIT, basketOf, basketOnly, isLegacyPlaceholder, type PolicySettings } from '@/lib/policy';
 import { cn } from '@/lib/utils';
 
 // Investment policy (T11): the plan's settings as numbered versions. A change needs a reason and takes effect after
@@ -55,6 +55,9 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
     const legacy = isLegacyPlaceholder(base.etfTargets) && isLegacyPlaceholder(draft.etfTargets);
     // R14: replacing the placeholder in force takes effect at once (proposePolicy decides; this only says so)
     const currentLegacy = !!state.current && isLegacyPlaceholder(state.current.settings.etfTargets);
+    const replacing = currentLegacy && !isLegacyPlaceholder(draft.etfTargets);
+    // R25: only a basket-only save skips the cooling-off period; with other rules changed too, the whole version waits
+    const replacingAlone = replacing && !!state.current && basketOnly(state.current.settings, draft);
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
@@ -132,7 +135,7 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
                     <span className="text-faint">{t('reason')}</span>
                     <textarea required minLength={3} maxLength={1000} rows={2} className="rounded-md border border-input bg-transparent px-3 py-2" value={reason} onChange={(e) => setReason(e.target.value)} />
                 </label>
-                <p className="text-[12px] text-faint">{currentLegacy && !isLegacyPlaceholder(draft.etfTargets) ? t('legacyNow') : state.versions.length ? t('coolingNote', { days: state.current?.settings.coolingDays ?? DEFAULT_POLICY.coolingDays }) : t('firstNote')}</p>
+                <p className="text-[12px] text-faint">{replacingAlone ? t('legacyNow') : replacing ? t('legacyMixed') : state.versions.length ? t('coolingNote', { days: state.current?.settings.coolingDays ?? DEFAULT_POLICY.coolingDays }) : t('firstNote')}</p>
                 <button type="submit" className="btn btn-primary self-start" disabled={pending || reason.trim().length < 3 || weightSum !== FULL_WEIGHT}>{t('save')}</button>
             </form>
         </div>

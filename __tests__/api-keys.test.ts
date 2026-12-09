@@ -5,8 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => {
     const rows = new Map<string, Record<string, unknown>>();
     const id = (q: { userId: string; provider: string }) => `${q.userId}:${q.provider}`;
+    // better-auth's `user` collection: signed up in this order
+    const users = [
+        { _id: 'user-a', email: 'a@example.com', createdAt: new Date('2026-01-01') },
+        { _id: 'user-b', email: 'b@example.com', createdAt: new Date('2026-02-01') },
+    ];
+    const userCollection = {
+        findOne: async (q: { email: string }) => users.find((u) => u.email === q.email) ?? null,
+        find: () => ({ sort: () => ({ limit: () => ({ toArray: async () => [...users].sort((x, y) => +x.createdAt - +y.createdAt).slice(0, 1) }) }) }),
+    };
     return {
         rows,
+        users,
+        userCollection,
         session: { userId: 'user-a' as string | null },
         model: {
             findOne: (q: { userId: string; provider: string }) => ({ lean: async () => rows.get(id(q)) ?? null }),
@@ -21,7 +32,7 @@ const h = vi.hoisted(() => {
     };
 });
 
-vi.mock('@/database/mongoose', () => ({ connectToDatabase: vi.fn(async () => ({ connection: {} })), isWorkersRuntime: () => false }));
+vi.mock('@/database/mongoose', () => ({ connectToDatabase: vi.fn(async () => ({ connection: { db: { collection: () => h.userCollection } } })), isWorkersRuntime: () => false }));
 vi.mock('@/database/models/user-secret.model', () => ({ USER_SECRET_PROVIDERS: ['tiingo', 'alphavantage'], userSecretModel: () => h.model }));
 vi.mock('@/lib/better-auth/auth', () => ({
     getSession: vi.fn(async () => (h.session.userId ? { user: { id: h.session.userId } } : null)),
@@ -43,6 +54,7 @@ afterEach(() => {
     delete process.env.TIINGO_API_KEY;
     delete process.env.ALPHA_VANTAGE_API_KEY;
     delete process.env.SECRETS_ENCRYPTION_KEY;
+    delete process.env.OWNER_EMAIL;
     vi.restoreAllMocks();
 });
 
@@ -88,13 +100,35 @@ describe('getApiKey', () => {
 });
 
 describe('getBackgroundTiingoKey (the router fill, no session)', () => {
-    it('uses the .env key first, else the saved Tiingo key; a visitor without a session still gets only .env', async () => {
+    it("uses the .env key first, else the owner's saved Tiingo key; a visitor without a session still gets only .env", async () => {
         h.session.userId = null;
         await store('user-a', 'tiingo', 'user-a-tiingo-key');
         await expect(getBackgroundTiingoKey()).resolves.toBe('user-a-tiingo-key');
         await expect(getApiKey('tiingo')).resolves.toBe('');
         process.env.TIINGO_API_KEY = 'server-tiingo-key';
         await expect(getBackgroundTiingoKey()).resolves.toBe('server-tiingo-key');
+    });
+
+    it('two users with keys and no .env key: only the owner (first sign-up) is used, however recent the other (B55)', async () => {
+        h.session.userId = null;
+        await store('user-a', 'tiingo', 'user-a-tiingo-key');
+        await store('user-b', 'tiingo', 'user-b-tiingo-key'); // saved later
+        await expect(getBackgroundTiingoKey()).resolves.toBe('user-a-tiingo-key');
+        // the signed-in session doesn't matter either
+        h.session.userId = 'user-b';
+        await expect(getBackgroundTiingoKey()).resolves.toBe('user-a-tiingo-key');
+    });
+
+    it('OWNER_EMAIL picks the owner; another account never stands in for a missing owner key (B55)', async () => {
+        h.session.userId = null;
+        await store('user-a', 'tiingo', 'user-a-tiingo-key');
+        await store('user-b', 'tiingo', 'user-b-tiingo-key');
+        process.env.OWNER_EMAIL = ' B@Example.com ';
+        await expect(getBackgroundTiingoKey()).resolves.toBe('user-b-tiingo-key');
+        h.rows.delete('user-b:tiingo');
+        await expect(getBackgroundTiingoKey()).resolves.toBe('');
+        process.env.OWNER_EMAIL = 'nobody@example.com';
+        await expect(getBackgroundTiingoKey()).resolves.toBe('');
     });
 
     it('never hands out an Alpha Vantage key, and is empty with no key anywhere', async () => {

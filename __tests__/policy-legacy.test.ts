@@ -35,6 +35,29 @@ describe('legacy placeholder (R14)', () => {
         expect(effectiveAtFor(after, later, { ...DEFAULT_POLICY, etfTargets: equalTargets(['QQQI', 'VOO']) }).toISOString()).toBe('2026-12-14T00:00:00.000Z');
     });
 
+    it('replacing the placeholder and changing the order type in one save: the whole version cools off (B54)', () => {
+        const versions = [v(1, legacy, '2026-11-01T00:00:00Z')];
+        const mixed: PolicySettings[] = [
+            { ...DEFAULT_POLICY, orderType: 'ladder' },
+            { ...DEFAULT_POLICY, shares: 'frac' },
+            { ...DEFAULT_POLICY, coolingDays: 0 },
+            { ...DEFAULT_POLICY, singleStockLimit: 0.1 },
+        ];
+        for (const next of mixed) {
+            expect(leavesPlaceholder(versions, now, next)).toBe(false);
+            expect(effectiveAtFor(versions, now, next).toISOString()).toBe('2026-12-13T12:00:00.000Z');
+        }
+        // basket only, with the symbol moving with it: at once
+        const basket: PolicySettings = { ...legacy, symbol: 'VOO', etfTargets: equalTargets(['QQQI', 'VOO']) };
+        expect(effectiveAtFor(versions, now, basket)).toEqual(now);
+    });
+
+    it('Profile says to change the basket alone first when other rules change too (B54)', () => {
+        const src = readFileSync('components/profile/PolicyCard.tsx', 'utf8');
+        expect(src).toMatch(/replacing \? t\('legacyMixed'\)/);
+        for (const l of ['zh', 'en']) expect(JSON.parse(readFileSync(`messages/${l}.json`, 'utf8')).PolicyCard.legacyMixed).toContain('QQQI 100%');
+    });
+
     it('records legacyPlaceholder on the rule_change event', () => {
         const src = readFileSync('lib/actions/policy.actions.ts', 'utf8');
         expect(src).toMatch(/legacyPlaceholder \? \{ legacyPlaceholder: true \}/);

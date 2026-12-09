@@ -938,7 +938,8 @@
     "weightOf": "Target weight of {symbol} (%)",
     "legacyHint": "This is the old placeholder (five ETFs at 20% each). Consider changing it to QQQI 100%.",
     "legacyApply": "Change to QQQI 100%",
-    "legacyNow": "This replaces the old placeholder, so it takes effect as soon as you save, without a cooling-off period (it was never a rule you set)."
+    "legacyNow": "This replaces the old placeholder, so it takes effect as soon as you save, without a cooling-off period (it was never a rule you set).",
+    "legacyMixed": "Besides replacing the old placeholder, this also changes other rules, so the whole new version waits out the cooling-off period. To have the basket apply at once, first save the basket alone as QQQI 100%, then change the other rules."
   },
   "PendingEvents": {
     "none": "No proposed events. Proposals appear here with the sentence they came from; only the ones you confirm go into the events calendar.",

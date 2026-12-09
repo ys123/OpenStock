@@ -533,10 +533,6 @@
     "symbolInvalid": "Nie możemy wyszukać takiego symbolu.",
     "listFull": "Lista może zawierać maksymalnie {max} symboli."
   },
-  "NewsSources": {
-    "companyNews": "Aktualności firmy",
-    "marketNews": "Wiadomości rynkowe"
-  },
   "Emails": {
     "resetPassword": {
       "subject": "Zresetuj hasło do OpenStock",
@@ -668,19 +664,7 @@
   },
   "StockChart": {
     "title": "Wykres",
-    "sub": "Na żywo z TradingView · zmień przedział czasowy i styl wykresu",
-    "indicatorsButton": "Wskaźniki",
-    "keptNote": "Zapamiętane dla każdego wykresu w tej przeglądarce",
-    "indicators": {
-      "sma": "Średnia krocząca (SMA)",
-      "ema": "Średnia krocząca wykładnicza (EMA)",
-      "bollingerBands": "Wstęgi Bollingera",
-      "vwap": "VWAP",
-      "rsi": "RSI",
-      "macd": "MACD",
-      "stochastic": "Oscylator stochastyczny",
-      "atr": "ATR"
-    }
+    "sub": "TradingView · dzienny, tylko cena"
   },
   "WatchlistButton": {
     "added": "Dodano {symbol} do listy obserwowanych",
@@ -696,9 +680,6 @@
     "addSymbol": "Dodaj symbol",
     "symbolsTitle": "Symbole",
     "symbolsSub": "Kliknij wiersz, żeby zobaczyć wykresy, analizę techniczną i dane finansowe",
-    "newsTitle": "Aktualności",
-    "newsSubWatched": "Najnowsze wiadomości dotyczące symboli, które obserwujesz",
-    "newsSubGeneral": "Ogólne wiadomości rynkowe",
     "alertsTitle": "Alerty",
     "alertsSubActive": "Aktywne: {count} · sprawdzane co 5 minut",
     "alertsSubPaused": "Wstrzymane",
@@ -719,7 +700,8 @@
       "triggered": "Uruchomiony",
       "paused": "Wstrzymany",
       "expired": "Wygasł",
-      "watching": "Aktywny"
+      "watching": "Aktywny",
+      "retired": "Wyłączony"
     },
     "removed": "Usunięto alert: {symbol}",
     "removeFailed": "Nie udało się usunąć alertu",
@@ -753,22 +735,7 @@
     "pausedBody": "W tej wersji nic nie sprawdza cen, więc na razie nie można ustawiać nowych alertów.",
     "close": "Zamknij",
     "created": "Ustawiono alert: {symbol} {condition, select, ABOVE {powyżej} other {poniżej}} {price}",
-    "alreadyMet": "Cena jest już {condition, select, ABOVE {powyżej} other {poniżej}} tego poziomu — alert uruchomi się przy następnym sprawdzeniu",
-    "alertOn": "Alert dla",
-    "typePrice": "Ceny",
-    "typeSma": "Średniej kroczącej",
-    "smaPeriodLabel": "Okres",
-    "smaOption": "SMA {period}",
-    "crossesAbove": "Przebije w górę",
-    "crossesBelow": "Przebije w dół",
-    "smaHint": "Prosta średnia krocząca z dziennych cen zamknięcia. Alert uruchamia się, gdy cena ją przetnie; sprawdzamy co 5 minut, wygasa po 90 dniach.",
-    "createdSma": "Alert ustawiony: {symbol} przebije {condition, select, ABOVE {w górę} other {w dół}} SMA {period} ({price})",
-    "smaNoHistory": "Za mało historii cen dla SMA {period}",
-    "smaHistoryUnavailable": "Nie udało się pobrać historii cen. Spróbuj ponownie za chwilę."
-  },
-  "NewsList": {
-    "emptyTitle": "Brak najnowszych wiadomości",
-    "emptyBody": "W ostatnich dniach nie było wiadomości o tych symbolach."
+    "alreadyMet": "Cena jest już {condition, select, ABOVE {powyżej} other {poniżej}} tego poziomu — alert uruchomi się przy następnym sprawdzeniu"
   },
   "NamedLists": {
     "starred": "Oznaczone gwiazdką",
@@ -1051,5 +1018,11 @@
     "mergedNote": "Brak zlecenia {last}; {d1} obejmuje obie kwoty.",
     "until": "Można zmienić do {time} (otwarcie rynku w USA).",
     "locked": "Rynek otworzył się {last}; nie można już zmienić."
+  },
+  "WhyNote": {
+    "add": "Dlaczego kupić?",
+    "placeholder": "Jedno zdanie: dlaczego chcesz to kupić (bez cen)",
+    "label": "{symbol}: dlaczego kupić",
+    "saveFailed": "Nie udało się zapisać notatki. Spróbuj ponownie."
   }
 }

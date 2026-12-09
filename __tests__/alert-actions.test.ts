@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { alertFires, isRetiredAlert } from '@/lib/alerts';
 
 // Server actions are public endpoints: these tests pin that alerts are always scoped to the
 // signed-in user, never to an id sent by the client. Adapted from #93.
@@ -20,20 +22,6 @@ vi.mock('@/database/models/alert.model', () => ({
         create: (...args: unknown[]) => create(...args),
         countDocuments: (...args: unknown[]) => countDocuments(...args),
     }),
-}));
-
-// The Finnhub quote the checker compares against
-const getQuote = vi.fn();
-vi.mock('@/lib/actions/finnhub.actions', () => ({ getQuote: (...args: unknown[]) => getQuote(...args) }));
-
-// Real SMA math, canned stored daily closes (market_daily_bars)
-const getDailyCloses = vi.fn();
-vi.mock('@/lib/market/daily-bars', () => ({
-    daysAgo: () => '2025-11-30',
-    getDailyBars: async (symbol: string) => {
-        const r = await getDailyCloses(symbol);
-        return r === null ? null : r.closes.map((close: number) => ({ close }));
-    },
 }));
 
 import { createAlert, deleteAlert } from '@/lib/actions/alert.actions';
@@ -113,78 +101,31 @@ describe('createAlert validates untrusted input', () => {
     });
 });
 
-describe('createAlert for a moving average', () => {
-    // 60 closes: the last 50 average 105, and the price (110) sits above that
-    const closes = [...Array.from({ length: 10 }, () => 1), ...Array.from({ length: 50 }, (_, i) => 80.5 + i)];
-
+describe('moving-average alerts are retired (R21, B58)', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         requireUserId.mockResolvedValue('user-123');
         create.mockImplementation(async (doc: unknown) => doc);
-        getDailyCloses.mockResolvedValue({ closes, price: 110 });
-        getQuote.mockResolvedValue({ c: 110 });
     });
 
-    it('stores the period, the current average and the side the price is on now', async () => {
-        await createAlert({ symbol: 'AAPL', condition: 'BELOW', target: 'SMA', smaPeriod: 50 });
-        expect(getDailyCloses).toHaveBeenCalledWith('AAPL');
-        expect(create).toHaveBeenCalledWith({
-            userId: 'user-123', symbol: 'AAPL', condition: 'BELOW', active: true,
-            target: 'SMA', smaPeriod: 50, targetPrice: 105, lastSide: 'ABOVE',
-        });
-    });
-
-    it('ignores a target price sent with an SMA alert', async () => {
-        await createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 50, targetPrice: 1 });
-        expect(create).toHaveBeenCalledWith(expect.objectContaining({ targetPrice: 105 }));
-    });
-
-    it('accepts only the listed periods', async () => {
-        await expect(createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 7 })).rejects.toThrow('Invalid moving average period');
-        expect(getDailyCloses).not.toHaveBeenCalled();
-    });
-
-    it('answers with a code the modal can translate when the history is too short', async () => {
-        await expect(createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 200 })).resolves.toEqual({ error: 'notEnoughHistory' });
-        getDailyCloses.mockResolvedValue({ closes: [], price: null }); // Tiingo has no data for the symbol
-        await expect(createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 20 })).resolves.toEqual({ error: 'notEnoughHistory' });
+    it('refuses a new moving-average alert', async () => {
+        await expect(createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 50 } as never)).rejects.toThrow('Only price alerts');
         expect(create).not.toHaveBeenCalled();
     });
 
-    it('tells an unreachable history apart, so the modal can say to try again', async () => {
-        getDailyCloses.mockResolvedValue(null);
-        await expect(createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 20 })).resolves.toEqual({ error: 'historyUnavailable' });
-        expect(create).not.toHaveBeenCalled();
+    it('an old moving-average alert never fires; a price alert fires at its price', () => {
+        const old = { target: 'SMA' as const, condition: 'ABOVE' as const, targetPrice: 105, active: true };
+        expect(isRetiredAlert(old)).toBe(true);
+        for (const price of [1, 105, 110, 10_000]) expect(alertFires(old, price)).toBe(false);
+        expect(alertFires({ condition: 'ABOVE', targetPrice: 100 }, 100)).toBe(true);
+        expect(alertFires({ target: 'PRICE', condition: 'BELOW', targetPrice: 100 }, 101)).toBe(false);
+        expect(alertFires({ condition: 'BELOW', targetPrice: 100, triggered: true }, 90)).toBe(false);
     });
 
-    it('checks the alert cap before fetching any history', async () => {
-        countDocuments.mockResolvedValueOnce(50);
-        await expect(createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 50 })).rejects.toThrow('up to 50 active alerts');
-        expect(getDailyCloses).not.toHaveBeenCalled();
-    });
-});
-
-describe('createAlert starts an SMA alert from the checker’s price', () => {
-    // The last 50 closes average 105; the last stored close is above it too
-    const closes = Array.from({ length: 50 }, (_, i) => 80.5 + i);
-
-    beforeEach(() => {
-        vi.clearAllMocks();
-        requireUserId.mockResolvedValue('user-123');
-        create.mockImplementation(async (doc: unknown) => doc);
-        getDailyCloses.mockResolvedValue({ closes, price: 110 });
-    });
-
-    it('takes the side from the Finnhub quote the checker uses, not the last daily close', async () => {
-        getQuote.mockResolvedValue({ c: 100 }); // below the average, while the last close is above
-        await createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 50 });
-        expect(getQuote).toHaveBeenCalledWith('AAPL');
-        expect(create).toHaveBeenCalledWith(expect.objectContaining({ lastSide: 'BELOW' }));
-    });
-
-    it('falls back to the last daily close only when Finnhub has none', async () => {
-        getQuote.mockResolvedValue(null);
-        await createAlert({ symbol: 'AAPL', condition: 'ABOVE', target: 'SMA', smaPeriod: 50 });
-        expect(create).toHaveBeenCalledWith(expect.objectContaining({ lastSide: 'ABOVE' }));
+    it('the modal offers a price only, and the list marks old ones retired', () => {
+        const modal = readFileSync('components/watchlist/CreateAlertModal.tsx', 'utf8');
+        expect(modal).not.toMatch(/SMA|smaPeriod|typeSma/);
+        expect(readFileSync('components/watchlist/AlertsPanel.tsx', 'utf8')).toMatch(/isRetiredAlert\(alert\)/);
+        expect(JSON.parse(readFileSync('messages/zh.json', 'utf8')).AlertsPanel.status.retired).toBe('已停用');
     });
 });

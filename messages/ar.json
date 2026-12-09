@@ -533,10 +533,6 @@
     "symbolInvalid": "هذا ليس رمزًا يمكننا البحث عنه.",
     "listFull": "تتسع القائمة لـ {max} رمزًا كحد أقصى."
   },
-  "NewsSources": {
-    "companyNews": "أخبار الشركة",
-    "marketNews": "أخبار السوق"
-  },
   "Emails": {
     "resetPassword": {
       "subject": "أعد تعيين كلمة مرور OpenStock",
@@ -668,19 +664,7 @@
   },
   "StockChart": {
     "title": "الشارت",
-    "sub": "مباشر من TradingView · غيّر الفترة والنمط من داخل الشارت",
-    "indicatorsButton": "المؤشرات",
-    "keptNote": "تُحفظ على كل شارت في هذا المتصفح",
-    "indicators": {
-      "sma": "المتوسط المتحرك (SMA)",
-      "ema": "المتوسط الأسّي (EMA)",
-      "bollingerBands": "نطاقات بولنجر",
-      "vwap": "VWAP",
-      "rsi": "RSI",
-      "macd": "MACD",
-      "stochastic": "ستوكاستيك",
-      "atr": "ATR"
-    }
+    "sub": "TradingView · يومي، السعر فقط"
   },
   "WatchlistButton": {
     "added": "أُضيف {symbol} إلى قائمة المتابعة",
@@ -697,9 +681,6 @@
     "addSymbol": "أضف رمز",
     "symbolsTitle": "رمز",
     "symbolsSub": "اضغط الصف للشارت والتحليل والمالية",
-    "newsTitle": "الأخبار",
-    "newsSubWatched": "آخر أخبار رموزك",
-    "newsSubGeneral": "أخبار السوق العامة",
     "alertsTitle": "التنبيهات",
     "alertsSubActive": "{count} نشط · يُفحص كل ٥ دقائق",
     "alertsSubPaused": "متوقفة مؤقتًا",
@@ -719,7 +700,8 @@
       "triggered": "تحقق",
       "paused": "متوقف",
       "expired": "منتهي",
-      "watching": "المتابعة"
+      "watching": "المتابعة",
+      "retired": "متوقف"
     },
     "removed": "أُزيل تنبيه \"{symbol}\"",
     "removeFailed": "تعذر حذف التنبيه",
@@ -753,22 +735,7 @@
     "setAlert": "فعّل تنبيه",
     "pausedTitle": "تنبيهات الأسعار متوقفة مؤقتًا",
     "pausedBody": "لا شيء يتحقق من الأسعار في هذا الإصدار، لذا لا يمكن إعداد تنبيهات جديدة حاليًا.",
-    "close": "إغلاق",
-    "alertOn": "التنبيه على",
-    "typePrice": "السعر",
-    "typeSma": "المتوسط المتحرك",
-    "smaPeriodLabel": "الفترة",
-    "smaOption": "SMA {period}",
-    "crossesAbove": "يقطع صعودًا",
-    "crossesBelow": "يقطع هبوطًا",
-    "smaHint": "متوسط متحرك بسيط لأسعار الإغلاق اليومية. يُرسل التنبيه عندما يقطعه السعر؛ نتحقق كل ٥ دقائق، وينتهي بعد ٩٠ يومًا.",
-    "createdSma": "تم ضبط التنبيه: {symbol} يقطع SMA {period} {condition, select, ABOVE {صعودًا} other {هبوطًا}} (⁦{price}⁩)",
-    "smaNoHistory": "لا يوجد سجل أسعار كافٍ لحساب SMA {period}",
-    "smaHistoryUnavailable": "تعذّر تحميل سجل الأسعار. حاول مرة أخرى بعد قليل."
-  },
-  "NewsList": {
-    "emptyTitle": "لا أخبار حديثة",
-    "emptyBody": "لا يوجد شيء منشور في الأيام الأخيرة لهذه الرموز."
+    "close": "إغلاق"
   },
   "NamedLists": {
     "starred": "المميّزة",
@@ -1051,5 +1018,11 @@
     "mergedNote": "لا أمر يوم {last}؛ يوم {d1} يشمل المبلغين.",
     "until": "يمكن التغيير حتى {time} (افتتاح السوق الأمريكية).",
     "locked": "افتُتح السوق يوم {last}؛ لم يعد التغيير ممكنًا."
+  },
+  "WhyNote": {
+    "add": "لماذا تريد شراءه؟",
+    "placeholder": "سطر واحد: لماذا تريد شراءه (بدون أسعار)",
+    "label": "{symbol}: لماذا تريد شراءه",
+    "saveFailed": "تعذّر حفظ الملاحظة. حاول مرة أخرى."
   }
 }

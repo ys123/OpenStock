@@ -533,10 +533,6 @@
     "symbolInvalid": "这不是可以查询的代码。",
     "listFull": "一个列表最多 {max} 个代码。"
   },
-  "NewsSources": {
-    "companyNews": "公司新闻",
-    "marketNews": "市场新闻"
-  },
   "Emails": {
     "resetPassword": {
       "subject": "重置你的 Openstock 密码",
@@ -668,19 +664,7 @@
   },
   "StockChart": {
     "title": "图表",
-    "sub": "TradingView 实时 · 在图表里切换周期和样式",
-    "indicatorsButton": "指标",
-    "keptNote": "在这个浏览器的所有图表上保留",
-    "indicators": {
-      "sma": "移动平均（SMA）",
-      "ema": "指数移动平均（EMA）",
-      "bollingerBands": "布林带",
-      "vwap": "VWAP",
-      "rsi": "RSI",
-      "macd": "MACD",
-      "stochastic": "随机指标",
-      "atr": "ATR"
-    }
+    "sub": "TradingView · 日线，只显示价格"
   },
   "WatchlistButton": {
     "added": "{symbol} 已加入自选",
@@ -697,9 +681,6 @@
     "addSymbol": "添加代码",
     "symbolsTitle": "代码",
     "symbolsSub": "点一行查看图表、技术指标和财务",
-    "newsTitle": "新闻",
-    "newsSubWatched": "你关注的代码的最新报道",
-    "newsSubGeneral": "市场综合新闻",
     "alertsTitle": "提醒",
     "alertsSubActive": "{count} 个生效中 · 每 5 分钟检查",
     "alertsSubPaused": "已暂停",
@@ -719,7 +700,8 @@
       "triggered": "已触发",
       "paused": "已暂停",
       "expired": "已过期",
-      "watching": "监控中"
+      "watching": "监控中",
+      "retired": "已停用"
     },
     "removed": "{symbol} 的提醒已删除",
     "removeFailed": "无法删除提醒",
@@ -753,22 +735,7 @@
     "setAlert": "设提醒",
     "pausedTitle": "价格提醒已暂停",
     "pausedBody": "这个版本不检查价格，暂时不能设置新提醒。",
-    "close": "关闭",
-    "alertOn": "提醒对象",
-    "typePrice": "价格",
-    "typeSma": "移动平均",
-    "smaPeriodLabel": "周期",
-    "smaOption": "SMA {period}",
-    "crossesAbove": "向上穿过",
-    "crossesBelow": "向下穿过",
-    "smaHint": "日收盘价的简单移动平均。价格穿过它时触发；每 5 分钟检查一次，90 天后过期。",
-    "createdSma": "提醒已设置：{symbol} {condition, select, ABOVE {向上} other {向下}}穿过 SMA {period}（{price}）",
-    "smaNoHistory": "价格历史不够计算 SMA {period}",
-    "smaHistoryUnavailable": "无法加载价格历史，请稍后重试。"
-  },
-  "NewsList": {
-    "emptyTitle": "暂无新闻",
-    "emptyBody": "这些代码最近几天没有新报道。"
+    "close": "关闭"
   },
   "NamedLists": {
     "starred": "星标",
@@ -1051,5 +1018,11 @@
     "mergedNote": "{last} 不下单，{d1} 下两笔之和。",
     "until": "可以改到 {time}（美股开盘）。",
     "locked": "{last} 已开盘，不能再改。"
+  },
+  "WhyNote": {
+    "add": "为什么想买？",
+    "placeholder": "一句话：为什么想买它（不写价格）",
+    "label": "{symbol}：为什么想买",
+    "saveFailed": "备注没存上，请重试"
   }
 }

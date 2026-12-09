@@ -8,6 +8,7 @@ import { DividendYieldCell, NextExDateCell } from "./DividendCells";
 import type { DividendSnapshot } from "@/lib/dividends";
 import CreateAlertModal from "./CreateAlertModal";
 import AddToListMenu from "./AddToListMenu";
+import WhyNote from "./WhyNote";
 import WatchlistButton from "@/components/WatchlistButton";
 import ChangePill from "@/components/ChangePill";
 import PriceFlash from "@/components/PriceFlash";
@@ -20,7 +21,7 @@ import type { getWatchlistData } from "@/lib/actions/finnhub.actions";
 type Row = Awaited<ReturnType<typeof getWatchlistData>>[number];
 const SUGGESTIONS = ['AAPL', 'NVDA', 'MSFT', 'TSLA', 'AMZN'];
 
-export default function WatchlistTable({ initialRows, lists = [], dividends = {} }: { initialRows: Row[]; lists?: { id: string; name: string }[]; dividends?: Record<string, DividendSnapshot> }) {
+export default function WatchlistTable({ initialRows, lists = [], dividends = {}, notes }: { initialRows: Row[]; lists?: { id: string; name: string }[]; dividends?: Record<string, DividendSnapshot>; notes?: Record<string, string> }) {
     const t = useTranslations('WatchlistTableRow');
     const th = useTranslations('WatchlistTable.headers');
     const tw = useTranslations('WatchlistTable');
@@ -87,6 +88,8 @@ export default function WatchlistTable({ initialRows, lists = [], dividends = {}
                                         <span className="mono block truncate text-[12px] text-faint">{row.symbol}</span>
                                     </span>
                                 </Link>
+                                {/* R21: only on the starred list, where the note is stored */}
+                                {notes && <WhyNote symbol={row.symbol} initial={notes[row.symbol]} />}
                             </td>
                             <td className="is-num font-semibold text-foreground">
                                 <PriceFlash value={row.price} className="px-1">{row.price ? formatPrice(row.price, row.currency) : '—'}</PriceFlash>

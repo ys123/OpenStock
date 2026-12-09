@@ -6,9 +6,6 @@ import { revalidatePath } from 'next/cache';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { hasFinnhubQuotes } from '@/lib/markets';
 import { alertsEnabled } from '@/lib/market-data';
-import { isSmaPeriod, sideOf, sma } from '@/lib/sma';
-import { daysAgo, getDailyBars } from '@/lib/market/daily-bars';
-import { getQuote } from '@/lib/actions/finnhub.actions';
 
 // A ticker (AAPL, BRK.B) or a Binance pair. Anything else, including markup, is rejected:
 // the symbol is shown back in the app.
@@ -20,11 +17,8 @@ const MAX_ACTIVE_ALERTS = 50;
 // Create a new alert. Server actions take untrusted input, so only validated fields are stored.
 export async function createAlert(params: {
     symbol: string;
-    targetPrice?: number;
+    targetPrice: number;
     condition: 'ABOVE' | 'BELOW';
-    // A fixed price (the default), or a cross of the simple moving average of the last smaPeriod daily closes
-    target?: 'PRICE' | 'SMA';
-    smaPeriod?: number;
 }) {
     const userId = await requireUserId();
     if (!alertsEnabled) throw new Error('Price alert checks are turned off');
@@ -36,9 +30,10 @@ export async function createAlert(params: {
     if (!CONDITIONS.includes(condition)) throw new Error('Invalid condition');
     // A checker would price symbols through Finnhub, whose free plan covers US stocks and crypto
     if (!hasFinnhubQuotes(symbol)) throw new Error('Alerts are available for US stocks and crypto');
-    const isSma = params.target === 'SMA';
-    if (!isSma && (!Number.isFinite(targetPrice) || targetPrice <= 0)) throw new Error('Target price must be a positive number');
-    if (isSma && !isSmaPeriod(params.smaPeriod)) throw new Error('Invalid moving average period');
+    // R21: a price is the only kind; a moving-average request from an old page is refused, not quietly changed
+    const kind = (params as { target?: unknown }).target;
+    if (kind !== undefined && kind !== 'PRICE') throw new Error('Only price alerts can be set');
+    if (!Number.isFinite(targetPrice) || targetPrice <= 0) throw new Error('Target price must be a positive number');
 
     const db = await connectToDatabase();
     const Alert = alertModel(db);
@@ -46,25 +41,9 @@ export async function createAlert(params: {
         throw new Error(`You can have up to ${MAX_ACTIVE_ALERTS} active alerts`);
     }
 
-    // An SMA alert starts from the average and the side the price is on now, so it fires on the next cross
-    // rather than at once when the price is already past the line. Codes, not thrown messages: production hides
-    // server-action errors, and the modal translates these.
-    let smaFields = {};
-    if (isSma) {
-        // A year of stored Tiingo closes covers SMA 200 (about 250 trading days)
-        const [bars, quote] = await Promise.all([getDailyBars(symbol, daysAgo(370)), getQuote(symbol)]);
-        if (!bars) return { error: 'historyUnavailable' as const };
-        const average = sma(bars.map((b) => b.close), params.smaPeriod!);
-        if (average === null) return { error: 'notEnoughHistory' as const };
-        // The side comes from the same Finnhub quote the checker compares, so the two can't disagree about which
-        // side the price starts on; the last daily close only when Finnhub has none
-        const price = quote?.c && quote.c > 0 ? quote.c : bars.at(-1)?.close ?? null;
-        smaFields = { target: 'SMA', smaPeriod: params.smaPeriod, targetPrice: average, lastSide: price ? sideOf(price, average) ?? undefined : undefined };
-    }
-
     try {
         // expiresAt and triggered come from the schema defaults, never from the caller
-        const newAlert = await Alert.create({ userId, symbol, targetPrice, condition, active: true, ...smaFields });
+        const newAlert = await Alert.create({ userId, symbol, targetPrice, condition, active: true });
         revalidatePath('/watchlist');
         return JSON.parse(JSON.stringify(newAlert));
     } catch (error) {

@@ -137,9 +137,14 @@ describe('the range is not a forecast (B83)', () => {
 describe('no outside chart (B80, B84, B85)', () => {
     it('no TradingView embed is left: only the library attribution', () => {
         const hits = execSync('grep -rni "tradingview" app components lib hooks scripts messages middleware.ts || true', { encoding: 'utf8' }).trim().split('\n').filter(Boolean);
-        // the library credit, and the screenshot script's check that no page asks tradingview.com for anything
-        expect(hits.every((h) => h.startsWith('components/chart/PriceChart.tsx') || h.startsWith('scripts/e2e-screens.ts'))).toBe(true);
-        expect(readFileSync('components/chart/PriceChart.tsx', 'utf8')).toContain('attributionLogo: true');
+        // the library credit (Profile), and the screenshot script's check that no page asks tradingview.com for anything
+        expect(hits.every((h) => h.startsWith('components/chart/PriceChart.tsx') || h.startsWith('scripts/e2e-screens.ts') || h.startsWith('app/(root)/profile/page.tsx'))).toBe(true);
+        // no logo on the chart (user's request); the NOTICE and the link sit at the bottom of Profile instead
+        expect(readFileSync('components/chart/PriceChart.tsx', 'utf8')).toContain('attributionLogo: false');
+        const profile = readFileSync('app/(root)/profile/page.tsx', 'utf8');
+        expect(profile).toContain('href="https://www.tradingview.com/"');
+        expect(profile).toContain('TradingView Lightweight Charts™');
+        expect(profile).toContain('Copyright (с) 2025 TradingView, Inc.');
         expect(readFileSync('THIRD_PARTY_NOTICES', 'utf8')).toContain('TradingView Lightweight Charts');
     });
     it('a symbol without bars gets the empty state, not an outside chart', () => {

@@ -8,7 +8,8 @@ import {
 import type { ChartSpec, LineKind, MarkerKind, PriceLineSpec } from '@/lib/chart/spec';
 
 // R28/R30: the one chart component. It draws a ChartSpec (lib/chart/spec.ts) with lightweight-charts (Apache-2.0,
-// by TradingView, credited with the library's attribution logo on the chart and in THIRD_PARTY_NOTICES). Everything
+// by TradingView; no logo on the chart at the user's request: the NOTICE and a link to tradingview.com are at the
+// bottom of Profile, as the library's licence allows, and in THIRD_PARTY_NOTICES). Everything
 // runs in this page's own code: no script or iframe from another site. No volume, indicators or drawing tools.
 
 // The app's dark theme as hex (the canvas doesn't read CSS variables)
@@ -58,7 +59,7 @@ export default function PriceChart({ spec, height, locale, details, intraday = f
         const fmtPrice = (v: number) => (pct ? `${v > 0 ? '+' : ''}${v.toFixed(1)}%` : v >= 1000 ? v.toFixed(0) : v.toFixed(2));
         const chart = createChart(el, {
             autoSize: true,
-            layout: { background: { type: ColorType.Solid, color: C.bg }, textColor: C.text, attributionLogo: true, fontSize: 11 },
+            layout: { background: { type: ColorType.Solid, color: C.bg }, textColor: C.text, attributionLogo: false, fontSize: 11 },
             grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
             rightPriceScale: { borderColor: C.border, mode: spec.logScale && !pct ? PriceScaleMode.Logarithmic : PriceScaleMode.Normal },
             timeScale: { borderColor: C.border, timeVisible: intraday, secondsVisible: false },

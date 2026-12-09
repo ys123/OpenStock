@@ -82,38 +82,49 @@ export async function proposeStockPlan(symbol: string, input: StockPlanInput, re
     return { ok: false, error: res.error === 'stockPlans' ? 'invalid' : 'failed' };
 }
 
-/** Saves a reason card as a new version; earlier versions stay. A condition that mentions a price is refused. */
-export async function saveReasonCard(symbol: string, card: { why: string; invalidators: string[]; checklist: string[] }): Promise<{ ok: true; version: number } | { ok: false; error: ReasonError | 'invalid' | 'rateLimited' }> {
+/** Saves a reason card as a new version; earlier versions stay. A condition that mentions a price is refused. A fund
+ *  gets none: the stock side (and the /ledger stock audit group) is for single stocks only. */
+export async function saveReasonCard(symbol: string, card: { why: string; invalidators: string[]; checklist: string[] }): Promise<{ ok: true; version: number } | { ok: false; error: ReasonError | 'invalid' | 'notStock' | 'rateLimited' }> {
     const userId = await requireUserId();
     const s = clean(symbol);
     if (!SYMBOL.test(s)) return { ok: false, error: 'invalid' };
     const checked = validateReason(card);
     if (!checked.ok) return { ok: false, error: checked.error };
     if (await isRateLimited(`reason-card:${userId}`, 20, 600)) return { ok: false, error: 'rateLimited' };
+    if (await isUsEtp(s).catch(() => false)) return { ok: false, error: 'notStock' };
     const db = await connectToDatabase();
     const Decision = decisionModel(db);
-    const last = await Decision.findOne({ userId, symbol: s }, { version: 1 }).sort({ version: -1 }).lean();
-    const version = (last?.version ?? 0) + 1;
-    try {
-        await Decision.create({ userId, symbol: s, version, ...checked.card, createdAt: new Date() });
-    } catch (e) {
-        if ((e as { code?: number })?.code === 11000) return { ok: false, error: 'invalid' }; // a save at the same moment won
-        throw e;
+    // Two saves at once take the same next number; the unique index keeps the first, and the second takes the next
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const last = await Decision.findOne({ userId, symbol: s }, { version: 1 }).sort({ version: -1 }).lean();
+        const version = (last?.version ?? 0) + 1;
+        try {
+            await Decision.create({ userId, symbol: s, version, ...checked.card, createdAt: new Date() });
+        } catch (e) {
+            if ((e as { code?: number })?.code === 11000) continue;
+            throw e;
+        }
+        for (const p of [...PATHS, `/stocks/${s}`]) revalidatePath(p);
+        return { ok: true, version };
     }
-    for (const p of [...PATHS, `/stocks/${s}`]) revalidatePath(p);
-    return { ok: true, version };
+    return { ok: false, error: 'invalid' };
 }
 
-/** The review card's answer: the reason still holds, or it no longer does. Recorded only; nothing is sold or suggested. */
+/** The review card's answer: the reason still holds, or it no longer does. Recorded only; nothing is sold or suggested.
+ *  `drawdown` comes from the page, so it is only kept as a number between −100% and 0; the stock must be one on the
+ *  user's stock side, and answers are rate limited like the other writes here. */
 export async function answerStockReview(symbol: string, verdict: 'holds' | 'broken', drawdown: number): Promise<{ ok: boolean }> {
     const userId = await requireUserId();
     const s = clean(symbol);
     if (!SYMBOL.test(s) || (verdict !== 'holds' && verdict !== 'broken')) return { ok: false };
+    if (await isRateLimited(`stock-review:${userId}`, 20, 600)) return { ok: false };
+    if (!(await readStockSymbols(userId)).includes(s)) return { ok: false };
+    const dd = typeof drawdown === 'number' && Number.isFinite(drawdown) ? Math.round(Math.min(0, Math.max(-1, drawdown)) * 10_000) / 10_000 : null;
     const db = await connectToDatabase();
     const last = await decisionModel(db).findOne({ userId, symbol: s }, { version: 1 }).sort({ version: -1 }).lean();
     await behaviorEventModel(db).create({
         userId, type: 'stock_review', at: new Date(), date: nowInNewYork().date,
-        data: { symbol: s, verdict, decisionVersion: last?.version ?? null, drawdown: Number.isFinite(drawdown) ? Math.round(drawdown * 10_000) / 10_000 : null },
+        data: { symbol: s, verdict, decisionVersion: last?.version ?? null, drawdown: dd },
     });
     revalidatePath('/dashboard');
     revalidatePath('/performance');

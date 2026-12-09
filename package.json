@@ -28,7 +28,7 @@
     "date-fns": "^4.1.0",
     "dotenv": "^17.2.3",
     "lucide-react": "^0.544.0",
-    "mongodb": "^6.20.0",
+    "mongodb": "^6.22.0",
     "mongoose": "^8.19.0",
     "next": "^15.5.29",
     "next-intl": "^4.14.9",
@@ -79,6 +79,9 @@
     "@typescript-eslint/typescript-estree": "^8.72.3",
     "@typescript-eslint/utils": "^8.72.3",
     "@typescript-eslint/type-utils": "^8.72.3",
-    "@typescript-eslint/eslint-plugin": "^8.72.3"
+    "@typescript-eslint/eslint-plugin": "^8.72.3",
+    "mongoose": {
+      "mongodb": "$mongodb"
+    }
   }
 }

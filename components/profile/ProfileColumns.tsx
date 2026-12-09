@@ -10,6 +10,7 @@ import FocusModeCard from '@/components/profile/FocusModeCard';
 import PolicyCard from '@/components/profile/PolicyCard';
 import SecEmailCard from '@/components/profile/SecEmailCard';
 import FundingDayCard from '@/components/profile/FundingDayCard';
+import WithholdingCard from '@/components/profile/WithholdingCard';
 import type { ComponentProps } from 'react';
 import type { MarketDataStatus } from '@/lib/market/data-status';
 import type { IbkrStatus } from '@/lib/actions/ibkr.actions';
@@ -21,6 +22,7 @@ export type ProfileData = {
     linked: string[]; // sign-in methods
     policy: PolicyState;
     funding: FundingState;
+    withholding: number;
     ledger: LedgerSummary;
     ibkr: IbkrStatus;
     apiKeys: ComponentProps<typeof ApiKeysCard>['status'];
@@ -30,7 +32,7 @@ export type ProfileData = {
 };
 
 // Profile's two independent columns (R11, R16), one under the other on narrow screens. Left: the plan and the brokers
-// (policy → funding day → broker connection → API keys). Right: the account and system status (details → focus
+// (policy → funding day and withholding rate → broker connection → API keys). Right: the account and system status (details → focus
 // mode → SEC contact email → data sources → sign-in methods → password). Each column stacks its own cards, so a tall
 // card never leaves a gap beside a short one.
 export default function ProfileColumns({ data }: { data: ProfileData }) {
@@ -44,6 +46,7 @@ export default function ProfileColumns({ data }: { data: ProfileData }) {
                 </Panel>
                 <Panel id="funding-day" title={t('fundingTitle')}>
                     <FundingDayCard state={data.funding} />
+                    <WithholdingCard initial={data.withholding} />
                 </Panel>
                 <Panel id="broker-connection" title={t('brokerConnectionTitle')} sub={t('brokerConnectionSub')}>
                     <BrokerConnectionCard ledger={data.ledger} ibkr={data.ibkr} />

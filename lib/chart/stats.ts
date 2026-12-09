@@ -2,7 +2,7 @@
 // a year, the deepest fall from a high (with its dates), annualized volatility and the trailing 12 months' after-tax
 // distributions as a share of the last price. Pure; everything comes from the R27 series (lib/chart/series.ts).
 
-import type { ChartPoint, DividendMarker } from '@/lib/chart/series';
+import type { ChartPoint, DividendMarker, SplitMarker } from '@/lib/chart/series';
 import { addDays } from '@/lib/nyse-calendar';
 
 export const TRADING_DAYS = 252;
@@ -48,14 +48,17 @@ export function volatility(values: readonly number[]): number | null {
  * volatility on the after-tax total-return line; the distribution rate from cash amounts paid in the 12 months to the
  * window's end, after withholding `w`.
  */
-export function periodStats(symbol: string, window: readonly ChartPoint[], dividends: readonly DividendMarker[], w: number): PeriodStats | null {
+export function periodStats(symbol: string, window: readonly ChartPoint[], dividends: readonly DividendMarker[], w: number, splits: readonly SplitMarker[] = []): PeriodStats | null {
     if (window.length < 2) return null;
     const a = window[0];
     const b = window[window.length - 1];
     const totalReturn = b.trPost / a.trPost - 1;
     const years = (Date.parse(b.date) - Date.parse(a.date)) / (365.25 * 86_400_000);
     const since = addDays(b.date, -365);
-    const paid = dividends.filter((d) => d.date > since && d.date <= b.date).reduce((s, d) => s + d.amount * (1 - w), 0);
+    // Dividend markers are cash per share as paid then; the price is split-adjusted, so a payment before a split in the
+    // window is restated in today's shares (a 2:1 split halves it), or the yield would double across the split
+    const later = (date: string) => splits.reduce((f, x) => (x.date > date && x.date <= b.date && x.ratio > 0 ? f * x.ratio : f), 1);
+    const paid = dividends.filter((d) => d.date > since && d.date <= b.date).reduce((s, d) => s + (d.amount / later(d.date)) * (1 - w), 0);
     return {
         symbol,
         from: a.date,

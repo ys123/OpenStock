@@ -20,7 +20,8 @@ import { getFocusMode } from '@/lib/actions/behavior.actions';
 import StockPlanPanel from '@/components/stocks/StockPlanPanel';
 import { getStockPanel } from '@/lib/actions/stock-plan.actions';
 import { getChartData, getPlanStatus, getStockLimit } from '@/lib/actions/chart.actions';
-import { toWatchData } from '@/lib/chart/store';
+import { readWatchData } from '@/lib/chart/store';
+import { requireUserIdForRead } from '@/lib/better-auth/auth';
 import { resolveView, type ChartView } from '@/lib/chart/view';
 import { getBaseRates } from '@/lib/market/base-rates';
 
@@ -106,9 +107,13 @@ async function FundamentalsBand({ symbol, view }: { symbol: string; view: ChartV
 // doesn't cover, or Tiingo has nothing): a plain empty state. R29: the decision chart for a symbol in the plan, the
 // watch chart otherwise or on request; the watch view gets no ledger data, limit or base rates.
 async function PriceSection({ symbol, view, inPlan }: { symbol: string; view: ChartView; inPlan: boolean }) {
-    const [data, t] = await Promise.all([getChartData(symbol), getTranslations('Chart')]);
+    // The watch view reads no ledger and works out no normal range (it shows neither)
+    const load = view === 'watch'
+        ? requireUserIdForRead().then((userId) => readWatchData(userId, symbol)).then((d) => (d ? { kind: 'watch' as const, d } : null)).catch(() => null)
+        : getChartData(symbol).then((d) => (d ? { kind: 'plan' as const, d } : null));
+    const [loaded, t] = await Promise.all([load, getTranslations('Chart')]);
     const toggle = <ViewToggle symbol={symbol} view={view} inPlan={inPlan} />;
-    if (!data) {
+    if (!loaded) {
         return (
             <Panel title={t('title')} action={toggle}>
                 <div className="empty-state py-14" data-chart="empty">
@@ -119,14 +124,16 @@ async function PriceSection({ symbol, view, inPlan }: { symbol: string; view: Ch
             </Panel>
         );
     }
-    if (view === 'watch') {
+    if (loaded.kind === 'watch') {
+        const data = loaded.d;
         const etf = data.isFund ? await getEtfProfile(symbol).catch(() => null) : null;
         return (
             <Panel title={t('title')} sub={t('watchSub')} action={toggle}>
-                <WatchChart data={toWatchData(data)} holdings={etf ? <EtfHoldingsCard profile={etf} /> : undefined} />
+                <WatchChart data={data} holdings={etf ? <EtfHoldingsCard profile={etf} /> : undefined} />
             </Panel>
         );
     }
+    const data = loaded.d;
     const [rates, stockLimit] = await Promise.all([
         getBaseRates(symbol).catch(() => null),
         data.isFund ? Promise.resolve(null) : getStockLimit(symbol),

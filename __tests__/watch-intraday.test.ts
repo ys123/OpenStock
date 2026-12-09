@@ -57,6 +57,15 @@ describe('IEX five-minute bars (B91)', () => {
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 
+    it('switching Starter to Power takes effect at once, not after the 15-minute entry', async () => {
+        h.plan = 'starter';
+        await getTiingoIntraday('SPY', '2026-12-09');
+        h.plan = 'power';
+        const got = await getTiingoIntraday('SPY', '2026-12-09');
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(got?.plan).toBe('power');
+    });
+
     it('the session shown: today once open, else the last trading day', () => {
         expect(sessionDay(NOW)).toBe('2026-12-09');
         expect(sessionDay(new Date('2026-12-09T13:00:00Z'))).toBe('2026-12-08'); // 08:00 New York

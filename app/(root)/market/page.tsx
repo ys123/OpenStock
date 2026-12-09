@@ -7,8 +7,8 @@ import WatchSessionBeacon from "@/components/chart/WatchSessionBeacon";
 import MarketSearch from "@/components/market/MarketSearch";
 import RecoveryPrompt from "@/components/market/RecoveryPrompt";
 import { getMarketState } from "@/lib/actions/behavior.actions";
-import { getWatchData } from "@/lib/actions/chart.actions";
-import type { WatchData } from "@/lib/chart/store";
+import { readWatchData, type WatchData } from "@/lib/chart/store";
+import { requireUserIdForRead } from "@/lib/better-auth/auth";
 
 export async function generateMetadata() {
     const t = await getTranslations('Market');
@@ -28,7 +28,10 @@ export default async function MarketPage() {
             </>
         );
     }
-    const series = (await Promise.all(state.compare.map((s) => getWatchData(s).catch(() => null)))).filter((d): d is WatchData => d !== null);
+    // Read here, not through the getWatchData action: a page view isn't a lookup the browser made, so it doesn't count
+    // against that action's rate limit
+    const userId = await requireUserIdForRead();
+    const series = (await Promise.all(state.compare.map((s) => readWatchData(userId, s).catch(() => null)))).filter((d): d is WatchData => d !== null);
     const [main, ...peers] = series;
 
     return (

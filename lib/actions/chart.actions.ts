@@ -9,6 +9,9 @@ import { readChartData, readWithholding, type ChartData } from '@/lib/chart/stor
 import { DEFAULT_WITHHOLDING, validWithholding } from '@/lib/chart/series';
 import { readStockCard } from '@/lib/stock-store';
 import { stockOrderLimit } from '@/lib/order-calc';
+import { readPlanStatus, type PlanStatus } from '@/lib/chart/plan-status';
+import { isChartView } from '@/lib/chart/view';
+import { DEFAULT_COOLING_DAYS } from '@/lib/policy';
 
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
@@ -61,4 +64,35 @@ export async function setWithholdingRate(rate: number): Promise<{ ok: true } | {
     revalidatePath('/stocks/[symbol]', 'page');
     revalidatePath('/market');
     return { ok: true };
+}
+
+/** R29: whether the symbol is in the plan (decision view) or not (watch view only). Out of the plan when unknown. */
+export async function getPlanStatus(symbol: string): Promise<PlanStatus> {
+    try {
+        const userId = await requireUserIdForRead();
+        const s = String(symbol ?? '').trim().toUpperCase();
+        if (!SYMBOL.test(s)) return { inPlan: false, coolingDays: DEFAULT_COOLING_DAYS };
+        return await readPlanStatus(userId, s);
+    } catch {
+        return { inPlan: false, coolingDays: DEFAULT_COOLING_DAYS };
+    }
+}
+
+// A double click or a client in a loop is one switch, so the collection can't be flooded through this action
+const SWITCH_REPEAT_MS = 2_000;
+const lastSwitch = new Map<string, number>();
+
+/** R29: the decision/watch switch on a stock page, logged for the review page (behavior_events view_switch). */
+export async function recordViewSwitch(symbol: string, to: string): Promise<void> {
+    try {
+        const userId = await requireUserId();
+        const s = String(symbol ?? '').trim().toUpperCase();
+        if (!SYMBOL.test(s) || !isChartView(to)) return;
+        const now = Date.now();
+        if (now - (lastSwitch.get(userId) ?? 0) < SWITCH_REPEAT_MS) return;
+        if (lastSwitch.size > 5000) lastSwitch.clear();
+        lastSwitch.set(userId, now);
+        const db = await connectToDatabase();
+        await behaviorEventModel(db).create({ userId, type: 'view_switch', at: new Date(now), data: { symbol: s, to } });
+    } catch { /* never break a page over a counter */ }
 }

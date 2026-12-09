@@ -144,3 +144,53 @@ export function heldSince(points: readonly ChartPoint[], firstFill: string | nul
     const b = win[win.length - 1];
     return { from: a.date, price: b.price / a.price - 1, trPost: b.trPost / a.trPost - 1 };
 }
+
+export type WatchRange = '1m' | '6m' | '1y' | '5y' | '10y' | 'all';
+export const WATCH_RANGES: WatchRange[] = ['1m', '6m', '1y', '5y', '10y', 'all'];
+export const INTERVALS: Interval[] = ['day', 'week', 'month'];
+
+export type WatchInput = Pick<DecisionInput, 'points' | 'dividends' | 'splits' | 'events' | 'earnings'>;
+export type WatchLabels = Pick<DecisionLabels, 'trPost' | 'trPre' | 'price' | 'dividend' | 'split' | 'event' | 'earnings'>;
+
+/** The interval a range opens on: daily up to a year, weekly to ten years, monthly beyond. */
+export const defaultInterval = (range: WatchRange): Interval =>
+    range === '1m' || range === '6m' || range === '1y' ? 'day' : range === 'all' ? 'month' : 'week';
+
+/**
+ * The watch chart (R29/R30): one symbol over a long span, as after-tax total return, before-tax total return or the
+ * price (candles only for the price). Ex-dates, splits, confirmed events and earnings as markers. Nothing from the
+ * plan: no buys, average cost, limit or normal range.
+ */
+export function watchSpec(input: WatchInput, opts: { range: WatchRange; interval: Interval; line: Basis; candles: boolean; labels: WatchLabels }): ChartSpec {
+    const last = input.points[input.points.length - 1]?.date ?? '';
+    const daily = rebase(input.points, windowStart(opts.range, last, null));
+    const pts = resample(daily, opts.interval);
+    const L = opts.labels;
+    const candles = opts.line === 'price' && opts.candles;
+    const kind: LineKind = opts.line === 'post' ? 'trPost' : opts.line === 'pre' ? 'trPre' : 'price';
+    const lines: LineSpec[] = candles ? [] : [{
+        id: kind, kind, label: kind === 'trPost' ? L.trPost : kind === 'trPre' ? L.trPre : L.price, main: true,
+        data: pts.map((p) => ({ time: p.date, value: kind === 'trPost' ? p.trPost : kind === 'trPre' ? p.trPre : p.price })),
+    }];
+    const markers: MarkerSpec[] = [];
+    const snap = snapper(pts.map((p) => p.date), opts.interval);
+    const add = (date: string, k: MarkerKind, text: string) => {
+        const time = snap(date);
+        if (time && !markers.some((m) => m.time === time && m.kind === k)) markers.push({ time, kind: k, text });
+    };
+    for (const d of input.dividends) add(d.date, 'dividend', L.dividend);
+    for (const s of input.splits) add(s.date, 'split', L.split(s.ratio));
+    for (const e of input.events) add(e.date, 'event', L.event(e.type));
+    for (const e of input.earnings) if (e <= last) add(e, 'earnings', L.earnings);
+    markers.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
+    return {
+        interval: opts.interval,
+        logScale: spanYears(pts) > LOG_SCALE_YEARS,
+        percent: false,
+        lines,
+        candles: candles ? pts.map((p) => ({ time: p.date, open: p.open, high: p.high, low: p.low, close: p.price })) : null,
+        markers,
+        priceLines: [],
+        band: null,
+    };
+}

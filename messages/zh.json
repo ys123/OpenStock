@@ -1116,7 +1116,8 @@
       "invalidator": "第 {n} 条请填写（最多 300 字）",
       "why": "请写理由（3 到 1000 字）",
       "checklist": "请至少保留一条问题（最多 6 条）"
-    }
+    },
+    "collapsedTitle": "加入计划需经过 {days} 天冷静期"
   },
   "StockReview": {
     "title": "{symbol} 复核",
@@ -1152,7 +1153,10 @@
       "held": "持有以来",
       "1y": "1 年",
       "5y": "5 年",
-      "all": "全部"
+      "all": "全部",
+      "1m": "1 月",
+      "6m": "6 月",
+      "10y": "10 年"
     },
     "basisPost": "税后总回报",
     "basisPre": "税前总回报",
@@ -1183,6 +1187,20 @@
     "withholdingCheck": "账本里 {symbol} 最近 12 个月实际预扣约 {actual}%，设置是 {setting}%。",
     "withholdingLink": "去个人资料核对",
     "source": "Tiingo 日线 · 截至 {date} 收盘",
-    "sourceStale": "Tiingo 日线 · 截至 {date} 收盘（落后于最近一个交易日）"
+    "sourceStale": "Tiingo 日线 · 截至 {date} 收盘（落后于最近一个交易日）",
+    "watchSub": "看盘 · 长周期 · 数据来自 Tiingo 日线",
+    "viewLabel": "视图",
+    "viewPlan": "决策",
+    "viewWatch": "看盘",
+    "viewWatchOnly": "不在计划里：只有看盘视图",
+    "intervalLabel": "周期",
+    "intervals": {
+      "day": "日",
+      "week": "周",
+      "month": "月"
+    },
+    "lineLabel": "线型",
+    "candles": "K 线",
+    "candlesHint": "K 线只在价格模式下可用"
   }
 }

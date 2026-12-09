@@ -82,6 +82,7 @@ declare global {
         params: Promise<{
             symbol: string;
         }>;
+        searchParams?: Promise<Record<string, string | string[] | undefined>>;
     };
 
     type WatchlistButtonProps = {

@@ -559,7 +559,10 @@
     "ledger": "账本",
     "calculator": "本周下单",
     "performance": "复盘",
-    "market": "看盘"
+    "market": "看盘",
+    "searchStocks": "搜索股票",
+    "watching": "关注中",
+    "watchingEmpty": "给股票加星标即可固定在这里。"
   },
   "TabBar": {
     "pages": {

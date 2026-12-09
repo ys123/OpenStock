@@ -559,7 +559,10 @@
     "ledger": "Ledger",
     "calculator": "This week's order",
     "performance": "Review",
-    "market": "Watch"
+    "market": "Watch",
+    "searchStocks": "Search stocks",
+    "watching": "Watching",
+    "watchingEmpty": "Star a stock to pin it here."
   },
   "TabBar": {
     "pages": {

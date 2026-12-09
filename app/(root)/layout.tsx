@@ -6,6 +6,7 @@ import HtmlLang from "@/components/HtmlLang";
 import AppShell from "@/components/shell/AppShell";
 import PageViewBeacon from "@/components/PageViewBeacon";
 import { searchStocks } from "@/lib/actions/finnhub.actions";
+import { getUserWatchlist } from "@/lib/actions/watchlist.actions";
 
 const Layout = async ({ children }: { children: React.ReactNode }) => {
     const session = await getSession();
@@ -18,8 +19,9 @@ const Layout = async ({ children }: { children: React.ReactNode }) => {
         email: session.user.email,
     }
 
-    const [initialStocks, locale] = await Promise.all([
+    const [initialStocks, watchlist, locale] = await Promise.all([
         searchStocks(),
+        getUserWatchlist(),
         getLocale(),
     ]);
 
@@ -29,6 +31,7 @@ const Layout = async ({ children }: { children: React.ReactNode }) => {
             <PageViewBeacon />
             <AppShell
                 user={user}
+                watchlist={watchlist.map(({ symbol, company }: { symbol: string; company: string }) => ({ symbol, company }))}
                 initialStocks={initialStocks}
             >
                 {children}

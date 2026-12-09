@@ -4,22 +4,28 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BookOpen, Calculator, CandlestickChart, LayoutDashboard, LineChart, LogOut, Star } from "lucide-react";
+import { BookOpen, Calculator, CandlestickChart, LayoutDashboard, LineChart, LogOut, Search, Star } from "lucide-react";
+import { openSearch } from "@/components/SearchCommand";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { signOut } from "@/lib/actions/auth.actions";
 import { cn } from "@/lib/utils";
 
-// Order (R20): overview, this week's order, ledger, review, watchlist last. R30: the watch page under review.
+// Pre-R20 layout (search button, places, Watching list), with the watch page last so it sits right above Watching.
 export const NAV = [
     { href: '/dashboard', icon: LayoutDashboard, label: 'overview' },
+    { href: '/watchlist', icon: Star, label: 'watchlist' },
     { href: '/plan', icon: Calculator, label: 'calculator' },
     { href: '/ledger', icon: BookOpen, label: 'ledger' },
     { href: '/performance', icon: LineChart, label: 'performance' },
     { href: '/market', icon: CandlestickChart, label: 'market' },
-    { href: '/watchlist', icon: Star, label: 'watchlist' },
 ] as const;
 
-const Sidebar = ({ user }: { user: User }) => {
+type SidebarProps = {
+    user: User;
+    watchlist: { symbol: string; company: string }[];
+};
+
+const Sidebar = ({ user, watchlist }: SidebarProps) => {
     const t = useTranslations('Sidebar');
     const pathname = usePathname();
     const router = useRouter();
@@ -35,15 +41,47 @@ const Sidebar = ({ user }: { user: User }) => {
                 <Image src="/assets/images/logo.png" alt="OpenStock" width={150} height={38} priority />
             </Link>
 
-            {/* R20: five places and nothing else (R30: six, with the watch page). No list of symbols here: the watchlist page has it, and a column of
-                tickers on every page is a market-terminal habit this app avoids. */}
+            <button type="button" onClick={openSearch} className="side-cta">
+                <Search className="size-4" strokeWidth={2.5} />
+                <span className="flex-1 text-start">{t('searchStocks')}</span>
+                <kbd className="kbd bg-on-brand/10">⌘K</kbd>
+            </button>
+
             <nav className="flex flex-col gap-0.5">
                 {NAV.map(({ href, icon: Icon, label }) => (
                     <Link key={href} href={href} className={cn('side-item', pathname === href && 'is-active')}>
-                        <Icon /> {t(label)}
+                        <Icon />
+                        {href === '/watchlist' ? (
+                            <>
+                                <span className="flex-1">{t(label)}</span>
+                                <span className="num text-xs text-faint">{watchlist.length}</span>
+                            </>
+                        ) : t(label)}
                     </Link>
                 ))}
             </nav>
+
+            <div className="flex min-h-0 flex-col gap-1">
+                <p className="side-label shrink-0">{t('watching')}</p>
+                {watchlist.length === 0 ? (
+                    <p className="px-2.5 text-[12.5px] text-faint">{t('watchingEmpty')}</p>
+                ) : (
+                    <ul className="scrollbar-hide-default flex min-h-0 flex-col gap-0.5 overflow-y-auto">
+                        {watchlist.map(({ symbol, company }) => (
+                            <li key={symbol}>
+                                <Link
+                                    href={`/stocks/${symbol}`}
+                                    title={company}
+                                    className={cn('side-item h-8 font-medium', pathname === `/stocks/${symbol}` && 'is-active')}
+                                >
+                                    <span className="mono min-w-14 max-w-24 shrink-0 truncate text-[12.5px] font-semibold text-foreground">{symbol}</span>
+                                    {company !== symbol && <span dir="auto" className="truncate text-[12.5px] text-faint">{company}</span>}
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
 
             <div className="mt-auto flex flex-col gap-0.5">
                 <LanguageSwitcher />

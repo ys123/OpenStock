@@ -15,6 +15,9 @@ const MAX_BODY = 1024;
 export async function POST(req: NextRequest) {
     const session = await getSession();
     if (!session?.user) return new Response(null, { status: 401 });
+    // The beacon sends a JSON blob. A cross-site HTML form can only send form or text bodies, so this also keeps such
+    // a form from writing sessions with a signed-in visitor's cookie (on top of the SameSite cookie)
+    if (!(req.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) return new Response(null, { status: 415 });
     const text = await req.text();
     if (text.length > MAX_BODY) return new Response(null, { status: 413 });
     let body: unknown = null;

@@ -18,6 +18,10 @@ export const TIINGO_PLANS = ['starter', 'power'] as const;
 export type TiingoPlan = (typeof TIINGO_PLANS)[number];
 export const DEFAULT_TIINGO_PLAN: TiingoPlan = 'starter';
 
+/** R30: how long the one-day view's five-minute bars are kept (server) and how often an open one-day view asks again
+ *  (browser). Here rather than in lib/market/tiingo.ts so the client can read it. */
+export const INTRADAY_TTL_MS: Record<TiingoPlan, number> = { power: 60_000, starter: 15 * 60_000 };
+
 export const isTiingoPlan = (value: unknown): value is TiingoPlan =>
     typeof value === 'string' && (TIINGO_PLANS as readonly string[]).includes(value);
 

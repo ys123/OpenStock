@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import ChartBoundary from '@/components/chart/ChartBoundary';
 import { getIntraday, type IntradayData } from '@/lib/actions/chart.actions';
-import { intradaySpec, mergeLive, type IntradayBar } from '@/lib/chart/intraday';
+import { CLOSE_MINUTES, intradaySpec, mergeLive, type IntradayBar } from '@/lib/chart/intraday';
+import { INTRADAY_TTL_MS } from '@/lib/tiingo-plan';
+import { nowInNewYork } from '@/lib/nyse-calendar';
 import type { ChartPoint } from '@/lib/chart/series';
 import { useLiveQuotes } from '@/hooks/useLiveQuotes';
 
@@ -31,16 +33,42 @@ export default function IntradayChart({ symbol, points }: { symbol: string; poin
     const [bars, setBars] = useState<readonly IntradayBar[]>([]);
     const live = useLiveQuotes([symbol]);
     const quote = live[symbol];
+    const lastQuote = useRef(quote);
+    useEffect(() => { lastQuote.current = quote; }, [quote]);
 
+    // Loaded once, then asked again as often as the plan's cache allows (Power every minute, Starter every 15) while
+    // the session is open and the tab is in front: without stream ticks the bars would otherwise stop at page load.
     useEffect(() => {
         let cancelled = false;
-        setData('loading');
-        getIntraday(symbol).then((d) => {
-            if (cancelled) return;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const apply = (d: IntradayData | null) => {
             setData(d);
-            setBars(d?.bars ?? []);
-        }).catch(() => { if (!cancelled) setData(null); });
-        return () => { cancelled = true; };
+            const q = lastQuote.current;
+            const fresh = d?.bars ?? [];
+            setBars(d && q?.c ? mergeLive(fresh, q.c, q.t ? new Date(q.t * 1000) : new Date(), d.day) : fresh);
+        };
+        let shown: IntradayData | null = null;
+        const schedule = () => {
+            const ny = nowInNewYork();
+            if (!shown || shown.day !== ny.date || ny.minutes >= CLOSE_MINUTES) return; // a finished session doesn't change
+            const wait = INTRADAY_TTL_MS[shown.plan];
+            timer = setTimeout(function tick() {
+                if (document.visibilityState === 'hidden') timer = setTimeout(tick, wait);
+                else void load(false);
+            }, wait);
+        };
+        const load = (first: boolean): Promise<void> => getIntraday(symbol).then((d) => {
+            if (cancelled) return;
+            if (first || d) { apply(d); shown = d ?? shown; } // a failed refresh keeps what is on screen
+            schedule();
+        }).catch(() => {
+            if (cancelled) return;
+            if (first) setData(null);
+            else schedule();
+        });
+        setData('loading');
+        void load(true);
+        return () => { cancelled = true; if (timer) clearTimeout(timer); };
     }, [symbol]);
 
     const day = data && data !== 'loading' ? data.day : null;

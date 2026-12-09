@@ -115,7 +115,7 @@ export default function WatchChart({ data, peers = [], holdings }: { data: Watch
         return compareWindows(all, span)
             .map(({ symbol, window }) => {
                 const d = all.find((x) => x.symbol === symbol)!;
-                return periodStats(symbol, window, d.dividends, d.withholding);
+                return periodStats(symbol, window, d.dividends, d.withholding, d.splits);
             })
             .filter((s): s is PeriodStats => s !== null);
     }, [data, compare, span]);

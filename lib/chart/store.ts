@@ -77,22 +77,59 @@ async function estimator(symbol: string) {
     };
 }
 
-export async function readChartData(userId: string, symbol: string): Promise<ChartData | null> {
+// Rounded for the page payload: ten years of daily points go to the browser per symbol (four on /market), and
+// float noise in the total-return lines (e.g. 523.1234567891234) was most of their size. Cents to 1/10,000 of a
+// dollar is far below anything a chart or a percentage shows.
+const r4 = (x: number) => Math.round(x * 10_000) / 10_000;
+const compact = (points: ChartPoint[]): ChartPoint[] =>
+    points.map((p) => ({ date: p.date, open: r4(p.open), high: r4(p.high), low: r4(p.low), price: r4(p.price), trPre: r4(p.trPre), trPost: r4(p.trPost) }));
+
+// What both views share: the bars and the market facts of the symbol, plus the user's withholding rate and confirmed
+// events. No ledger read here.
+async function readMarketPart(userId: string, symbol: string) {
     const result = await getDailyBarsResult(symbol);
     if (!result || !result.bars.length) return null;
     const bars = result.bars.map(toSeries);
     const today = nowInNewYork().date;
     const db = await connectToDatabase();
-    const [withholding, fills, flows, events, fund] = await Promise.all([
+    const [withholding, events, fund] = await Promise.all([
         readWithholding(userId),
-        fillModel(db).find({ userId, symbol }, { account: 1, postedDate: 1, effectiveDate: 1, qty: 1, price: 1, amountCents: 1, action: 1 }).lean(),
-        cashFlowModel(db).find({ userId, symbol }, { postedDate: 1, effectiveDate: 1, amountCents: 1, action: 1, type: 1 }).lean(),
         calendarEventModel(db).find({ userId, symbol }, { _id: 0, date: 1, type: 1, quote: 1, url: 1 }).sort({ date: 1 }).lean(),
         isFund(symbol).catch(() => false),
     ]);
     const first = bars[0].date;
-    const [earnings, estimate] = await Promise.all([
-        fund ? Promise.resolve([] as string[]) : getEarningsDates(symbol, first < addDays(today, -365 * 5) ? addDays(today, -365 * 5) : first, addDays(today, 120)),
+    const earnings = fund ? [] : await getEarningsDates(symbol, first < addDays(today, -365 * 5) ? addDays(today, -365 * 5) : first, addDays(today, 120));
+    const last = result.bars[result.bars.length - 1];
+    const watch: WatchData = {
+        symbol,
+        isFund: fund,
+        points: compact(buildSeries(bars, withholding)),
+        withholding,
+        dividends: dividendMarkers(bars),
+        splits: splitMarkers(bars),
+        events: events.map((e) => ({ date: e.date, type: e.type, quote: e.quote, url: e.url })),
+        earnings,
+        source: 'tiingo',
+        lastDate: last.date,
+        fetchedAt: last.fetchedAt,
+        stale: result.freshness.stale,
+    };
+    return { bars, today, db, watch };
+}
+
+/** R29/R30: the watch view's data. Reads nothing from the ledger and works out no normal range, so a page with four
+ *  compared symbols (/market) costs four bar reads, not four ledger valuations. */
+export async function readWatchData(userId: string, symbol: string): Promise<WatchData | null> {
+    return (await readMarketPart(userId, symbol))?.watch ?? null;
+}
+
+export async function readChartData(userId: string, symbol: string): Promise<ChartData | null> {
+    const part = await readMarketPart(userId, symbol);
+    if (!part) return null;
+    const { bars, today, db, watch } = part;
+    const [fills, flows, estimate] = await Promise.all([
+        fillModel(db).find({ userId, symbol }, { account: 1, postedDate: 1, effectiveDate: 1, qty: 1, price: 1, amountCents: 1, action: 1 }).lean(),
+        cashFlowModel(db).find({ userId, symbol }, { postedDate: 1, effectiveDate: 1, amountCents: 1, action: 1, type: 1 }).lean(),
         bars.length > BAND_LOOKBACK ? Promise.resolve(undefined) : estimator(symbol),
     ]);
 
@@ -104,26 +141,14 @@ export async function readChartData(userId: string, symbol: string): Promise<Cha
     const distributions: DistributionFlow[] = flows.flatMap((c): DistributionFlow[] =>
         c.type === 'distribution' ? [{ date: c.effectiveDate, amountCents: c.amountCents, kind: 'distribution' }]
             : isWithholding(c.action ?? '') ? [{ date: c.effectiveDate, amountCents: c.amountCents, kind: 'withholding' }] : []);
-    const last = result.bars[result.bars.length - 1];
 
     return {
-        symbol,
-        isFund: fund,
-        points: buildSeries(bars, withholding),
-        withholding,
+        ...watch,
         fills: fills.filter((f) => f.qty > 0).map((f) => ({ date: f.effectiveDate, qty: f.qty, price: f.price, account: (f as { account?: string }).account ?? 'schwab' })).sort((a, b) => a.date.localeCompare(b.date)),
         avgCost: position && position.qty > 0 ? position.costCents / 100 / position.qty : null,
         heldQty: position?.qty ?? 0,
         distributionsNetCents: position?.distributionsNetCents ?? 0,
-        dividends: dividendMarkers(bars),
-        splits: splitMarkers(bars),
-        events: events.map((e) => ({ date: e.date, type: e.type, quote: e.quote, url: e.url })),
-        earnings,
         band: volatilityBand(bars, { estimate }),
-        withholdingCheck: withholdingCheck(distributions, withholding, today),
-        source: 'tiingo',
-        lastDate: last.date,
-        fetchedAt: last.fetchedAt,
-        stale: result.freshness.stale,
+        withholdingCheck: withholdingCheck(distributions, watch.withholding, today),
     };
 }

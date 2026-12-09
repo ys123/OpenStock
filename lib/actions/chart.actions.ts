@@ -5,7 +5,8 @@ import { connectToDatabase } from '@/database/mongoose';
 import { userPrefModel } from '@/database/models/user-pref.model';
 import { behaviorEventModel } from '@/database/models/behavior-event.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
-import { readChartData, readWithholding, toWatchData, type ChartData, type WatchData } from '@/lib/chart/store';
+import { readChartData, readWatchData, readWithholding, type ChartData, type WatchData } from '@/lib/chart/store';
+import { isRateLimited } from '@/lib/rate-limit';
 import { getTiingoIntraday } from '@/lib/market/tiingo';
 import { sessionDay, type IntradayBar } from '@/lib/chart/intraday';
 import type { TiingoPlan } from '@/lib/tiingo-plan';
@@ -102,12 +103,19 @@ export async function recordViewSwitch(symbol: string, to: string): Promise<void
 
 export type IntradayData = { day: string; bars: IntradayBar[]; plan: TiingoPlan };
 
+// The browser asks for these two on its own (a comparison symbol typed in, the one-day view and its refresh), and an
+// uncached symbol spends the Tiingo budget every account shares. A page view never calls them: /market and the stock
+// page read their own data on the server. Generous for a person, a stop for a loop.
+const INTRADAY_LIMIT = { max: 60, windowS: 600 };   // Power refreshes once a minute: one open tab is 10 in 10 minutes
+const WATCH_DATA_LIMIT = { max: 30, windowS: 600 };
+
 /** R30: the one-day view's five-minute IEX bars (Tiingo), for the session in New York today or the last one. */
 export async function getIntraday(symbol: string): Promise<IntradayData | null> {
     try {
-        await requireUserIdForRead();
+        const userId = await requireUserIdForRead();
         const s = String(symbol ?? '').trim().toUpperCase();
         if (!SYMBOL.test(s)) return null;
+        if (await isRateLimited(`intraday:${userId}`, INTRADAY_LIMIT.max, INTRADAY_LIMIT.windowS)) return null;
         const day = sessionDay(new Date());
         const got = await getTiingoIntraday(s, day);
         return got ? { day, bars: got.bars, plan: got.plan } : null;
@@ -118,6 +126,12 @@ export async function getIntraday(symbol: string): Promise<IntradayData | null> 
 
 /** R30: another symbol's watch data, for the comparison lines (nothing from the ledger). */
 export async function getWatchData(symbol: string): Promise<WatchData | null> {
-    const data = await getChartData(symbol);
-    return data ? toWatchData(data) : null;
+    const userId = await requireUserIdForRead();
+    const s = String(symbol ?? '').trim().toUpperCase();
+    if (!SYMBOL.test(s)) return null;
+    if (await isRateLimited(`watch-data:${userId}`, WATCH_DATA_LIMIT.max, WATCH_DATA_LIMIT.windowS)) return null;
+    return readWatchData(userId, s).catch((e) => {
+        console.warn('[chart] watch data unavailable', s, e instanceof Error ? e.message : e);
+        return null;
+    });
 }

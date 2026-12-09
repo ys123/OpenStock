@@ -13,7 +13,8 @@ const h = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('next/dynamic', () => ({ default: () => () => <div data-chart-canvas /> }));
 vi.mock('@/lib/actions/chart.actions', () => ({ getWatchData: vi.fn(async () => null), getIntraday: vi.fn(async () => null) }));
-vi.mock('@/lib/better-auth/auth', () => ({ getSession: vi.fn(async () => h.session) }));
+vi.mock('@/lib/better-auth/auth', () => ({ getSession: vi.fn(async () => h.session), requireUserIdForRead: vi.fn(async () => h.session?.user.id ?? '') }));
+vi.mock('@/lib/chart/store', () => ({ readWatchData: vi.fn(async () => null) }));
 vi.mock('@/database/mongoose', () => ({ connectToDatabase: vi.fn(async () => ({})) }));
 vi.mock('@/database/models/behavior-event.model', () => ({ behaviorEventModel: () => ({ create: vi.fn(async (doc: unknown) => { h.created.push(doc); }) }) }));
 vi.mock('@/lib/rate-limit', () => ({ isRateLimited: vi.fn(async () => false) }));
@@ -100,6 +101,16 @@ describe('max drawdown (B90)', () => {
         expect(s.distYield).toBeCloseTo((12 * 0.6 * 0.7) / win.at(-1)!.price, 2);
         expect(periodStats('QQQI', compareWindows([QQQI], '1m')[0].window, QQQI.dividends, 0.3)!.annualized).toBeNull();
     });
+    it('a split inside the 12 months restates the earlier payments in today\'s shares', () => {
+        const win = compareWindows([QQQI], '5y')[0].window;
+        const last = win.at(-1)!.date;
+        const mid = addDays(last, -180);
+        const plain = periodStats('QQQI', win, QQQI.dividends, 0.3)!.distYield!;
+        const split = periodStats('QQQI', win, QQQI.dividends, 0.3, [{ date: mid, ratio: 2 }])!.distYield!;
+        const before = QQQI.dividends.filter((d) => d.date > addDays(last, -365) && d.date <= mid).length;
+        const after = QQQI.dividends.filter((d) => d.date > mid && d.date <= last).length;
+        expect(split / plain).toBeCloseTo((before / 2 + after) / (before + after), 6);
+    });
 });
 
 describe('the watch chart (B91, B94)', () => {
@@ -142,7 +153,7 @@ describe('watch_session (B96)', () => {
         now += 30_000;
         const body = clock.stop()!;
         expect(clock.stop()).toBeNull(); // the next visibilitychange doesn't send it twice
-        const res = await POST(new Request('http://x/api/behavior/watch-session', { method: 'POST', body }) as never);
+        const res = await POST(new Request('http://x/api/behavior/watch-session', { method: 'POST', body, headers: { 'Content-Type': 'application/json' } }) as never);
         expect(res.status).toBe(204);
         expect(h.created).toHaveLength(1);
         const row = h.created[0] as { type: string; path: string; data: { seconds: number } };
@@ -163,6 +174,9 @@ describe('watch_session (B96)', () => {
         expect(parseWatchSession({ path: '/market', startedAt: t + 3_600_000, seconds: 5 }, t)).toBeNull();
         expect(parseWatchSession({ path: '/market', startedAt: t - 5000, seconds: 0 }, t)).toBeNull();
         expect(parseWatchSession({ path: '/stocks/SCHD', startedAt: t - 5000, seconds: 5 }, t)).not.toBeNull();
+        // A cross-site form can't send JSON: a text body is refused before it is read
+        const form = JSON.stringify({ path: '/market', startedAt: t - 5000, seconds: 5 });
+        expect((await POST(new Request('http://x', { method: 'POST', body: form, headers: { 'Content-Type': 'text/plain' } }) as never)).status).toBe(415);
         h.session = null;
         expect((await POST(new Request('http://x', { method: 'POST', body: '{}' }) as never)).status).toBe(401);
     });

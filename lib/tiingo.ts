@@ -2,6 +2,12 @@
 // The free plan allows 50 requests an hour and 1,000 a day, for US stocks and ETFs. Tiingo is the one source of
 // daily bars and dividends (stored in market_daily_bars), and of IEX quotes where Finnhub has none. Pure functions,
 // covered by tests; the network calls live in lib/market/tiingo.ts.
+//
+// R30: the watch chart's one-day view also uses IEX intraday prices: GET /iex/{ticker}/prices?startDate=<New York
+// today>&resampleFreq=5min&columns=open,high,low,close, regular hours only (parsed in lib/chart/intraday.ts, fetched
+// by getTiingoIntraday). IEX is one exchange: prices close to the whole market, a small slice of its volume, so the
+// app shows no intraday volume. The stock pages draw their charts themselves (lib/chart, components/chart) from
+// these bars; no chart is embedded from another site.
 
 import type { DailyBar } from '@/lib/market/daily-bars';
 

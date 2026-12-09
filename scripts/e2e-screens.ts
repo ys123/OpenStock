@@ -3,9 +3,10 @@
 //   npm run e2e:screens        (builds first; screenshots land in screens/, which git ignores)
 //
 // Starts MongoDB in memory (mongodb-memory-server-core downloads the mongod binary on first use), seeds it (scripts/seed-demo.ts), runs
-// `next start` against it with every provider key unset, signs in as the demo user and screenshots six pages at 375,
-// 1280 and 1440 px. Every request to another host is answered empty by the browser itself, so outside scripts
-// never load. Fails when a page scrolls sideways, logs a console error or asks an outside chart service for anything.
+// `next start` against it with every provider key unset, signs in as the demo user and screenshots nine pages at 375,
+// 1280 and 1440 px (27 screenshots: R24's six pages and R31's three). Every request to another host is answered empty by the browser itself, so outside scripts
+// never load. Fails when a page scrolls sideways, logs a console error or asks an outside chart service for anything,
+// when a watch page shows order information, or when a stock page opens on the wrong view.
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -21,7 +22,16 @@ export const PAGES = [
     { name: 'performance', path: '/performance' },
     { name: 'watchlist', path: '/watchlist' },
     { name: 'profile', path: '/profile' },
+    // R31: the decision view (QQQI, in the plan), the watch view (SCHD, out of it) and the watch page
+    { name: 'stock-qqqi', path: '/stocks/QQQI' },
+    { name: 'stock-schd', path: '/stocks/SCHD' },
+    { name: 'market', path: '/market' },
 ] as const;
+
+// R30 (B94): pages that must show no order information inside the page body (the sidebar's link to the order page
+// is navigation, not part of the page)
+const WATCH_PAGES = new Set(['/stocks/SCHD', '/market']);
+const ORDER_WORDS = /限价|股数|本周下单|下单卡/;
 export const WIDTHS = [375, 1280, 1440] as const;
 const PORT = Number(process.env.E2E_PORT || 3123);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -92,6 +102,14 @@ async function main() {
                 const over = await horizontalOverflow(page);
                 if (over > 0) problems.push(`${name}@${width}: scrolls sideways by ${over}px`);
                 for (const e of errors) problems.push(`${name}@${width}: console error: ${e}`);
+                if (WATCH_PAGES.has(path)) {
+                    const body = page.locator('main');
+                    const text = await body.innerText();
+                    if (ORDER_WORDS.test(text)) problems.push(`${name}@${width}: order words on a watch page`);
+                    if (await body.locator('a[href^="/plan"], [data-limit], [data-chart="decision"]').count()) problems.push(`${name}@${width}: order link, limit or decision chart on a watch page`);
+                    if (!(await body.locator('[data-chart="watch"]').count())) problems.push(`${name}@${width}: no watch chart`);
+                }
+                if (path === '/stocks/QQQI' && !(await page.locator('main [data-chart="decision"]').count())) problems.push(`${name}@${width}: no decision chart`);
                 for (const u of chartCalls.splice(0)) problems.push(`${name}@${width}: outside chart request: ${u}`);
                 console.log(`[e2e:screens] ${file}${over > 0 ? ` (overflow ${over}px)` : ''}${errors.length ? ` (${errors.length} console errors)` : ''}`);
             }

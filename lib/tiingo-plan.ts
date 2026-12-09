@@ -6,6 +6,11 @@
 // The app caps itself below them so a bug or a restart loop can't spend the plan: Starter keeps the original
 // 40 an hour and 200 a day (acceptance A4); Power keeps 80% of each.
 //
+// R30: the plan also sets how often the watch chart's one-day view asks IEX for five-minute bars
+// (/iex/{ticker}/prices, resampleFreq=5min; INTRADAY_TTL_MS in lib/market/tiingo.ts): Power every 60 seconds,
+// Starter at most every 15 minutes (the user's rule, 2026-12-09: Starter may use Tiingo or Finnhub data too). The
+// live price in between comes from the IEX WebSocket (lib/market/tiingo-stream.ts) either way.
+//
 // There is no documented Tiingo endpoint that says which plan a key is on, so the plan is chosen by hand: in Profile →
 // API keys for a saved key, or with TIINGO_PLAN=power in .env for the server's TIINGO_API_KEY. Default: Starter.
 

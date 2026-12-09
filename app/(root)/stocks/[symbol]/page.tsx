@@ -3,6 +3,8 @@ import { LineChart } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import StockHeader, { StockHeaderSkeleton } from "@/components/stocks/StockHeader";
 import DecisionChart, { CHART_HEIGHT } from "@/components/chart/DecisionChart";
+import WatchChart from "@/components/chart/WatchChart";
+import ViewToggle from "@/components/chart/ViewToggle";
 import Panel from "@/components/Panel";
 import { getEtfProfile, getFinancials, hasFinancialsSource } from '@/lib/actions/fundamentals.actions';
 import { SOURCE_NAMES } from '@/lib/actions/fundamentals.helpers';
@@ -16,7 +18,9 @@ import FocusNotice from '@/components/FocusNotice';
 import { getFocusMode } from '@/lib/actions/behavior.actions';
 import StockPlanPanel from '@/components/stocks/StockPlanPanel';
 import { getStockPanel } from '@/lib/actions/stock-plan.actions';
-import { getChartData, getStockLimit } from '@/lib/actions/chart.actions';
+import { getChartData, getPlanStatus, getStockLimit } from '@/lib/actions/chart.actions';
+import { toWatchData } from '@/lib/chart/store';
+import { resolveView, type ChartView } from '@/lib/chart/view';
 import { getBaseRates } from '@/lib/market/base-rates';
 
 // Payout history from Tiingo's daily bars (divCash on each ex-date). Outside the US we can't tell "no dividend" from
@@ -33,10 +37,23 @@ async function Dividends({ symbol }: { symbol: string }) {
 }
 
 // R26: "my plan" at the bottom: the stock plan (part of the investment policy) and the reason card. US stocks only.
-async function MyPlan({ symbol }: { symbol: string }) {
+// R29: out of the plan it stays, folded, under a title that says joining the plan waits out the cooling-off period.
+async function MyPlan({ symbol, inPlan, coolingDays }: { symbol: string; inPlan: boolean; coolingDays: number }) {
     if (!hasFinnhubCompanyData(symbol)) return null;
     const [panel, t] = await Promise.all([getStockPanel(symbol).catch(() => null), getTranslations('StockPlan')]);
     if (!panel) return null;
+    if (!inPlan) {
+        return (
+            <section id="my-plan" className="hatch">
+                <details className="card" data-plan-collapsed>
+                    <summary className="cursor-pointer select-none p-4 text-[13.5px] font-semibold">{t('collapsedTitle', { days: coolingDays })}</summary>
+                    <div className="border-t border-border">
+                        <StockPlanPanel panel={panel} />
+                    </div>
+                </details>
+            </section>
+        );
+    }
     return (
         <Panel id="my-plan" title={t('title')} sub={t('sub')}>
             <StockPlanPanel panel={panel} />
@@ -77,12 +94,14 @@ async function FundamentalsBand({ symbol }: { symbol: string }) {
 }
 
 // R28: the price chart, drawn here from stored Tiingo daily bars (no outside chart script). No bars (a market Tiingo
-// doesn't cover, or Tiingo has nothing): a plain empty state.
-async function PriceSection({ symbol }: { symbol: string }) {
+// doesn't cover, or Tiingo has nothing): a plain empty state. R29: the decision chart for a symbol in the plan, the
+// watch chart otherwise or on request; the watch view gets no ledger data, limit or base rates.
+async function PriceSection({ symbol, view, inPlan }: { symbol: string; view: ChartView; inPlan: boolean }) {
     const [data, t] = await Promise.all([getChartData(symbol), getTranslations('Chart')]);
+    const toggle = <ViewToggle symbol={symbol} view={view} inPlan={inPlan} />;
     if (!data) {
         return (
-            <Panel title={t('title')}>
+            <Panel title={t('title')} action={toggle}>
                 <div className="empty-state py-14" data-chart="empty">
                     <span className="empty-icon"><LineChart className="size-5" /></span>
                     <h3>{t('noBarsTitle')}</h3>
@@ -91,12 +110,19 @@ async function PriceSection({ symbol }: { symbol: string }) {
             </Panel>
         );
     }
+    if (view === 'watch') {
+        return (
+            <Panel title={t('title')} sub={t('watchSub')} action={toggle}>
+                <WatchChart data={toWatchData(data)} />
+            </Panel>
+        );
+    }
     const [rates, stockLimit] = await Promise.all([
         getBaseRates(symbol).catch(() => null),
         data.isFund ? Promise.resolve(null) : getStockLimit(symbol),
     ]);
     return (
-        <Panel title={t('title')} sub={t('decisionSub')}>
+        <Panel title={t('title')} sub={t('decisionSub')} action={toggle}>
             <DecisionChart data={data} stockLimit={stockLimit} rates={rates} />
         </Panel>
     );
@@ -110,10 +136,11 @@ function PriceSectionSkeleton() {
     );
 }
 
-// The stock page holds only what a buy decision needs: the header with the live price, the decision chart, dividends,
-// and the fund's holdings or the company's income statement. No technical indicators, sentiment or scored news.
-export default async function StockDetails({ params }: StockDetailsPageProps) {
+// The stock page holds only what a buy decision needs: the header with the live price, the chart (decision view for a
+// symbol in the plan, watch view otherwise; R29), dividends, and the fund's holdings or the company's income statement. No technical indicators, sentiment or scored news.
+export default async function StockDetails({ params, searchParams }: StockDetailsPageProps) {
     const { symbol: rawSymbol } = await params;
+    const requested = (await searchParams)?.view;
     const symbol = decodeURIComponent(rawSymbol).toUpperCase();
 
     if (await getFocusMode()) {
@@ -125,6 +152,9 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
         );
     }
 
+    const status = await getPlanStatus(symbol);
+    const view = resolveView(status.inPlan, requested);
+
     return (
         <>
             <Suspense fallback={<StockHeaderSkeleton />}>
@@ -133,7 +163,7 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
 
             <div className="flex flex-col gap-4">
                 <Suspense fallback={<PriceSectionSkeleton />}>
-                    <PriceSection symbol={symbol} />
+                    <PriceSection symbol={symbol} view={view} inPlan={status.inPlan} />
                 </Suspense>
 
                 <Suspense fallback={null}>
@@ -145,7 +175,7 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
                 </Suspense>
 
                 <Suspense fallback={null}>
-                    <MyPlan symbol={symbol} />
+                    <MyPlan symbol={symbol} inPlan={status.inPlan} coolingDays={status.coolingDays} />
                 </Suspense>
             </div>
         </>

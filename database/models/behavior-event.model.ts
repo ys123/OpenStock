@@ -9,7 +9,8 @@ import { modelOn, type DbHandle } from '@/database/request-connection';
 //   order_placed   the user says this week's order is placed (R12; ref = the buy date, data.symbol)
 //   boundary_choice split or merge for a boundary week (R17; date = its last buy date, data: last, d1, choice)
 //   stock_review   the 30%-under-cost review of a stock (R26; data: symbol, verdict holds|broken, decisionVersion, drawdown)
-export const BEHAVIOR_TYPES = ['page_view', 'off_plan_fill', 'regret_score', 'rule_change', 'order_placed', 'boundary_choice', 'stock_review'] as const;
+//   view_switch    the decision/watch switch on a stock page (R29; data: symbol, to plan|watch)
+export const BEHAVIOR_TYPES = ['page_view', 'off_plan_fill', 'regret_score', 'rule_change', 'order_placed', 'boundary_choice', 'stock_review', 'view_switch'] as const;
 export type BehaviorType = (typeof BEHAVIOR_TYPES)[number];
 
 export interface IBehaviorEvent {

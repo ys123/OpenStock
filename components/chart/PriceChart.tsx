@@ -77,6 +77,7 @@ export default function PriceChart({ spec, height, locale, details, intraday = f
         }
 
         let markerHost: ISeriesApi<SeriesType> | null = null;
+        let mainLine: ISeriesApi<SeriesType> | null = null;
         if (spec.candles) {
             const s = chart.addSeries(CandlestickSeries, { upColor: C.up, downColor: C.down, borderVisible: false, wickUpColor: C.up, wickDownColor: C.down, priceLineVisible: false });
             s.setData(spec.candles.map((c) => ({ time: toTime(c.time, intraday), open: c.open, high: c.high, low: c.low, close: c.close })));
@@ -89,9 +90,11 @@ export default function PriceChart({ spec, height, locale, details, intraday = f
             });
             s.setData(l.data.map((p) => ({ time: toTime(p.time, intraday), value: p.value })));
             if (l.kind === 'price' && !markerHost) markerHost = s;
+            if (l.main && !mainLine) mainLine = s;
         });
-        // assigned inside the forEach above, which TypeScript does not follow
-        const host2 = markerHost as ISeriesApi<SeriesType> | null;
+        // assigned inside the forEach above, which TypeScript does not follow. Without a price line or candles (the
+        // watch chart on a total-return line) the markers go on the main line.
+        const host2 = (markerHost ?? mainLine) as ISeriesApi<SeriesType> | null;
         if (host2) {
             for (const p of spec.priceLines) {
                 const st = priceLineStyle[p.kind];

@@ -42,6 +42,15 @@ export type ChartData = {
     stale: boolean;
 };
 
+/** R29: what the watch view gets. Nothing from the plan or the ledger (buys, cost, holdings, the normal range) reaches
+ *  the browser on that view. */
+export type WatchData = Pick<ChartData, 'symbol' | 'isFund' | 'points' | 'withholding' | 'dividends' | 'splits' | 'events' | 'earnings' | 'source' | 'lastDate' | 'fetchedAt' | 'stale'>;
+
+export const toWatchData = (d: ChartData): WatchData => ({
+    symbol: d.symbol, isFund: d.isFund, points: d.points, withholding: d.withholding, dividends: d.dividends, splits: d.splits,
+    events: d.events, earnings: d.earnings, source: d.source, lastDate: d.lastDate, fetchedAt: d.fetchedAt, stale: d.stale,
+});
+
 /** The user's withholding rate (Profile), default 30%. */
 export async function readWithholding(userId: string): Promise<number> {
     const db = await connectToDatabase();

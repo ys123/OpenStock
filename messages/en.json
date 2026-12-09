@@ -1116,7 +1116,8 @@
       "invalidator": "Fill in fact {n} (at most 300 characters)",
       "why": "Write the reason (3 to 1000 characters)",
       "checklist": "Keep at least one question (at most 6)"
-    }
+    },
+    "collapsedTitle": "Adding it to the plan takes a {days}-day cooling-off period"
   },
   "StockReview": {
     "title": "{symbol} review",
@@ -1152,7 +1153,10 @@
       "held": "Since held",
       "1y": "1Y",
       "5y": "5Y",
-      "all": "All"
+      "all": "All",
+      "1m": "1M",
+      "6m": "6M",
+      "10y": "10Y"
     },
     "basisPost": "After-tax total return",
     "basisPre": "Pre-tax total return",
@@ -1183,6 +1187,20 @@
     "withholdingCheck": "In the ledger, {symbol}'s last 12 months had about {actual}% withheld; the setting is {setting}%.",
     "withholdingLink": "Check in Profile",
     "source": "Tiingo daily · through the {date} close",
-    "sourceStale": "Tiingo daily · through the {date} close (behind the last session)"
+    "sourceStale": "Tiingo daily · through the {date} close (behind the last session)",
+    "watchSub": "Watch · long spans · drawn from Tiingo daily bars",
+    "viewLabel": "View",
+    "viewPlan": "Decision",
+    "viewWatch": "Watch",
+    "viewWatchOnly": "Not in your plan: watch view only",
+    "intervalLabel": "Interval",
+    "intervals": {
+      "day": "Day",
+      "week": "Week",
+      "month": "Month"
+    },
+    "lineLabel": "Line",
+    "candles": "Candles",
+    "candlesHint": "Candles are for the price only"
   }
 }

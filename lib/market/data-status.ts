@@ -13,7 +13,8 @@ import { readPolicySymbols } from '@/lib/policy-store';
 import { assessFreshness } from '@/lib/market/freshness';
 import { getProviderHealth, type DataProvider, type ProviderHealth } from '@/lib/market/provider-health';
 import { getTiingoUsage, restoreTiingoBudget } from '@/lib/market/tiingo';
-import { envApiKey, readStoredKey } from '@/lib/secrets/api-keys';
+import type { TiingoPlan } from '@/lib/tiingo-plan';
+import { envApiKey, readStoredKey, tiingoCredentialsFor } from '@/lib/secrets/api-keys';
 
 // R18: the last failed request for the symbol, if it is newer than its last success; `requested` false = never asked
 // Tiingo yet (it waits for the next fill run).
@@ -29,7 +30,7 @@ export type MarketDataStatus = {
     expected: string; // last complete session
     symbols: SymbolDataStatus[];
     health: Record<DataProvider, ProviderHealth>;
-    tiingoUsage: { hour: number; day: number; hourlyBudget: number; dailyBudget: number };
+    tiingoUsage: { hour: number; day: number; hourlyBudget: number; dailyBudget: number; plan: TiingoPlan };
     keys: { tiingo: KeySource; alphavantage: KeySource; finnhub: 'server' | 'none' };
 };
 
@@ -71,13 +72,14 @@ async function barStatuses(symbols: string[]): Promise<Record<string, BarStatus>
 export async function getMarketDataStatus(userId: string): Promise<MarketDataStatus> {
     const [all, own, basket] = await Promise.all([getTrackedSymbols(), ownSymbols(userId), readPolicySymbols(userId)]);
     const tracked = all.filter((s) => own.has(s) || basket.includes(s));
-    const [latest, tiingo, alphavantage, health, , notes] = await Promise.all([
+    const [latest, tiingo, alphavantage, health, , notes, plan] = await Promise.all([
         getStoredLatest(tracked),
         keySource(userId, 'tiingo'),
         keySource(userId, 'alphavantage'),
         getProviderHealth(),
         restoreTiingoBudget(),
         barStatuses(tracked),
+        tiingoCredentialsFor(userId).then((c) => c.plan, () => 'starter' as const),
     ]);
     const now = new Date();
     const symbols = tracked.map((symbol): SymbolDataStatus => {
@@ -94,7 +96,7 @@ export async function getMarketDataStatus(userId: string): Promise<MarketDataSta
         expected: assessFreshness(null, now).expected,
         symbols,
         health,
-        tiingoUsage: getTiingoUsage(),
+        tiingoUsage: getTiingoUsage(Date.now(), plan),
         keys: { tiingo, alphavantage, finnhub },
     };
 }

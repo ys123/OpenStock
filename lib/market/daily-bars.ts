@@ -3,9 +3,9 @@ import 'server-only';
 // close and markup, ledger valuation, dividends, moving-average alerts, base rates) reads the store; a read that finds
 // the store behind the last complete session fetches only the missing days first.
 //
-// Request budget (Tiingo free plan: 50 an hour, 1,000 a day): a tracked symbol costs one request for its ten-year
+// Request budget (Tiingo Starter: 50 an hour, 1,000 a day): a tracked symbol costs one request for its ten-year
 // backfill and then one a trading day, after 16:30 New York. Tracked = held in the ledger, the ETF basket, then
-// watchlists, at most 30 symbols. The basket = every ETF any user's policy versions name (R7). A symbol outside that set isn't stored; its last year is kept in memory for six
+// watchlists, at most 30 symbols (500 when the background key is on Power, lib/tiingo-plan.ts). The basket = every ETF any user's policy versions name (R7). A symbol outside that set isn't stored; its last year is kept in memory for six
 // hours (lib/market/tiingo.ts) so a stock page or a typed symbol still works.
 
 import { connectToDatabase } from '@/database/mongoose';
@@ -19,7 +19,8 @@ import { addDays } from '@/lib/nyse-calendar';
 import { assessFreshness, lastCompleteSession, type Freshness } from '@/lib/market/freshness';
 import { fetchTiingoHistory, getUnstoredDailyBars } from '@/lib/market/tiingo';
 import { tiingoTicker, type TiingoError } from '@/lib/tiingo';
-import { getBackgroundTiingoKey } from '@/lib/secrets/api-keys';
+import { getBackgroundTiingoCredentials } from '@/lib/secrets/api-keys';
+import { DEFAULT_TIINGO_PLAN, tiingoLimits, type TiingoPlan } from '@/lib/tiingo-plan';
 
 // date = exchange-local YYYY-MM-DD (also the ex-date of divCash). Raw prices; adjClose is split- and dividend-adjusted.
 export type DailyBar = {
@@ -35,10 +36,11 @@ export type DailyBar = {
     fetchedAt: string; // ISO time the row was fetched
 };
 
-export const MAX_TRACKED = 30;
+/** Starter's cap on tracked symbols; a Power key's is in lib/tiingo-plan.ts. */
+export const MAX_TRACKED = tiingoLimits('starter').maxTracked;
 export const BACKFILL_YEARS = 10;
 // After a failed or empty fetch, a symbol is not asked about again for this long
-const RETRY_AFTER_MS = 60 * 60_000; // 30 tracked symbols x 1 an hour stays under the 40-an-hour cap
+const RETRY_AFTER_MS = 60 * 60_000; // tracked symbols x 1 an hour stays under the hourly cap (30 of 40; Power 500 of 8,000)
 const TRACKED_TTL_MS = 10 * 60_000;
 
 const normalize = (symbol: string) => (symbol || '').trim().toUpperCase();
@@ -47,12 +49,12 @@ const normalize = (symbol: string) => (symbol || '').trim().toUpperCase();
 
 let trackedCache: { symbols: string[]; until: number } | null = null;
 
-// Held (any user's ledger), then the basket, then watchlists, deduplicated, capped at MAX_TRACKED. Only symbols
-// Tiingo's US feed can have.
-export function pickTracked(held: readonly string[], basket: readonly string[], watched: readonly string[]): string[] {
+// Held (any user's ledger), then the basket, then watchlists, deduplicated, capped at `max` (the background key's
+// plan). Only symbols Tiingo's US feed can have.
+export function pickTracked(held: readonly string[], basket: readonly string[], watched: readonly string[], max = MAX_TRACKED): string[] {
     const out: string[] = [];
     for (const s of [...held, ...basket, ...watched].map(normalize)) {
-        if (out.length >= MAX_TRACKED) break;
+        if (out.length >= max) break;
         if (tiingoTicker(s) && !out.includes(s)) out.push(s);
     }
     return out;
@@ -73,9 +75,23 @@ export async function getTrackedSymbols(): Promise<string[]> {
     } catch (e) {
         console.warn('[daily-bars] tracked symbols: database unavailable', e instanceof Error ? e.message : e);
     }
-    const symbols = pickTracked(held.sort(), basket, watched.sort());
+    const symbols = pickTracked(held.sort(), basket, watched.sort(), tiingoLimits(await backgroundPlan()).maxTracked);
     trackedCache = { symbols, until: Date.now() + TRACKED_TTL_MS };
     return symbols;
+}
+
+// The plan of the key the background fill uses: it pays for every tracked symbol, so it sets how many there are.
+async function backgroundPlan(): Promise<TiingoPlan> {
+    try {
+        return (await getBackgroundTiingoCredentials()).plan;
+    } catch {
+        return DEFAULT_TIINGO_PLAN;
+    }
+}
+
+/** Forget the cached tracked set (the plan changed in Profile): the next read picks it again. */
+export function forgetTrackedSymbols() {
+    trackedCache = null;
 }
 
 // ---- store -----------------------------------------------------------------------------------------------------
@@ -118,7 +134,7 @@ export type SyncOutcome =
     | { status: 'failed'; reason: BarFailureReason }
     | { status: 'budget' };
 
-/** Requests a caller allows a run of syncs (POST /api/market/sync-bars passes 20); each Tiingo fetch takes one. */
+/** Requests a caller allows a run of syncs (POST /api/market/sync-bars passes 20, Power 500); each Tiingo fetch takes one. */
 export type RequestLimit = { left: number; background?: boolean };
 
 const reasonOf = (e: TiingoError): BarFailureReason =>
@@ -164,7 +180,7 @@ async function syncSymbol(symbol: string, limit?: RequestLimit, now = new Date()
     const fetch = async (from: string) => {
         if (limit) limit.left--;
         const res = await fetchTiingoHistory(symbol, from, !!limit?.background);
-        // The shared 40/h, 200/day budget was spent before any request went out: nothing to take from the run's limit
+        // The shared hourly/daily budget was spent before any request went out: nothing to take from the run's limit
         if (limit && !res.ok && res.error === 'budget') limit.left++;
         return res;
     };
@@ -210,7 +226,8 @@ export async function ensureBars(symbol: string, limit?: RequestLimit, now?: Dat
 
 // ---- background fill (R18) -----------------------------------------------------------------------------------------
 
-export const SYNC_MAX_REQUESTS = 20;
+/** Starter's requests per background run; a Power key's is in lib/tiingo-plan.ts. */
+export const SYNC_MAX_REQUESTS = tiingoLimits('starter').syncMaxRequests;
 export type SyncBarsResult = {
     tracked: number; behind: number; added: number; updated: number; failed: number; remaining: number; requests: number;
     /** Why each failed symbol failed, so the crontab log says it without opening Profile. Market symbols only. */
@@ -222,11 +239,11 @@ export type SyncBarsResult = {
 /**
  * Brings every tracked symbol's stored bars up to date, without waiting for a page to read them (a watchlist-only symbol
  * was never read, so it was never stored). Symbols with nothing stored go first, then the most out of date. At most
- * SYNC_MAX_REQUESTS Tiingo requests per run, inside the shared 40/h and 200/day budget; what is left waits for the next
- * run. Does not widen the tracked set or its 30-symbol cap. The run is logged in provider_events.
+ * SYNC_MAX_REQUESTS Tiingo requests per run (Power: 500), inside the shared hourly and daily budget; what is left waits
+ * for the next run. Does not widen the tracked set or its cap (30 symbols; Power 500). The run is logged in provider_events.
  */
 // One run at a time: a second crontab line or a retry while a run is going waits for that run (each would otherwise
-// take its own 20 requests from the shared budget).
+// take its own requests from the shared budget).
 let fillRun: Promise<SyncBarsResult> | null = null;
 export function syncTrackedBars(now = new Date()): Promise<SyncBarsResult> {
     fillRun ??= syncTrackedBarsOnce(now).finally(() => { fillRun = null; });
@@ -244,10 +261,12 @@ async function syncTrackedBarsOnce(now: Date): Promise<SyncBarsResult> {
     const behind = symbols
         .filter((s) => !latest[s] || latest[s]!.date < expected)
         .sort((a, b) => (latest[a]?.date ?? '').localeCompare(latest[b]?.date ?? '') || a.localeCompare(b));
-    const limit: RequestLimit = { left: SYNC_MAX_REQUESTS, background: true };
+    const { key, plan } = await getBackgroundTiingoCredentials();
+    const maxRequests = tiingoLimits(plan).syncMaxRequests;
+    const limit: RequestLimit = { left: maxRequests, background: true };
     const out: SyncBarsResult = { tracked: symbols.length, behind: behind.length, added: 0, updated: 0, failed: 0, remaining: 0, requests: 0, failures: {} };
     // No key at all (none in .env, none saved in Profile): say so once instead of failing every symbol
-    if (behind.length && !(await getBackgroundTiingoKey())) {
+    if (behind.length && !key) {
         out.remaining = behind.length;
         out.stoppedBy = 'invalidKey';
         console.warn('[sync-bars] no Tiingo key: set TIINGO_API_KEY in .env or save one in Profile → API keys');
@@ -266,7 +285,7 @@ async function syncTrackedBarsOnce(now: Date): Promise<SyncBarsResult> {
         }
     }
     out.remaining = behind.length - k;
-    out.requests = SYNC_MAX_REQUESTS - limit.left;
+    out.requests = maxRequests - limit.left;
     const why = Object.entries(out.failures).map(([sym, r]) => `${sym}:${r}`).join(',');
     console.log(`[sync-bars] tracked=${out.tracked} behind=${out.behind} added=${out.added} updated=${out.updated} failed=${out.failed}${why ? ` (${why})` : ''} remaining=${out.remaining} requests=${out.requests}${out.stoppedBy ? ` stoppedBy=${out.stoppedBy}` : ''}`);
     try {

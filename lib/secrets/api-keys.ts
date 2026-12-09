@@ -8,6 +8,7 @@ import { userSecretModel, type UserSecretProvider } from '@/database/models/user
 import { getSession } from '@/lib/better-auth/auth';
 import { decryptSecret, secretAad } from '@/lib/secrets/crypto';
 import { TIINGO_URL, tiingoError } from '@/lib/tiingo';
+import { DEFAULT_TIINGO_PLAN, parseTiingoPlan, type TiingoPlan } from '@/lib/tiingo-plan';
 import { ALPHA_VANTAGE_URL, alphaVantageError, type ProviderError } from '@/lib/actions/fundamentals.helpers';
 
 export type ApiKeyProvider = UserSecretProvider;
@@ -22,8 +23,11 @@ export const envApiKey = (provider: ApiKeyProvider) => process.env[ENV_NAMES[pro
 
 export type StoredKey =
     | { state: 'none' }
-    | { state: 'ok'; key: string; last4?: string; updatedAt?: Date }
-    | { state: 'unreadable'; last4?: string; updatedAt?: Date };
+    | { state: 'ok'; key: string; last4?: string; updatedAt?: Date; plan: TiingoPlan }
+    | { state: 'unreadable'; last4?: string; updatedAt?: Date; plan: TiingoPlan };
+
+/** TIINGO_PLAN from .env: the plan of the server's TIINGO_API_KEY (a saved key carries its own, from Profile). */
+export const envTiingoPlan = (): TiingoPlan => parseTiingoPlan(process.env.TIINGO_PLAN);
 
 // The user's saved key for a provider, decrypted. A row that no longer decrypts (the master key changed or is
 // missing) counts as unreadable, never as an error the page has to handle.
@@ -33,10 +37,10 @@ export async function readStoredKey(userId: string, provider: ApiKeyProvider): P
     if (!row) return { state: 'none' };
     try {
         const key = decryptSecret({ ciphertext: row.ciphertext, iv: row.iv, authTag: row.authTag }, secretAad(userId, provider));
-        return { state: 'ok', key, last4: row.last4, updatedAt: row.updatedAt };
+        return { state: 'ok', key, last4: row.last4, updatedAt: row.updatedAt, plan: parseTiingoPlan(row.plan) };
     } catch {
         console.warn(`[api-keys] stored key unreadable provider=${provider} user=${userId}; using the server key`);
-        return { state: 'unreadable', last4: row.last4, updatedAt: row.updatedAt };
+        return { state: 'unreadable', last4: row.last4, updatedAt: row.updatedAt, plan: parseTiingoPlan(row.plan) };
     }
 }
 
@@ -63,6 +67,25 @@ export const getApiKey = cache(async (provider: ApiKeyProvider): Promise<string>
     return envApiKey(provider);
 });
 
+export type TiingoCredentials = { key: string; plan: TiingoPlan };
+
+/** The Tiingo key `userId` uses (their saved key, else the .env key, else '') and the plan that key is on. */
+export async function tiingoCredentialsFor(userId: string | null): Promise<TiingoCredentials> {
+    if (userId) {
+        try {
+            const stored = await readStoredKey(userId, 'tiingo');
+            if (stored.state === 'ok') return { key: stored.key, plan: stored.plan };
+        } catch {
+            console.warn('[api-keys] could not read the saved key provider=tiingo; using the server key');
+        }
+    }
+    const key = envApiKey('tiingo');
+    return { key, plan: key ? envTiingoPlan() : DEFAULT_TIINGO_PLAN };
+}
+
+/** The signed-in user's Tiingo key and its plan; same choice as getApiKey('tiingo'). One read per request. */
+export const getTiingoCredentials = cache(async (): Promise<TiingoCredentials> => tiingoCredentialsFor(await currentUserId()));
+
 /**
  * R25: the instance owner, the only account whose saved key a background job may use. The account with the
  * `OWNER_EMAIL` address from .env; without that setting, the account that signed up first. '' when there is none
@@ -87,17 +110,23 @@ export async function ownerUserId(): Promise<string> {
  * market data shared by every user, so the key only pays for the request. Never used for anything but Tiingo.
  */
 export async function getBackgroundTiingoKey(): Promise<string> {
+    return (await getBackgroundTiingoCredentials()).key;
+}
+
+/** getBackgroundTiingoKey's key and the plan it is on (TIINGO_PLAN for the .env key, the owner's choice for theirs). */
+export async function getBackgroundTiingoCredentials(): Promise<TiingoCredentials> {
     const key = envApiKey('tiingo');
-    if (key) return key;
+    if (key) return { key, plan: envTiingoPlan() };
     try {
         const owner = await ownerUserId();
-        if (!owner) return '';
-        const stored = await readStoredKey(owner, 'tiingo');
-        if (stored.state === 'ok') return stored.key;
+        if (owner) {
+            const stored = await readStoredKey(owner, 'tiingo');
+            if (stored.state === 'ok') return { key: stored.key, plan: stored.plan };
+        }
     } catch {
         console.warn('[api-keys] could not read the owner\'s Tiingo key for a background call');
     }
-    return '';
+    return { key: '', plan: DEFAULT_TIINGO_PLAN };
 }
 
 export type ProbeResult =

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/secrets/api-keys', () => ({ getApiKey: vi.fn(async (provider: string) => (provider === 'tiingo' ? 'tiingo-key-1234' : '')) }));
+vi.mock('@/lib/secrets/api-keys', () => ({ getTiingoCredentials: vi.fn(async () => ({ key: 'tiingo-key-1234', plan: 'starter' })) }));
 
 import { getProviderHealth, markFailure, markSuccess, resetProviderHealth, type ProviderEventStore } from '@/lib/market/provider-health';
 import { getTiingoUsage, getUnstoredDailyBars, resetTiingoState } from '@/lib/market/tiingo';

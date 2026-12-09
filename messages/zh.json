@@ -472,7 +472,7 @@
     "needsPassword": "保存 key 需要用密码登录。",
     "noMasterKey": "服务器没有设置 SECRETS_ENCRYPTION_KEY，无法保存 key。",
     "purposeAlphavantage": "ETF 持仓和财务数据（每天 25 次请求）",
-    "purposeTiingo": "日线、分红和实时价（免费：每小时 50 次请求）",
+    "purposeTiingo": "日线、分红和实时价",
     "testConnection": "测试连接",
     "checking": "正在检查…（最多 30 秒）",
     "checkRest": "日线（REST）",
@@ -480,7 +480,15 @@
     "checkStreamClosed": "已连接、已订阅；休市中，暂无报价",
     "checkRequests": "用掉每小时额度中的 {count, plural, other {# 次请求}}",
     "checkKeyUser": "用这里保存的 key 测试",
-    "checkKeyServer": "用服务器的 TIINGO_API_KEY 测试"
+    "checkKeyServer": "用服务器的 TIINGO_API_KEY 测试",
+    "planLabel": "套餐",
+    "plan_starter": "Starter（免费）",
+    "plan_power": "Power",
+    "planLimits": "本系统上限：每小时 {hourly, number} 次 · 每天 {daily, number} 次 · 跟踪 {tracked} 个代码",
+    "planFromEnv": "服务器 key 的套餐由 .env 的 TIINGO_PLAN 决定",
+    "planNoKey": "保存 key 后可选择",
+    "planSaved": "已切换到 {plan}",
+    "planNeedsKey": "先在这里保存自己的 Tiingo key，再选择套餐。"
   },
   "Dashboard": {
     "title": "总览",

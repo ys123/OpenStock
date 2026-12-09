@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ key: 'tiingo-key-1234' }));
-vi.mock('@/lib/secrets/api-keys', () => ({ getApiKey: vi.fn(async (provider: string) => (provider === 'tiingo' ? h.key : '')) }));
+const h = vi.hoisted(() => ({ key: 'tiingo-key-1234', plan: 'starter' as 'starter' | 'power' }));
+vi.mock('@/lib/secrets/api-keys', () => ({ getTiingoCredentials: vi.fn(async () => ({ key: h.key, plan: h.plan })) }));
 
 import {
     barsFromTiingo,
@@ -159,5 +159,18 @@ describe('tiingo requests', () => {
         for (const s of symbols) await getUnstoredDailyBars(s);
         expect(fetchMock).toHaveBeenCalledTimes(40);
         expect(getTiingoUsage()).toMatchObject({ hour: 40, day: 40, hourlyBudget: 40, dailyBudget: 200 });
+    });
+
+    it('lets a key marked Power past the Starter caps', async () => {
+        h.plan = 'power';
+        try {
+            const fetchMock = vi.mocked(fetch);
+            fetchMock.mockImplementation(async () => json(EOD));
+            for (let i = 0; i < 60; i++) await getUnstoredDailyBars(`P${i}`);
+            expect(fetchMock).toHaveBeenCalledTimes(60);
+            expect(getTiingoUsage(Date.now(), 'power')).toMatchObject({ hour: 60, hourlyBudget: 8000, dailyBudget: 80000, plan: 'power' });
+        } finally {
+            h.plan = 'starter';
+        }
     });
 });

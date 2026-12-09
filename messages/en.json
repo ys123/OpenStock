@@ -472,7 +472,7 @@
     "needsPassword": "Saving keys needs a password sign-in.",
     "noMasterKey": "The server has no SECRETS_ENCRYPTION_KEY, so keys can't be saved.",
     "purposeAlphavantage": "ETF holdings and financials (25 requests a day)",
-    "purposeTiingo": "Daily bars, dividends and live prices (free: 50 requests an hour)",
+    "purposeTiingo": "Daily bars, dividends and live prices",
     "testConnection": "Test connection",
     "checking": "Checking… (up to 30 s)",
     "checkRest": "Daily prices (REST)",
@@ -480,7 +480,15 @@
     "checkStreamClosed": "Connected and subscribed; the market is closed, so no prices yet",
     "checkRequests": "{count, plural, one {# request} other {# requests}} used from the hourly budget",
     "checkKeyUser": "tested with the key saved here",
-    "checkKeyServer": "tested with the server's TIINGO_API_KEY"
+    "checkKeyServer": "tested with the server's TIINGO_API_KEY",
+    "planLabel": "Plan",
+    "plan_starter": "Starter (free)",
+    "plan_power": "Power",
+    "planLimits": "This app's caps: {hourly, number} requests an hour · {daily, number} a day · {tracked} tracked symbols",
+    "planFromEnv": "the server key's plan comes from TIINGO_PLAN in .env",
+    "planNoKey": "choose after saving a key",
+    "planSaved": "Switched to {plan}",
+    "planNeedsKey": "Save your own Tiingo key here first, then choose its plan."
   },
   "Dashboard": {
     "title": "Overview",

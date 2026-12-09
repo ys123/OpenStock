@@ -1,0 +1,42 @@
+// Tiingo plans and the limits this app keeps under each. Pure: imported by the Profile card as well as the server.
+//
+// Tiingo's published limits (tiingo.com/about/pricing, checked 2026-12-09):
+//   Starter (free): 50 requests an hour, 1,000 a day, 500 unique symbols a month, 1 GB a month.
+//   Power:          10,000 requests an hour, 100,000 a day, all symbols, 40 GB a month.
+// The app caps itself below them so a bug or a restart loop can't spend the plan: Starter keeps the original
+// 40 an hour and 200 a day (acceptance A4); Power keeps 80% of each.
+//
+// There is no documented Tiingo endpoint that says which plan a key is on, so the plan is chosen by hand: in Profile →
+// API keys for a saved key, or with TIINGO_PLAN=power in .env for the server's TIINGO_API_KEY. Default: Starter.
+
+export const TIINGO_PLANS = ['starter', 'power'] as const;
+export type TiingoPlan = (typeof TIINGO_PLANS)[number];
+export const DEFAULT_TIINGO_PLAN: TiingoPlan = 'starter';
+
+export const isTiingoPlan = (value: unknown): value is TiingoPlan =>
+    typeof value === 'string' && (TIINGO_PLANS as readonly string[]).includes(value);
+
+/** Anything that isn't a known plan name (missing, misspelt) reads as Starter: the safe side. */
+export const parseTiingoPlan = (value: unknown): TiingoPlan => {
+    const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+    return isTiingoPlan(v) ? v : DEFAULT_TIINGO_PLAN;
+};
+
+export type TiingoLimits = {
+    /** The app's own request caps, shared by every Tiingo REST call (bars, lookups, the Profile check). */
+    hourly: number;
+    daily: number;
+    /** Symbols whose daily bars are stored and kept up to date (held, then basket, then watchlists). */
+    maxTracked: number;
+    /** Requests one background fill (POST /api/market/sync-bars) may make. */
+    syncMaxRequests: number;
+    /** ETF checks per user per ten minutes when changing the policy basket. */
+    etfChecks: number;
+};
+
+export const TIINGO_LIMITS: Record<TiingoPlan, TiingoLimits> = {
+    starter: { hourly: 40, daily: 200, maxTracked: 30, syncMaxRequests: 20, etfChecks: 20 },
+    power: { hourly: 8_000, daily: 80_000, maxTracked: 500, syncMaxRequests: 500, etfChecks: 200 },
+};
+
+export const tiingoLimits = (plan: TiingoPlan): TiingoLimits => TIINGO_LIMITS[plan] ?? TIINGO_LIMITS.starter;

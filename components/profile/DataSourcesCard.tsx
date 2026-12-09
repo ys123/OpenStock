@@ -17,7 +17,7 @@ export default function DataSourcesCard({ status }: { status: MarketDataStatus }
     const u = status.tiingoUsage;
 
     const sources = [
-        { name: 'Tiingo', icon: Waypoints, how: t('tiingoHow'), key: status.keys.tiingo, health: status.health.tiingo, extra: t('tiingoUsage', { hour: u.hour, hourly: u.hourlyBudget, day: u.day, daily: u.dailyBudget }) },
+        { name: 'Tiingo', icon: Waypoints, how: t('tiingoHow'), key: status.keys.tiingo, health: status.health.tiingo, extra: `${t('tiingoUsage', { hour: u.hour, hourly: u.hourlyBudget, day: u.day, daily: u.dailyBudget })}${u.plan === 'power' ? ' · Power' : ''}` },
         { name: 'Finnhub', icon: LineChart, how: t('finnhubHow'), key: status.keys.finnhub, health: status.health.finnhub, extra: null },
         { name: 'Alpha Vantage', icon: Coins, how: t('alphaVantageHow'), key: status.keys.alphavantage, health: status.health.alphavantage, extra: null },
     ];

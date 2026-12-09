@@ -1,4 +1,5 @@
 import { Schema, model, models, type Document, type Model } from 'mongoose';
+import { TIINGO_PLANS, type TiingoPlan } from '@/lib/tiingo-plan';
 import { modelOn, type DbHandle } from '@/database/request-connection';
 
 // Keys saved for providers that were removed (Adanos, AlphAI, Twelve Data, Business Quant) stay in the collection,
@@ -16,6 +17,8 @@ export interface IUserSecret extends Document {
     authTag: string;
     keyVersion: number;
     last4?: string;
+    /** Tiingo only: the plan the key is on (Profile → API keys). Missing = Starter. */
+    plan?: TiingoPlan;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -29,6 +32,7 @@ const UserSecretSchema = new Schema<IUserSecret>(
         authTag: { type: String, required: true },
         keyVersion: { type: Number, required: true, default: 1 },
         last4: { type: String },
+        plan: { type: String, enum: [...TIINGO_PLANS] },
     },
     { timestamps: true, collection: 'user_secrets' }
 );

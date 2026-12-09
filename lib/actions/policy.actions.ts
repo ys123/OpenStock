@@ -10,6 +10,8 @@ import { readPolicyVersions } from '@/lib/policy-store';
 import { isUsEtp } from '@/lib/actions/finnhub.actions';
 import { isRateLimited } from '@/lib/rate-limit';
 import { daysAgo, getDailyBars } from '@/lib/market/daily-bars';
+import { tiingoCredentialsFor } from '@/lib/secrets/api-keys';
+import { tiingoLimits } from '@/lib/tiingo-plan';
 
 export type PolicyState = { versions: PolicyVersion[]; current: PolicyVersion | null; pending: PolicyVersion[] };
 
@@ -33,15 +35,22 @@ const etfDeps = {
 const checkEtf = (symbol: string) => checkBasketSymbol(symbol, etfDeps);
 
 /** For Profile's "add ETF" field, before the change is saved. proposePolicy checks again. */
-// A symbol not yet stored costs a Tiingo request from the budget every account shares (40 an hour), and sign-up is
-// open: a per-user limit keeps one account from spending it on lookups.
-const CHECK_LIMIT = 20;
+// A symbol not yet stored costs a Tiingo request from the budget every account shares (40 an hour on Starter), and
+// sign-up is open: a per-user limit keeps one account from spending it on lookups. 20 per ten minutes; 200 when the
+// key the user's lookups go through is on Power.
 const CHECK_WINDOW_S = 600;
+const checkLimit = async (userId: string) => {
+    try {
+        return tiingoLimits((await tiingoCredentialsFor(userId)).plan).etfChecks;
+    } catch {
+        return tiingoLimits('starter').etfChecks;
+    }
+};
 
 export async function checkPolicyEtf(symbol: string): Promise<EtfCheck> {
     const userId = await requireUserId();
     const s = String(symbol ?? '').trim().toUpperCase();
-    if (await isRateLimited(`policy-etf:${userId}`, CHECK_LIMIT, CHECK_WINDOW_S)) return { ok: false, symbol: s, error: 'rateLimited' };
+    if (await isRateLimited(`policy-etf:${userId}`, await checkLimit(userId), CHECK_WINDOW_S)) return { ok: false, symbol: s, error: 'rateLimited' };
     return checkEtf(s);
 }
 
@@ -55,7 +64,7 @@ export async function proposePolicy(settings: PolicySettings, reason: string): P
     if (latest && samePolicy(latest.settings, checked.settings)) return { ok: false, error: 'unchanged' };
     // Only ETFs new to the basket are checked: one already in a saved version stays allowed
     const fresh = newBasketSymbols(versions, checked.settings);
-    if (fresh.length && await isRateLimited(`policy-etf:${userId}`, CHECK_LIMIT, CHECK_WINDOW_S, fresh.length)) {
+    if (fresh.length && await isRateLimited(`policy-etf:${userId}`, await checkLimit(userId), CHECK_WINDOW_S, fresh.length)) {
         return { ok: false, error: 'rateLimited', symbol: fresh[0] };
     }
     for (const symbol of fresh) {

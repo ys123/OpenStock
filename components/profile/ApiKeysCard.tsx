@@ -11,12 +11,14 @@ import {
     checkTiingoConnection,
     deleteApiKey,
     saveApiKey,
+    setTiingoPlan,
     testApiKey,
     type ApiKeyActionError,
     type ApiKeyProviderStatus,
     type ApiKeyStatus,
     type TiingoConnectionCheck,
 } from '@/lib/actions/api-keys.actions';
+import { TIINGO_PLANS, tiingoLimits, type TiingoPlan } from '@/lib/tiingo-plan';
 
 const PROVIDERS = {
     tiingo: { name: 'Tiingo', purposeKey: 'purposeTiingo', icon: Waypoints },
@@ -125,6 +127,56 @@ export default function ApiKeysCard({ status }: { status: ApiKeyStatus }) {
         }
     };
 
+    // Starter / Power for the saved Tiingo key; the limits below follow it at once
+    const onPlan = async (plan: TiingoPlan) => {
+        setBusy('tiingo');
+        try {
+            const result = await setTiingoPlan(plan);
+            if (!result.ok) toast.error(result.error === 'no-key' ? t('planNeedsKey') : errorText(result.error, 'Tiingo'));
+            else {
+                toast.success(t('planSaved', { plan: t(`plan_${plan}`) }));
+                router.refresh();
+            }
+        } catch {
+            toast.error(t('failed'));
+        } finally {
+            setBusy(null);
+        }
+    };
+
+    const planRow = (row: ApiKeyProviderStatus) => {
+        const plan = row.plan ?? 'starter';
+        const editable = row.planSource === 'user';
+        const limits = tiingoLimits(plan);
+        return (
+            <div className="mt-2.5 space-y-1.5" data-testid="tiingo-plan">
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[12.5px] text-faint" id="tiingo-plan-label">{t('planLabel')}</span>
+                    <div role="radiogroup" aria-labelledby="tiingo-plan-label" className="flex gap-1">
+                        {TIINGO_PLANS.map((p) => (
+                            <button
+                                key={p}
+                                type="button"
+                                role="radio"
+                                aria-checked={plan === p}
+                                className={`btn h-7 px-2.5 text-[12.5px] ${plan === p ? 'btn-primary' : 'btn-ghost'}`}
+                                disabled={!editable || busy === 'tiingo' || plan === p}
+                                onClick={() => onPlan(p)}
+                            >
+                                {t(`plan_${p}`)}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+                <p className="text-[12px] text-faint num">
+                    {t('planLimits', { hourly: limits.hourly, daily: limits.daily, tracked: limits.maxTracked })}
+                    {row.planSource === 'server' && <> · {t('planFromEnv')}</>}
+                    {!row.planSource && <> · {t('planNoKey')}</>}
+                </p>
+            </div>
+        );
+    };
+
     const statusPill = (row: ApiKeyProviderStatus) => {
         if (row.source === 'user') {
             return <span className="pill is-up">{row.last4 ? t('statusSaved', { last4: row.last4 }) : t('statusSavedShort')}</span>;
@@ -190,6 +242,7 @@ export default function ApiKeysCard({ status }: { status: ApiKeyStatus }) {
                                     </button>
                                 )}
                             </div>
+                            {row.provider === 'tiingo' && planRow(row)}
                             {row.provider === 'tiingo' && tiingoCheck && (
                                 <ul className="mt-2.5 space-y-1 text-[12px] num" aria-live="polite">
                                     <li className={tiingoCheck.rest.status === 'pass' ? 'text-up' : 'text-down'}>

@@ -11,7 +11,9 @@ import { USER_SECRET_PROVIDERS, userSecretModel } from '@/database/models/user-s
 import { auth, requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { isRateLimited } from '@/lib/rate-limit';
 import { encryptSecret, hasMasterKey, KEY_VERSION, secretAad } from '@/lib/secrets/crypto';
-import { envApiKey, probeApiKey, readStoredKey, type ApiKeyProvider, type ProbeResult } from '@/lib/secrets/api-keys';
+import { envApiKey, envTiingoPlan, probeApiKey, readStoredKey, type ApiKeyProvider, type ProbeResult } from '@/lib/secrets/api-keys';
+import { forgetTrackedSymbols } from '@/lib/market/daily-bars';
+import { isTiingoPlan, type TiingoPlan } from '@/lib/tiingo-plan';
 import { markFailure, markSuccess } from '@/lib/market/provider-health';
 import { reserveTiingoRequest } from '@/lib/market/tiingo';
 import { runTiingoCheck } from '@/lib/market/tiingo-check.mjs';
@@ -23,6 +25,9 @@ export type ApiKeyProviderStatus = {
     source: ApiKeySource;
     last4?: string;
     updatedAt?: string;
+    /** Tiingo only: the plan of the key in use; 'user' = chosen here for the saved key, 'server' = TIINGO_PLAN in .env. */
+    plan?: TiingoPlan;
+    planSource?: 'user' | 'server';
 };
 
 export type ApiKeyStatus = {
@@ -40,6 +45,8 @@ export type SaveApiKeyResult =
     | { ok: false; error: ApiKeyActionError; status?: number };
 
 export type DeleteApiKeyResult = { ok: true } | { ok: false; error: ApiKeyActionError };
+
+export type SetTiingoPlanResult = { ok: true; plan: TiingoPlan } | { ok: false; error: ApiKeyActionError };
 
 export type TestApiKeyResult =
     | { ok: true; result: ProbeResult['result']; status?: number }
@@ -89,9 +96,14 @@ export async function getApiKeyStatus(): Promise<ApiKeyStatus> {
     const providers = await Promise.all(USER_SECRET_PROVIDERS.map(async (provider): Promise<ApiKeyProviderStatus> => {
         const stored = await readStoredKey(userId, provider);
         const updatedAt = stored.state !== 'none' ? stored.updatedAt?.toISOString() : undefined;
-        if (stored.state === 'ok') return { provider, source: 'user', last4: stored.last4, updatedAt };
-        if (stored.state === 'unreadable') return { provider, source: 'user-unreadable', updatedAt };
-        return { provider, source: envApiKey(provider) ? 'server' : 'none' };
+        const tiingo = provider === 'tiingo';
+        if (stored.state === 'ok') {
+            return { provider, source: 'user', last4: stored.last4, updatedAt, ...(tiingo ? { plan: stored.plan, planSource: 'user' as const } : {}) };
+        }
+        const server = envApiKey(provider) ? 'server' : 'none';
+        const envPlan = tiingo && server === 'server' ? { plan: envTiingoPlan(), planSource: 'server' as const } : {};
+        if (stored.state === 'unreadable') return { provider, source: 'user-unreadable', updatedAt, ...envPlan };
+        return { provider, source: server, ...envPlan };
     }));
     const finnhub = FINNHUB_ENV_NAMES.some((name) => process.env[name]?.trim()) ? 'server' : 'none';
 
@@ -166,6 +178,28 @@ export async function deleteApiKey(input: { provider: ApiKeyProvider; currentPas
     return { ok: true };
 }
 
+// Profile → API keys → Tiingo plan. Applies to the user's own saved key only: the server's TIINGO_API_KEY is on the plan
+// TIINGO_PLAN in .env says, so no account can raise the limits on a key it doesn't own. No password: the plan is not
+// a secret, and the wrong choice only means Tiingo answers 429 sooner (Starter is the default and the safe side).
+export async function setTiingoPlan(plan: TiingoPlan): Promise<SetTiingoPlanResult> {
+    const userId = await currentUser();
+    if (!userId) return { ok: false, error: 'unauthorized' };
+    if (!isTiingoPlan(plan)) return { ok: false, error: 'failed' };
+    if (await rateLimited(userId)) return { ok: false, error: 'rate-limited' };
+    try {
+        const db = await connectToDatabase();
+        const res = await userSecretModel(db).updateOne({ userId, provider: 'tiingo' }, { $set: { plan } }, { runValidators: true });
+        if (!res.matchedCount) return { ok: false, error: 'no-key' };
+    } catch {
+        console.error(`[api-keys] plan change failed provider=tiingo user=${userId}`);
+        return { ok: false, error: 'failed' };
+    }
+    forgetTrackedSymbols(); // the owner's plan sets how many symbols are tracked
+    console.log(`[api-keys] tiingo plan=${plan} user=${userId}`);
+    revalidatePath('/profile');
+    return { ok: true, plan };
+}
+
 export async function testApiKey(provider: ApiKeyProvider): Promise<TestApiKeyResult> {
     const userId = await currentUser();
     if (!userId) return { ok: false, error: 'unauthorized' };
@@ -203,12 +237,13 @@ export async function checkTiingoConnection(): Promise<TiingoConnectionResult> {
     const stored = await readStoredKey(userId, 'tiingo').catch(() => ({ state: 'none' as const }));
     const source = stored.state === 'ok' ? 'user' : 'server';
     const apiKey = stored.state === 'ok' ? stored.key : envApiKey('tiingo');
+    const plan = stored.state === 'ok' ? stored.plan : envTiingoPlan();
     if (!apiKey) return { ok: false, error: 'no-key' };
 
     let at: Date | null = null;
     const r = await runTiingoCheck(apiKey, {
         waitMs: CONNECTION_WAIT_MS,
-        beforeRest: async () => (at = await reserveTiingoRequest()) !== null,
+        beforeRest: async () => (at = await reserveTiingoRequest(plan)) !== null,
         afterRest: (passed, code) => {
             const mark = { request: true, at: at ?? new Date() };
             if (passed) markSuccess('tiingo', mark);

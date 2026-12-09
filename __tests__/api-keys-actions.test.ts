@@ -12,10 +12,12 @@ const h = vi.hoisted(() => {
         state: { userId: 'user-a' as string | null, accounts: ['credential'], limited: false },
         model: {
             findOne: (q: { userId: string; provider: string }) => ({ lean: async () => rows.get(id(q)) ?? null }),
-            updateOne: vi.fn(async (q: { userId: string; provider: string }, update: { $set?: object; $unset?: Record<string, 1> }) => {
+            updateOne: vi.fn(async (q: { userId: string; provider: string }, update: { $set?: object; $unset?: Record<string, 1> }, opts?: { upsert?: boolean }) => {
+                if (!rows.has(id(q)) && !opts?.upsert) return { matchedCount: 0 };
                 const next: Record<string, unknown> = { ...(rows.get(id(q)) ?? { ...q, createdAt: new Date() }), ...update.$set, updatedAt: new Date() };
                 for (const field of Object.keys(update.$unset ?? {})) delete next[field];
                 rows.set(id(q), next);
+                return { matchedCount: 1 };
             }),
             deleteOne: vi.fn(async (q: { userId: string; provider: string }) => { rows.delete(id(q)); }),
         },
@@ -48,7 +50,7 @@ vi.mock('@/lib/better-auth/auth', () => {
     };
 });
 
-import { deleteApiKey, getApiKeyStatus, saveApiKey, testApiKey } from '@/lib/actions/api-keys.actions';
+import { deleteApiKey, getApiKeyStatus, saveApiKey, setTiingoPlan, testApiKey } from '@/lib/actions/api-keys.actions';
 
 let fetchSpy: MockInstance<typeof fetch>;
 const respond = (status: number) => fetchSpy.mockResolvedValue(new Response('{"stocks":[]}', { status }));
@@ -71,6 +73,38 @@ afterEach(() => {
     delete process.env.TIINGO_API_KEY;
     delete process.env.ALPHA_VANTAGE_API_KEY;
     delete process.env.FINNHUB_API_KEY;
+    delete process.env.TIINGO_PLAN;
+});
+
+describe('setTiingoPlan', () => {
+    const tiingoRow = async () => (await getApiKeyStatus()).providers.find((p) => p.provider === 'tiingo');
+
+    it('marks the saved key Power and keeps it when the key is replaced', async () => {
+        await saveApiKey({ provider: 'tiingo', apiKey: USER_KEY, currentPassword: PASSWORD });
+        expect(await tiingoRow()).toMatchObject({ source: 'user', plan: 'starter', planSource: 'user' });
+        await expect(setTiingoPlan('power')).resolves.toEqual({ ok: true, plan: 'power' });
+        expect(await tiingoRow()).toMatchObject({ plan: 'power', planSource: 'user' });
+        await saveApiKey({ provider: 'tiingo', apiKey: `${USER_KEY}x`, currentPassword: PASSWORD });
+        expect(await tiingoRow()).toMatchObject({ plan: 'power' });
+    });
+
+    it("can't raise the server key's plan; TIINGO_PLAN in .env sets it", async () => {
+        process.env.TIINGO_API_KEY = 'server-key-0123456789';
+        expect(await tiingoRow()).toMatchObject({ source: 'server', plan: 'starter', planSource: 'server' });
+        await expect(setTiingoPlan('power')).resolves.toEqual({ ok: false, error: 'no-key' });
+        expect(h.rows.size).toBe(0);
+        process.env.TIINGO_PLAN = 'Power';
+        expect(await tiingoRow()).toMatchObject({ plan: 'power', planSource: 'server' });
+    });
+
+    it('refuses an unknown plan, a signed-out caller and the rate limit', async () => {
+        await saveApiKey({ provider: 'tiingo', apiKey: USER_KEY, currentPassword: PASSWORD });
+        await expect(setTiingoPlan('enterprise' as never)).resolves.toEqual({ ok: false, error: 'failed' });
+        h.state.limited = true;
+        await expect(setTiingoPlan('power')).resolves.toEqual({ ok: false, error: 'rate-limited' });
+        h.state.userId = null;
+        await expect(setTiingoPlan('power')).resolves.toEqual({ ok: false, error: 'unauthorized' });
+    });
 });
 
 describe('saveApiKey', () => {

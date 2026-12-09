@@ -39,7 +39,7 @@ export const profileData: ProfileData = {
             finnhub: { lastSuccessAt: at, lastFailureAt: null, lastError: null },
             alphavantage: { lastSuccessAt: null, lastFailureAt: null, lastError: null },
         },
-        tiingoUsage: { hour: 0, day: 13, hourlyBudget: 40, dailyBudget: 200 },
+        tiingoUsage: { hour: 0, day: 13, hourlyBudget: 40, dailyBudget: 200, plan: 'starter' },
         keys: { tiingo: 'user', alphavantage: 'user', finnhub: 'server' },
     },
     focusMode: false,

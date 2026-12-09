@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
     basket: [] as string[],
     fetchHistory: vi.fn(),
     key: 'k',
+    plan: 'starter' as 'starter' | 'power',
 }));
 const sorted = (rows: Row[], dir: 1 | -1) => [...rows].sort((a, b) => (a.date < b.date ? -dir : dir));
 vi.mock('@/database/mongoose', () => ({ connectToDatabase: async () => ({}) }));
@@ -42,7 +43,7 @@ vi.mock('@/database/models/market-bar-status.model', () => ({
     }),
 }));
 vi.mock('@/database/models/provider-event.model', () => ({ providerEventModel: () => ({ create: async (r: Record<string, unknown>) => { h.events.push(r); } }) }));
-vi.mock('@/lib/secrets/api-keys', () => ({ getBackgroundTiingoKey: async () => h.key }));
+vi.mock('@/lib/secrets/api-keys', () => ({ getBackgroundTiingoKey: async () => h.key, getBackgroundTiingoCredentials: async () => ({ key: h.key, plan: h.plan ?? 'starter' }) }));
 vi.mock('@/lib/market/tiingo', () => ({ fetchTiingoHistory: h.fetchHistory, getUnstoredDailyBars: vi.fn() }));
 
 import { resetDailyBarsState, syncTrackedBars, SYNC_MAX_REQUESTS } from '@/lib/market/daily-bars';
@@ -58,6 +59,7 @@ beforeEach(() => {
     h.rows = []; h.status.clear(); h.events = []; h.held = []; h.watched = []; h.basket = [];
     h.fetchHistory.mockReset();
     h.key = 'k';
+    h.plan = 'starter';
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -77,6 +79,14 @@ describe('daily-bar fill (R18)', () => {
         vi.stubEnv('CRON_SECRET', 'a-long-cron-secret-value');
         expect((await POST(new Request('http://x/api/market/sync-bars', { method: 'POST' }))).status).toBe(401);
         expect((await POST(new Request('http://x/api/market/sync-bars', { method: 'POST', headers: { 'x-cron-secret': 'wrong-secret-value-123' } }))).status).toBe(401);
+    });
+
+    it('tracks up to 500 symbols and fills them in one run when the background key is on Power', async () => {
+        h.plan = 'power';
+        h.watched = symbolsN(60);
+        h.fetchHistory.mockImplementation(async () => ok());
+        const r = await syncTrackedBars(NOW);
+        expect(r).toMatchObject({ tracked: 60, behind: 60, added: 60, remaining: 0, requests: 60 });
     });
 
     it('makes at most 20 requests a run and continues next run; stops when Tiingo\'s budget is spent (B47)', async () => {

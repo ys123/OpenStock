@@ -2,13 +2,16 @@ import 'server-only';
 // Tiingo requests, with the key from Profile -> API keys (else TIINGO_API_KEY). The key travels in the
 // Authorization header and is never logged; cache entries are keyed by an 8-hex fingerprint of it.
 //
-// The free plan allows 50 requests an hour and 1,000 a day. Daily bars are stored in Mongo (market_daily_bars,
+// Starter (free) allows 50 requests an hour and 1,000 a day. Daily bars are stored in Mongo (market_daily_bars,
 // lib/market/daily-bars.ts), so after a symbol's ten-year backfill each trading day costs one small request; the
 // server caps itself at 40 an hour and 200 a day (acceptance A4) so a bug or a restart loop can't spend the plan.
+// A key marked Power (Profile → API keys, or TIINGO_PLAN for the .env key) gets the Power caps in lib/tiingo-plan.ts.
+// The count is one for the whole server; each request is checked against the caps of the key that makes it.
 
 import { createHash } from 'node:crypto';
 import type { DailyBar } from '@/lib/market/daily-bars';
-import { getApiKey, getBackgroundTiingoKey } from '@/lib/secrets/api-keys';
+import { getBackgroundTiingoCredentials, getTiingoCredentials } from '@/lib/secrets/api-keys';
+import { DEFAULT_TIINGO_PLAN, tiingoLimits, type TiingoPlan } from '@/lib/tiingo-plan';
 import { markFailure, markSuccess, storedRequestTimes } from '@/lib/market/provider-health';
 import {
     TIINGO_URL,
@@ -23,8 +26,9 @@ import {
 } from '@/lib/tiingo';
 
 const FETCH_TIMEOUT_MS = 6000;
-export const HOURLY_BUDGET = 40;
-export const DAILY_BUDGET = 200;
+// Starter's caps; a Power key's are in lib/tiingo-plan.ts
+export const HOURLY_BUDGET = tiingoLimits('starter').hourly;
+export const DAILY_BUDGET = tiingoLimits('starter').daily;
 const MAX_CACHE_ENTRIES = 500;
 
 // Bars for a symbol outside the tracked set (not held, not in the basket or a watchlist) aren't stored; they are
@@ -59,16 +63,17 @@ export function restoreTiingoBudget(): Promise<void> {
 }
 
 /** One REST request outside get() (Profile's connection test, R13): takes from the same budget; null when spent. */
-export async function reserveTiingoRequest(): Promise<Date | null> {
+export async function reserveTiingoRequest(plan: TiingoPlan = DEFAULT_TIINGO_PLAN): Promise<Date | null> {
     await restoreTiingoBudget();
     const now = Date.now();
-    return takeBudget(now) ? new Date(now) : null;
+    return takeBudget(plan, now) ? new Date(now) : null;
 }
 
-function takeBudget(now = Date.now()): boolean {
+function takeBudget(plan: TiingoPlan, now = Date.now()): boolean {
+    const { hourly, daily } = tiingoLimits(plan);
     spent = spent.filter((t) => t > now - 24 * 3600_000);
     const lastHour = spent.filter((t) => t > now - 3600_000).length;
-    if (lastHour >= HOURLY_BUDGET || spent.length >= DAILY_BUDGET) return false;
+    if (lastHour >= hourly || spent.length >= daily) return false;
     spent.push(now);
     return true;
 }
@@ -80,10 +85,10 @@ function remember(key: string, outcome: Outcome, ttlMs: number) {
     cache.set(key, { outcome, until: Date.now() + (outcome.ok ? ttlMs : FAILURE_TTL_MS[outcome.error]) });
 }
 
-async function request(apiKey: string, url: string): Promise<Outcome> {
+async function request(apiKey: string, plan: TiingoPlan, url: string): Promise<Outcome> {
     await restoreTiingoBudget();
     const now = Date.now();
-    if (!takeBudget(now)) return { ok: false, error: 'budget' };
+    if (!takeBudget(plan, now)) return { ok: false, error: 'budget' };
     // Stored at the time the budget was taken, so a restart rebuilds the same count
     const mark = { request: true, at: new Date(now) };
     try {
@@ -112,7 +117,7 @@ async function request(apiKey: string, url: string): Promise<Outcome> {
 
 // One cached, de-duplicated GET. Nothing without a key.
 async function get(path: string, params: Record<string, string>, ttlMs: number, background = false): Promise<Outcome> {
-    const apiKey = background ? await getBackgroundTiingoKey() : await getApiKey('tiingo');
+    const { key: apiKey, plan } = background ? await getBackgroundTiingoCredentials() : await getTiingoCredentials();
     if (!apiKey) return { ok: false, error: 'invalid' };
     const url = new URL(`${TIINGO_URL}${path}`);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
@@ -121,7 +126,7 @@ async function get(path: string, params: Record<string, string>, ttlMs: number, 
     if (hit && hit.until > Date.now()) return hit.outcome;
     const pending = inFlight.get(key);
     if (pending) return pending;
-    const load = request(apiKey, url.toString())
+    const load = request(apiKey, plan, url.toString())
         .then((outcome) => {
             remember(key, outcome, ttlMs);
             return outcome;
@@ -156,11 +161,12 @@ export async function getUnstoredDailyBars(symbol: string): Promise<DailyBar[] |
     return bars?.length ? bars : null;
 }
 
-// Requests made in the last hour and the last 24 hours, against the caps above.
-export function getTiingoUsage(now = Date.now()) {
+// Requests made in the last hour and the last 24 hours, against the caps of `plan`.
+export function getTiingoUsage(now = Date.now(), plan: TiingoPlan = DEFAULT_TIINGO_PLAN) {
     const day = spent.filter((t) => t > now - 24 * 3600_000).length;
     const hour = spent.filter((t) => t > now - 3600_000).length;
-    return { hour, day, hourlyBudget: HOURLY_BUDGET, dailyBudget: DAILY_BUDGET };
+    const { hourly, daily } = tiingoLimits(plan);
+    return { hour, day, hourlyBudget: hourly, dailyBudget: daily, plan };
 }
 
 // Five years of ex-dates and cash amounts, newest first, for a dividend history card. The daily rows carry each

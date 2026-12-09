@@ -7,7 +7,7 @@ import { fillModel } from '@/database/models/ledger.model';
 import { decisionModel } from '@/database/models/decision.model';
 import { calendarEventModel } from '@/database/models/events-calendar.model';
 import { behaviorEventModel } from '@/database/models/behavior-event.model';
-import { policyAt, settingsInForce, type PolicyVersion } from '@/lib/policy';
+import { basketOf, policyAt, settingsInForce, type PolicyVersion } from '@/lib/policy';
 import { readPolicyVersions } from '@/lib/policy-store';
 import { readPlanSchedule } from '@/lib/plan-schedule';
 import { addDays, nowInNewYork } from '@/lib/nyse-calendar';
@@ -15,7 +15,7 @@ import { daysAgo, getDailyBarsResult } from '@/lib/market/daily-bars';
 import { lastCompleteIndex } from '@/lib/market/reference';
 import { stockMarkup } from '@/lib/order-calc';
 import type { Freshness } from '@/lib/market/freshness';
-import { HOLDING_EVENTS, investedCost, needsReview, stockStatus, upcomingStockBuys, type HoldingEvent, type PlanFill, type StockPlan, type StockStatus } from '@/lib/stock-plan';
+import { HOLDING_EVENTS, averageCost, investedCost, needsReview, stockStatus, upcomingStockBuys, type HoldingEvent, type PlanFill, type StockPlan, type StockStatus } from '@/lib/stock-plan';
 
 export type ReasonVersion = { version: number; why: string; invalidators: string[]; checklist: string[]; createdAt: string };
 
@@ -31,10 +31,17 @@ export async function readStockSymbols(userId: string): Promise<string[]> {
     return [...new Set([...versions.flatMap((v) => (v.settings.stockPlans ?? []).map((p) => p.symbol)), ...reasons])].sort();
 }
 
-/** Symbols that have a reason card, for the stock group on /plan. */
+/** Symbols that have a reason card, for the stock group on /plan. A basket ETF is never on the stock side, even if a
+ *  reason card was saved for it (saveReasonCard refuses funds now; older rows may exist): its fills stay in the ETF
+ *  audit and it gets no stock order card. */
 async function reasonSymbols(userId: string): Promise<string[]> {
     const db = await connectToDatabase();
-    return (await decisionModel(db).distinct('symbol', { userId })) as string[];
+    const [symbols, versions] = await Promise.all([
+        decisionModel(db).distinct('symbol', { userId }) as Promise<string[]>,
+        readPolicyVersions(userId),
+    ]);
+    const basket = new Set(versions.flatMap((v) => basketOf(v.settings)));
+    return symbols.filter((s) => !basket.has(s));
 }
 
 async function stockFills(userId: string, symbol: string): Promise<(PlanFill & { price: number })[]> {
@@ -69,10 +76,21 @@ export type StockCard = {
     upcoming: string[];
 };
 
-function pendingFor(versions: PolicyVersion[], now: Date, symbol: string) {
-    return policyAt(versions, now).pending.map((v) => ({
-        version: v.version, effectiveAt: v.effectiveAt, plan: v.settings.stockPlans.find((p) => p.symbol === symbol) ?? null,
-    }));
+const planKey = (p: StockPlan | null) => (p ? `${p.lossBudgetCents}:${p.totalBuys}:${p.startWeek}` : '');
+
+/** Versions cooling off that change this stock's plan (from the version before each). A pending change to anything
+ *  else, such as the ETF basket, is not listed on the stock's card. */
+export function pendingPlanChanges(versions: PolicyVersion[], now: Date, symbol: string) {
+    const { current, pending } = policyAt(versions, now);
+    const planOf = (v: PolicyVersion | null) => settingsInForce(v).stockPlans.find((p) => p.symbol === symbol) ?? null;
+    let prev = planOf(current);
+    const out: { version: number; effectiveAt: string; plan: StockPlan | null }[] = [];
+    for (const v of pending) {
+        const plan = planOf(v);
+        if (planKey(plan) !== planKey(prev)) out.push({ version: v.version, effectiveAt: v.effectiveAt, plan });
+        prev = plan;
+    }
+    return out;
 }
 
 /** One stock's card: the plan in force (changes cooling off are listed, never used), the latest reason card, this
@@ -89,13 +107,13 @@ export async function readStockCard(userId: string, symbol: string, now = new Da
     const invested = investedCost(fills);
     const reference = withReference && (status.kind === 'order' || status.kind === 'eventWeek') ? await stockReference(symbol, now) : null;
     return {
-        symbol, plan, pending: pendingFor(versions, now, symbol).filter((p) => p.plan || plan), reason, status, reference,
+        symbol, plan, pending: pendingPlanChanges(versions, now, symbol), reason, status, reference,
         upcoming: upcomingStockBuys(status, plan, events, schedule.closed, invested),
     };
 }
 
 /** Every stock with a plan in force or cooling off, or a reason card: the stock group on /plan. */
-export async function readStockCards(userId: string, now = new Date()): Promise<StockCard[]> {
+export async function readStockCards(userId: string, now = new Date(), withReference = true): Promise<StockCard[]> {
     const versions = await readPolicyVersions(userId);
     const { current, pending } = policyAt(versions, now);
     const symbols = new Set([
@@ -103,12 +121,13 @@ export async function readStockCards(userId: string, now = new Date()): Promise<
         ...pending.flatMap((v) => v.settings.stockPlans.map((p) => p.symbol)),
         ...(await reasonSymbols(userId)),
     ]);
-    return Promise.all([...symbols].sort().map((s) => readStockCard(userId, s, now)));
+    return Promise.all([...symbols].sort().map((s) => readStockCard(userId, s, now, withReference)));
 }
 
 /** Stock buy dates ahead, per date, for the month calendar. */
 export async function readStockBuyDates(userId: string, now = new Date()): Promise<Record<string, string[]>> {
-    const cards = await readStockCards(userId, now).catch(() => []);
+    // The calendar needs dates only: no daily bars (and no Tiingo request) for the reference close
+    const cards = await readStockCards(userId, now, false).catch(() => []);
     const out: Record<string, string[]> = {};
     for (const c of cards) for (const d of c.upcoming) (out[d] ??= []).push(c.symbol);
     return out;
@@ -121,17 +140,20 @@ export async function readStockReviews(userId: string, now = new Date()): Promis
     const db = await connectToDatabase();
     const versions = await readPolicyVersions(userId);
     const symbols = settingsInForce(policyAt(versions, now).current).stockPlans.map((p) => p.symbol);
-    const out: StockReview[] = [];
-    for (const symbol of symbols) {
-        const [fills, last, ref] = await Promise.all([
-            stockFills(userId, symbol),
-            behaviorEventModel(db).findOne({ userId, type: 'stock_review', 'data.symbol': symbol }).sort({ at: -1 }).lean(),
+    // One stock at a time cost a round of queries (and possibly a Tiingo fill) each on every Overview load; now they
+    // run side by side, and a stock with nothing held asks for no daily bars at all
+    const rows = await Promise.all(symbols.map(async (symbol): Promise<StockReview | null> => {
+        const fills = await stockFills(userId, symbol);
+        if (averageCost(fills) === null) return null;
+        const [last, ref] = await Promise.all([
+            behaviorEventModel(db).findOne({ userId, type: 'stock_review', 'data.symbol': symbol }, { at: 1 }).sort({ at: -1 }).lean(),
             stockReference(symbol, now),
         ]);
         const hit = needsReview({ fills, closeCents: ref?.closeCents ?? null, lastReviewAt: last ? new Date(last.at) : null, now });
-        if (hit) out.push({ symbol, drawdown: hit.drawdown, reason: (await readReasons(userId, symbol)).at(-1) ?? null });
-    }
-    return out;
+        if (!hit) return null;
+        return { symbol, drawdown: hit.drawdown, reason: (await readReasons(userId, symbol)).at(-1) ?? null };
+    }));
+    return rows.filter((r): r is StockReview => r !== null);
 }
 
 /** Every reason-card version and review answer, per stock (the review page). */

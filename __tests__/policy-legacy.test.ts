@@ -65,7 +65,7 @@ describe('legacy placeholder (R14)', () => {
     });
 
     it('no longer says the order card uses settings in this browser (B39)', () => {
-        for (const l of ['zh', 'en', 'pl', 'ar']) {
+        for (const l of ['zh', 'en']) {
             const m = JSON.parse(readFileSync(`messages/${l}.json`, 'utf8'));
             expect(m.PolicyCard.none).toContain('{summary}');
             expect(m.PolicyCard.none).not.toMatch(/浏览器|browser|przeglądar|المتصفح/i);

@@ -70,9 +70,9 @@ export default function MonthCalendar({ today, next, closed, buyInfo, noteFor, f
     return (
         <div className="flex flex-col gap-2 text-[13px]">
             <div className="flex items-center justify-between">
-                <button type="button" className="icon-btn" aria-label={tc('prevMonth')} onClick={() => move(-1)}><ChevronLeft className="rtl:rotate-180" /></button>
+                <button type="button" className="icon-btn" aria-label={tc('prevMonth')} onClick={() => move(-1)}><ChevronLeft /></button>
                 <b className="num">{fmt(ymd(cy, cm, 1), { year: 'numeric', month: 'long' })}</b>
-                <button type="button" className="icon-btn" aria-label={tc('nextMonth')} onClick={() => move(1)}><ChevronRight className="rtl:rotate-180" /></button>
+                <button type="button" className="icon-btn" aria-label={tc('nextMonth')} onClick={() => move(1)}><ChevronRight /></button>
             </div>
             <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-faint">{weekdays.map((w, i) => <span key={i}>{w}</span>)}</div>
             <div className="grid grid-cols-7 gap-1" lang={locale}>

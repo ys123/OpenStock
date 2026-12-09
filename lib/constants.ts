@@ -10,8 +10,8 @@ export const CONDITION_OPTIONS = [
     { value: 'less', label: 'Less than (<)' },
 ];
 
-// TradingView spells Arabic "ar_AE"; English and Polish are the same code as ours.
-const tvLocale = (locale: Locale) => (locale === 'ar' ? 'ar_AE' : locale);
+// TradingView spells Simplified Chinese "zh_CN"; English is the same code as ours.
+const tvLocale = (locale: Locale) => (locale === 'zh' ? 'zh_CN' : locale);
 
 export const CANDLE_CHART_WIDGET_CONFIG = (symbol: string, locale: Locale = 'en') => ({
     allow_symbol_change: false,

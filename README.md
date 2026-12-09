@@ -86,7 +86,7 @@
 - Rate-limited sign-in, sign-up and password reset; resetting your password signs out your other devices.
 
 **Languages and devices**
-- The app, sign-in pages and the password reset email in English, Polish and Arabic (laid out right to left), from your browser's language or the Language menu in the sidebar.
+- The app, sign-in pages and the password reset email in Simplified Chinese (the default) and English, from the Language menu in the sidebar.
 - Fits phones and tablets from 320px wide.
 
 ## ⏱️ How fresh is the data <a name="data-freshness"></a>
@@ -103,7 +103,7 @@ Charts come from TradingView: live for most markets, end of day for some. Quotes
 
 | | |
 |---|---|
-| App | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui and Radix, next-intl (English, Polish, Arabic) |
+| App | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui and Radix, next-intl (Simplified Chinese, English) |
 | Accounts and data | Better Auth, MongoDB with Mongoose |
 | Market data | Tiingo (daily bars, dividends, live prices), Finnhub (search, profiles, quotes), Alpha Vantage (ETF holdings, financials), one TradingView price chart |
 | Email | Nodemailer (Gmail), for password reset only |
@@ -306,7 +306,7 @@ lib/
   nodemailer/     the password reset email
   markets.ts      the dashboard's markets            market-data.ts   cached vs realtime
   rate-limit.ts   MongoDB-backed limits for auth and live quotes
-i18n/, messages/  next-intl setup and the English, Polish and Arabic strings
+i18n/, messages/  next-intl setup and the Simplified Chinese and English strings
 middleware.ts     app pages redirect signed-out visitors to sign-in
 scripts/          check-env.mjs, test-db.mjs, and one-off maintenance scripts
 __tests__/        Vitest tests

@@ -131,7 +131,7 @@
     "policyTitle": "Investment policy",
     "policySub": "The weekly plan's rules, versioned, with a cooling-off period",
     "secEmailTitle": "SEC contact email",
-    "fundingTitle": "Monthly funding day",
+    "fundingTitle": "Buying settings",
     "dataSourcesTitle": "Data sources",
     "dataSourcesSub": "Where price data comes from, when each source last answered, and the stored daily bars"
   },
@@ -1144,5 +1144,13 @@
     "note": "Only your answer is recorded; no new prompt for 30 days.",
     "failed": "Could not record",
     "recorded": "Recorded"
+  },
+  "Withholding": {
+    "help": "Distributions from funds like QQQI have US tax withheld. The charts' after-tax total return reinvests what is left at this rate. Default 30% (a non-resident without a treaty rate). Display only; nothing here files tax.",
+    "label": "Dividend withholding rate",
+    "save": "Save",
+    "saved": "Saved",
+    "invalid": "Pick 0% to 30%",
+    "failed": "Could not save"
   }
 }

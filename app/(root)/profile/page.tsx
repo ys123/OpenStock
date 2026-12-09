@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import ProfileColumns from "@/components/profile/ProfileColumns";
 import { getFundingState } from "@/lib/actions/funding.actions";
+import { getWithholdingRate } from "@/lib/actions/chart.actions";
 import { getSecContactEmail } from "@/lib/actions/events.actions";
 import { getPolicyState } from "@/lib/actions/policy.actions";
 import { getFocusMode } from "@/lib/actions/behavior.actions";
@@ -22,7 +23,7 @@ export default async function ProfilePage() {
     if (!session?.user) redirect('/sign-in');
     const { user } = session;
 
-    const [accounts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail, funding, ibkr] = await Promise.all([
+    const [accounts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail, funding, ibkr, withholding] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
         getApiKeyStatus(),
         getMarketDataStatus(user.id),
@@ -32,6 +33,7 @@ export default async function ProfilePage() {
         getSecContactEmail(),
         getFundingState(),
         getIbkrStatus(),
+        getWithholdingRate(),
     ]);
     const linked = new Set(accounts.map((a: { providerId: string }) => a.providerId));
 
@@ -50,7 +52,7 @@ export default async function ProfilePage() {
             </section>
 
             <ProfileColumns data={{
-                name: user.name, linked: [...linked], policy, funding, ledger: ledgerSummary, ibkr,
+                name: user.name, linked: [...linked], policy, funding, withholding, ledger: ledgerSummary, ibkr,
                 apiKeys: apiKeyStatus, marketData: marketDataStatus, focusMode, secEmail,
             }} />
         </>

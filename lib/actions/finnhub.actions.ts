@@ -271,6 +271,24 @@ export async function isUsEtp(symbol: string): Promise<boolean> {
     return usListings?.etps.has(symbol.toUpperCase()) ?? false;
 }
 
+type FinnhubEarnings = { earningsCalendar?: { date?: string; symbol?: string }[] };
+
+// R27: a stock's earnings dates between two days, for the chart's markers. Cached 12 hours; [] when unknown.
+export async function getEarningsDates(symbol: string, from: string, to: string): Promise<string[]> {
+    if (!hasFinnhubCompanyData(symbol) || FINNHUB_KEYS.length === 0) return [];
+    try {
+        const url = `${FINNHUB_BASE_URL}/calendar/earnings?from=${from}&to=${to}&symbol=${encodeURIComponent(symbol)}`;
+        const data = await fetchJSON<FinnhubEarnings>(url, 12 * 3600);
+        const dates = (data?.earningsCalendar ?? [])
+            .filter((e) => (e.symbol ?? '').toUpperCase() === symbol.toUpperCase() && /^\d{4}-\d{2}-\d{2}$/.test(e.date ?? ''))
+            .map((e) => e.date as string);
+        return [...new Set(dates)].sort();
+    } catch (e) {
+        logFailure('earnings', symbol, e);
+        return [];
+    }
+}
+
 export async function getStockMetrics(symbol: string): Promise<number | null> {
     if (!hasFinnhubCompanyData(symbol)) return null;
     if (FINNHUB_KEYS.length === 0) {

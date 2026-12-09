@@ -131,7 +131,7 @@
     "policyTitle": "投资政策",
     "policySub": "每周计划的规则，带版本和冷静期",
     "secEmailTitle": "SEC 联系邮箱",
-    "fundingTitle": "每月到账日",
+    "fundingTitle": "定投设置",
     "dataSourcesTitle": "数据源状态",
     "dataSourcesSub": "价格数据从哪里来、最近一次响应和存储的日线"
   },
@@ -1144,5 +1144,13 @@
     "note": "只记录你的回答，30 天内不再提示。",
     "failed": "无法记录",
     "recorded": "已记录"
+  },
+  "Withholding": {
+    "help": "QQQI 等分配型 ETF 的分配会被预扣美国税。图表和总回报的“税后”口径按这个比例扣掉后再投资。默认 30%（非美国居民、没有协定税率）。只用于显示，不做报税。",
+    "label": "股息预扣率",
+    "save": "保存",
+    "saved": "已保存",
+    "invalid": "请选 0% 到 30%",
+    "failed": "无法保存"
   }
 }

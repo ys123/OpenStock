@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 // S&P 500: datasets/s-and-p-500-companies (GICS sector, sub-industry, CIK).
 // Nasdaq-100: Wikipedia "List of NASDAQ-100 companies" (tickers not already in the S&P 500).
 // Exchange: SEC company_tickers_exchange.json (public domain). SEC writes class shares as BRK-B;
-// we keep the dotted form (BRK.B) used by the S&P list and by TradingView.
+// we keep the dotted form (BRK.B) used by the S&P list.
 //
 //   node scripts/build-us-tickers.mjs
 

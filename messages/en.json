@@ -518,11 +518,6 @@
     "asOf": "As of {time} · refreshed hourly",
     "delayed": "Delayed · refreshed hourly"
   },
-  "TradingViewWidget": {
-    "fullScreen": "Full screen",
-    "exitFullScreen": "Exit full screen",
-    "exitFullScreenHint": "Exit full screen (Esc)"
-  },
   "Errors": {
     "signUpFailed": "Sign up failed",
     "signInFailed": "Sign in failed",
@@ -620,11 +615,6 @@
     "sectors": "Sector allocation"
   },
   "StockPage": {
-    "chartTitle": "Chart",
-    "chartUnavailableSub": "Only on TradingView for this exchange",
-    "chartUnavailableTitle": "Chart not available here",
-    "chartUnavailableBody": "TradingView doesn’t license {exchange} charts for other sites. Financials, technicals and the profile below still work.",
-    "openOnTradingView": "Open chart on TradingView",
     "financialsTitle": "Financials",
     "viaSource": "via {source}",
     "financialsTableSub": "Annual income statement · via {source}",
@@ -669,10 +659,6 @@
     "prevCloseHint": "Last session",
     "marketCap": "Market cap",
     "noQuote": "no live quote for this exchange"
-  },
-  "StockChart": {
-    "title": "Chart",
-    "sub": "TradingView · daily, price only"
   },
   "WatchlistButton": {
     "added": "{symbol} added to watchlist",
@@ -1152,5 +1138,51 @@
     "saved": "Saved",
     "invalid": "Pick 0% to 30%",
     "failed": "Could not save"
+  },
+  "Chart": {
+    "title": "Chart",
+    "decisionSub": "Weekly · since held · drawn here from Tiingo daily bars",
+    "noBarsTitle": "No daily bars",
+    "noBarsBody": "No daily bars (Tiingo doesn't cover this market).",
+    "loadFailed": "The chart couldn't load; the rest of the page still works.",
+    "rangeLabel": "Range",
+    "basisLabel": "Basis",
+    "legend": "Legend",
+    "ranges": {
+      "held": "Since held",
+      "1y": "1Y",
+      "5y": "5Y",
+      "all": "All"
+    },
+    "basisPost": "After-tax total return",
+    "basisPre": "Pre-tax total return",
+    "trPost": "After-tax total return (distributions reinvested after {w}% withholding)",
+    "trPre": "Pre-tax total return (distributions reinvested in full)",
+    "price": "Price",
+    "avgCost": "Cost",
+    "avgCostAt": "Average cost ${price}",
+    "limit": "This week's limit",
+    "limitLeg": "Leg {leg} limit",
+    "limitAt": "This week's limit {prices}",
+    "buys": "{n, plural, one {# buy} other {# buys}}",
+    "buyDetail": "{date} · {qty} sh @ ${price} · {account}",
+    "dividend": "Ex-dividend",
+    "split": "Split {ratio}:1",
+    "earnings": "Earnings",
+    "events": {
+      "lockup_expiry": "Lockup expiry",
+      "index_add": "Index addition",
+      "index_remove": "Index removal",
+      "form4": "Form 4",
+      "form144": "Form 144",
+      "earnings": "Earnings"
+    },
+    "band": "Shaded: the 90% four-week range of last year's volatility, not a forecast.",
+    "bandEstimated": "Shaded: the 90% four-week range of last year's volatility (under a year of history, scaled from QQQ: an estimate), not a forecast.",
+    "heldSince": "Since held ({date}): price {price} · after-tax total return {tr} ({w}% withholding) · distributions received {dist} (after tax, from the ledger)",
+    "withholdingCheck": "In the ledger, {symbol}'s last 12 months had about {actual}% withheld; the setting is {setting}%.",
+    "withholdingLink": "Check in Profile",
+    "source": "Tiingo daily · through the {date} close",
+    "sourceStale": "Tiingo daily · through the {date} close (behind the last session)"
   }
 }

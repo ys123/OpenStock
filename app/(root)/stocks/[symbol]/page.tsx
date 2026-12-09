@@ -1,8 +1,8 @@
 import { Suspense } from "react";
-import { CandlestickChart } from "lucide-react";
+import { LineChart } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import StockHeader, { StockHeaderSkeleton } from "@/components/stocks/StockHeader";
-import StockChart, { StockChartSkeleton } from "@/components/stocks/StockChart";
+import DecisionChart, { CHART_HEIGHT } from "@/components/chart/DecisionChart";
 import Panel from "@/components/Panel";
 import { getEtfProfile, getFinancials, hasFinancialsSource } from '@/lib/actions/fundamentals.actions';
 import { SOURCE_NAMES } from '@/lib/actions/fundamentals.helpers';
@@ -16,10 +16,8 @@ import FocusNotice from '@/components/FocusNotice';
 import { getFocusMode } from '@/lib/actions/behavior.actions';
 import StockPlanPanel from '@/components/stocks/StockPlanPanel';
 import { getStockPanel } from '@/lib/actions/stock-plan.actions';
-import { getTradingViewExchange } from '@/lib/actions/finnhub.actions';
-import { formatSymbolForTradingView, isChartEmbeddable, qualifyTradingViewSymbol, tradingViewSymbolUrl } from '@/lib/utils';
-
-const scriptUrl = `https://s3.tradingview.com/external-embedding/embed-widget-`;
+import { getChartData, getStockLimit } from '@/lib/actions/chart.actions';
+import { getBaseRates } from '@/lib/market/base-rates';
 
 // Payout history from Tiingo's daily bars (divCash on each ex-date). Outside the US we can't tell "no dividend" from
 // "no data", so show nothing.
@@ -78,21 +76,45 @@ async function FundamentalsBand({ symbol }: { symbol: string }) {
     );
 }
 
-// A bare US ticker lets TradingView pick the listing itself, and for some tickers it picks another market's
-// instrument, so the chart no longer matches the Finnhub price in the header. Pin it to the venue Finnhub lists
-// (ANT → NASDAQ:ANT, SPY → AMEX:SPY); unknown venues and non-US symbols keep their symbol.
-async function QualifiedStockChart({ symbol, tvSymbol }: { symbol: string; tvSymbol: string }) {
-    const exchange = await getTradingViewExchange(symbol);
-    return <StockChart tvSymbol={qualifyTradingViewSymbol(tvSymbol, exchange)} scriptUrl={`${scriptUrl}advanced-chart.js`} />;
+// R28: the price chart, drawn here from stored Tiingo daily bars (no outside chart script). No bars (a market Tiingo
+// doesn't cover, or Tiingo has nothing): a plain empty state.
+async function PriceSection({ symbol }: { symbol: string }) {
+    const [data, t] = await Promise.all([getChartData(symbol), getTranslations('Chart')]);
+    if (!data) {
+        return (
+            <Panel title={t('title')}>
+                <div className="empty-state py-14" data-chart="empty">
+                    <span className="empty-icon"><LineChart className="size-5" /></span>
+                    <h3>{t('noBarsTitle')}</h3>
+                    <p className="max-w-80 text-[13px]">{t('noBarsBody')}</p>
+                </div>
+            </Panel>
+        );
+    }
+    const [rates, stockLimit] = await Promise.all([
+        getBaseRates(symbol).catch(() => null),
+        data.isFund ? Promise.resolve(null) : getStockLimit(symbol),
+    ]);
+    return (
+        <Panel title={t('title')} sub={t('decisionSub')}>
+            <DecisionChart data={data} stockLimit={stockLimit} rates={rates} />
+        </Panel>
+    );
 }
 
-// The stock page holds only what a buy decision needs: the header with the live price, one price chart, dividends,
+function PriceSectionSkeleton() {
+    return (
+        <Panel title="">
+            <div style={{ height: CHART_HEIGHT + 80 }} className="animate-pulse rounded-lg bg-hover/60" aria-busy="true" />
+        </Panel>
+    );
+}
+
+// The stock page holds only what a buy decision needs: the header with the live price, the decision chart, dividends,
 // and the fund's holdings or the company's income statement. No technical indicators, sentiment or scored news.
 export default async function StockDetails({ params }: StockDetailsPageProps) {
     const { symbol: rawSymbol } = await params;
     const symbol = decodeURIComponent(rawSymbol).toUpperCase();
-    const tvSymbol = formatSymbolForTradingView(symbol);
-    const t = await getTranslations('StockPage');
 
     if (await getFocusMode()) {
         return (
@@ -110,25 +132,9 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
             </Suspense>
 
             <div className="flex flex-col gap-4">
-                {isChartEmbeddable(tvSymbol) ? (
-                    <Suspense fallback={<StockChartSkeleton />}>
-                        <QualifiedStockChart symbol={symbol} tvSymbol={tvSymbol} />
-                    </Suspense>
-                ) : (
-                    // TradingView refuses this exchange's chart in embeds; say so instead of showing its error
-                    <Panel title={t('chartTitle')} sub={t('chartUnavailableSub')}>
-                        <div className="empty-state py-14">
-                            <span className="empty-icon"><CandlestickChart className="size-5" /></span>
-                            <h3>{t('chartUnavailableTitle')}</h3>
-                            <p className="max-w-80 text-[13px]">
-                                {t('chartUnavailableBody', { exchange: tvSymbol.split(':')[0] })}
-                            </p>
-                            <a href={tradingViewSymbolUrl(tvSymbol)} target="_blank" rel="noopener noreferrer" className="btn btn-ghost mt-2">
-                                {t('openOnTradingView')}
-                            </a>
-                        </div>
-                    </Panel>
-                )}
+                <Suspense fallback={<PriceSectionSkeleton />}>
+                    <PriceSection symbol={symbol} />
+                </Suspense>
 
                 <Suspense fallback={null}>
                     <Dividends symbol={symbol} />

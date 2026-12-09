@@ -654,28 +654,6 @@
         color: var(--muted);
     }
     .empty-state h3 { font-size: 15px; font-weight: 700; color: var(--text); }
-
-    /* ============ TradingView embeds ============ */
-
-    .tv-frame {
-        position: relative;
-        overflow: hidden;
-        border-radius: 14px;
-        background: var(--card);
-    }
-    .tradingview-widget-container,
-    .tradingview-widget-container__widget,
-    .tradingview-widget-container iframe {
-        width: 100% !important;
-        background: transparent !important;
-    }
-    .tradingview-widget-copyright {
-        padding: 6px 0;
-        font-size: 11px;
-        text-align: center;
-        color: var(--faint);
-    }
-    .tradingview-widget-copyright a { color: var(--muted); }
 }
 
 /* ============ Auth + forms (class names kept for existing forms) ============ */

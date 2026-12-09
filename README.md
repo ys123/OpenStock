@@ -32,7 +32,6 @@
     <img src="https://img.shields.io/badge/-shadcn/ui-black?style=for-the-badge&logoColor=white&logo=shadcnui&color=000000"/>
     <img src="https://img.shields.io/badge/-Better%20Auth-black?style=for-the-badge&logoColor=white&logo=betterauth&color=000000"/>
     <img src="https://img.shields.io/badge/-MongoDB-black?style=for-the-badge&logoColor=white&logo=mongodb&color=00A35C"/>
-    <img src="https://img.shields.io/badge/-TradingView-black?style=for-the-badge&logoColor=white&logo=tradingview&color=2962FF"/>
     <img src="https://img.shields.io/badge/-Finnhub-black?style=for-the-badge&logoColor=white&color=30B27A"/>
     <img src="https://img.shields.io/badge/-Docker-black?style=for-the-badge&logoColor=white&logo=docker&color=2496ED"/>
   </div>
@@ -67,11 +66,10 @@
 ## 🔋 Features <a name="features"></a>
 
 **Markets**
-- A dashboard for nine markets with TradingView's heatmap, market leaders and quotes.
 - Search every exchange Finnhub covers with **⌘K**, and keep stocks open as browser-style tabs.
 
 **Stock pages**
-- A daily TradingView price chart with drawing tools (trend lines, Fibonacci, shapes, text) and fullscreen. No indicator menu.
+- A price chart drawn by the app itself from stored Tiingo daily bars (no outside chart script): weekly, since the first buy, with the after-tax total return (distributions reinvested after the withholding rate in Profile, default 30%) as the main line, the price as a thin line, your buys, average cost, ex-dates, splits, confirmed events and earnings, this week's limit from the order card, and last year's 90% four-week range after the last close (not a forecast). No volume, indicators or drawing tools. Symbols Tiingo doesn't cover show an empty state.
 - Dividend history from Tiingo; for an ETF its holdings and fund facts, for a stock its annual income statement (Alpha Vantage).
 - No technical indicators, sentiment or scored news: nothing that points attention at short-term price moves.
 
@@ -97,7 +95,7 @@
 
 ## ⏱️ How fresh is the data <a name="data-freshness"></a>
 
-Charts come from TradingView: live for most markets, end of day for some. Quotes and watchlist prices come from Finnhub:
+Charts are drawn from Tiingo's end-of-day bars (US listings only), so they show the last completed session. Quotes and watchlist prices come from Finnhub:
 
 | | Quotes | Price alerts | Cost |
 |---|---|---|---|
@@ -111,7 +109,7 @@ Charts come from TradingView: live for most markets, end of day for some. Quotes
 |---|---|
 | App | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui and Radix, next-intl (Simplified Chinese, English) |
 | Accounts and data | Better Auth, MongoDB with Mongoose |
-| Market data | Tiingo (daily bars, dividends, live prices), Finnhub (search, profiles, quotes), Alpha Vantage (ETF holdings, financials), one TradingView price chart |
+| Market data | Tiingo (daily bars, dividends, live prices), Finnhub (search, profiles, quotes), Alpha Vantage (ETF holdings, financials); charts drawn with Lightweight Charts |
 | Email | Nodemailer (Gmail), for password reset only |
 | Hosting | Vercel; a Docker image on GitHub Container Registry for self-hosting |
 
@@ -324,22 +322,17 @@ __tests__/        Vitest tests
 - **Finnhub**: search, quotes and company profiles. Responses are cached and shared (for an hour, or 15 seconds in realtime mode), with timeouts and a key pool, so a slow upstream never hangs a page.
 - **Tiingo**: daily bars and dividends, stored in MongoDB (`market_daily_bars`), and live prices over its IEX WebSocket.
 - **Alpha Vantage**: ETF holdings and annual income statements.
-- **TradingView**: the price chart on stock pages.
+- **Charts**: drawn in the browser from the stored daily bars with the Lightweight Charts library (Apache-2.0); see [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES).
 - **Better Auth with MongoDB**: accounts and sessions. Pages and server actions check the session on the server; the middleware only redirects signed-out visitors.
 - **Email**: Nodemailer (Gmail) sends only the password reset email. There are no background jobs: no welcome email, no digest, and price alerts are paused.
 
 ## 🌍 Market support <a name="market-support"></a>
 
-| Market | Charts (TradingView embeds) | Quotes, watchlist prices, alerts (Finnhub free) |
+| Market | Charts (Tiingo daily bars) | Quotes, watchlist prices, alerts (Finnhub free) |
 |---|---|---|
-| 🇺🇸 United States | Live | Yes |
-| Crypto (Binance pairs) | Live | Yes |
-| Forex | Live | No |
-| 🇨🇦 Canada, 🇦🇺 Australia | Delayed | No |
-| 🇸🇦 Saudi Arabia (Tadawul) | Blocked | No |
-| 🇵🇱 Poland (GPW Warsaw) | End of day | No |
-| 🇮🇳 India (BSE; `.NS` symbols chart on BSE), 🇩🇪 Germany | End of day | No |
-| London, Tokyo, Hong Kong, Korea and others | Candles blocked; financials, technicals and profile work | No |
+| 🇺🇸 United States | End of day | Yes |
+| Crypto (Binance pairs) | No | Yes |
+| Everywhere else | No (empty state) | No |
 
 The full table, and why some markets are limited, is in [MARKET_SUPPORT.md](MARKET_SUPPORT.md).
 
@@ -469,7 +462,7 @@ Because the future belongs to those who build it openly.
 
 ## 🙏 Acknowledgements <a name="acknowledgements"></a>
 
-- [Finnhub](https://finnhub.io) for accessible market data, and [TradingView](https://www.tradingview.com) for embeddable charts and widgets
+- [Finnhub](https://finnhub.io) for accessible market data, and [TradingView](https://www.tradingview.com) for the Lightweight Charts library the charts are drawn with
 - [Tiingo](https://www.tiingo.com) for daily bars, dividends and live prices, and [Alpha Vantage](https://www.alphavantage.co) for ETF holdings
 - shadcn/ui, Radix UI, Tailwind CSS and the Next.js community
 - [Better Auth](https://www.better-auth.com) for simple, secure authentication

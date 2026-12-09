@@ -100,11 +100,10 @@ export const getFormattedTodayDate = () => new Date().toLocaleDateString('en-US'
 });
 
 /**
- * Maps Finnhub exchange suffixes to TradingView exchange prefixes.
- * Finnhub symbols use a dot-suffix convention (e.g. "2330.TW"),
- * while TradingView uses a colon-prefix convention (e.g. "TWSE:2330").
+ * Finnhub writes listings outside the US with a dot suffix ("2330.TW", "SHEL.L"); this names the exchange behind each
+ * suffix, for the stock header of a listing with no US price.
  */
-const FINNHUB_TO_TRADINGVIEW_EXCHANGE: Record<string, string> = {
+const SUFFIX_EXCHANGE: Record<string, string> = {
     // Asia-Pacific
     '.TW': 'TWSE',   // Taiwan Stock Exchange
     '.TWO': 'TPEX',  // Taiwan OTC Exchange
@@ -118,7 +117,7 @@ const FINNHUB_TO_TRADINGVIEW_EXCHANGE: Record<string, string> = {
     '.AX': 'ASX',    // Australian Securities Exchange
     '.NZ': 'NZX',    // New Zealand
     '.BO': 'BSE',    // Bombay Stock Exchange
-    '.NS': 'BSE',    // NSE listing: NSE is blocked in free TradingView embeds, the same ticker renders on BSE
+    '.NS': 'NSE',    // National Stock Exchange of India
     '.BK': 'SET',    // Stock Exchange of Thailand
     '.JK': 'IDX',    // Indonesia Stock Exchange
     '.KL': 'MYX',    // Bursa Malaysia
@@ -141,7 +140,7 @@ const FINNHUB_TO_TRADINGVIEW_EXCHANGE: Record<string, string> = {
     '.SW': 'SIX',    // SIX Swiss Exchange
     '.VI': 'VIE',    // Vienna Stock Exchange
     '.WA': 'GPW',    // Warsaw Stock Exchange
-    '.PR': 'PSECZ',  // Prague Stock Exchange (TradingView's PSE is the Philippines)
+    '.PR': 'PSE',    // Prague Stock Exchange
     '.AT': 'ATHEX',  // Athens Stock Exchange
     '.IS': 'BIST',   // Borsa Istanbul
 
@@ -158,67 +157,17 @@ const FINNHUB_TO_TRADINGVIEW_EXCHANGE: Record<string, string> = {
     '.SR': 'TADAWUL', // Saudi Exchange (2222.SR -> TADAWUL:2222)
 };
 
-// Exchanges whose candle chart TradingView refuses in free embeds ("This symbol doesn't exist"), each confirmed
-// with two tickers. Financials, technicals and profile still work for them.
-// ponytail: static list, re-test with a real browser user agent if TradingView changes its licensing.
-const CHART_BLOCKED_EXCHANGES = new Set(['TSE', 'HKEX', 'LSE', 'KRX', 'TWSE', 'SGX', 'NZX', 'SET', 'MYX', 'BIST', 'TSXV', 'BMV', 'JSE', 'TADAWUL']);
-
-export const isChartEmbeddable = (tvSymbol: string) => !CHART_BLOCKED_EXCHANGES.has(tvSymbol.split(':')[0]);
-
-export const tradingViewSymbolUrl = (tvSymbol: string) => `https://www.tradingview.com/symbols/${tvSymbol.replace(':', '-')}/`;
-
-// Finnhub's US symbol list tags each listing with its venue's MIC; TradingView names the same venues its own way.
-// NYSE Arca listings (SPY) live under AMEX on TradingView, Cboe BZX listings (ARKK) under CBOE.
-const US_MIC_TO_TRADINGVIEW_EXCHANGE: Record<string, string> = {
-    XNAS: 'NASDAQ',
-    XNYS: 'NYSE',
-    XASE: 'AMEX',
-    ARCX: 'AMEX',
-    BATS: 'CBOE',
-    OOTC: 'OTC',
-};
-
-export const tradingViewExchangeForMic = (mic?: string | null) => (mic && US_MIC_TO_TRADINGVIEW_EXCHANGE[mic.toUpperCase()]) || null;
-
-// Prefix a bare US ticker with its exchange (AAPL → NASDAQ:AAPL). The technical-analysis widget answers
-// "Permission denied" for bare US tickers and "Invalid symbol" for the wrong exchange, so an unknown one stays bare.
-export function qualifyTradingViewSymbol(tvSymbol: string, exchange: string | null): string {
-    if (!tvSymbol || !exchange || tvSymbol.includes(':')) return tvSymbol;
-    return `${exchange}:${tvSymbol}`;
-}
-
-// Finnhub writes share classes and symbols with - or &; on these exchanges TradingView only knows its own spelling
-// (the Finnhub one shows "This symbol doesn't exist"): BAJAJ-AUTO.NS → BSE:BAJAJ_AUTO, M&M.NS → BSE:M_M,
-// ERIC-B.ST → OMXSTO:ERIC_B, NOVO-B.CO → OMXCOP:NOVO_B, BT-A.L → LSE:BT.A. TSX accepts RCI-B as is.
-const TICKER_SEPARATOR: Record<string, string> = { BSE: '_', OMXSTO: '_', OMXCOP: '_', LSE: '.' };
-
 // Listed outside the US (has a known exchange suffix like .L, .T, .NS). Class shares such as BRK.B are not.
 export function isInternationalSymbol(symbol: string): boolean {
-    const upper = symbol.toUpperCase();
-    return Object.keys(FINNHUB_TO_TRADINGVIEW_EXCHANGE).some((suffix) => upper.endsWith(suffix.toUpperCase()));
+    return listingExchange(symbol) !== null;
 }
 
-export function formatSymbolForTradingView(symbol: string): string {
-    if (!symbol) return '';
-    const upperSymbol = symbol.toUpperCase();
-
-    // Check for known exchange suffixes, trying longer suffixes first
-    // to avoid ".TWO" matching ".TW" prematurely
-    const suffixes = Object.keys(FINNHUB_TO_TRADINGVIEW_EXCHANGE)
-        .sort((a, b) => b.length - a.length);
-
-    for (const suffix of suffixes) {
-        if (upperSymbol.endsWith(suffix.toUpperCase())) {
-            const exchange = FINNHUB_TO_TRADINGVIEW_EXCHANGE[suffix];
-            let ticker = upperSymbol.slice(0, -suffix.length);
-            // Finnhub pads Hong Kong codes (0700.HK); TradingView doesn't (HKEX:700)
-            if (exchange === 'HKEX') ticker = ticker.replace(/^0+(?=\d)/, '');
-            if (TICKER_SEPARATOR[exchange]) ticker = ticker.replace(/[-&]/g, TICKER_SEPARATOR[exchange]);
-            return `${exchange}:${ticker}`;
-        }
-    }
-
-    return upperSymbol;
+/** The exchange of a non-US listing from its suffix ("2330.TWO" -> "TPEX"), or null for a US symbol. */
+export function listingExchange(symbol: string): string | null {
+    const upper = (symbol || '').toUpperCase();
+    // longer suffixes first, so ".TWO" isn't read as ".TW"
+    const suffix = Object.keys(SUFFIX_EXCHANGE).sort((a, b) => b.length - a.length).find((x) => upper.endsWith(x));
+    return suffix ? SUFFIX_EXCHANGE[suffix] : null;
 }
 
 // For values interpolated into email HTML

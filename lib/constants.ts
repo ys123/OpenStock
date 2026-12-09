@@ -1,5 +1,3 @@
-import type { Locale } from '@/i18n/config';
-
 export const ALERT_TYPE_OPTIONS = [
     { value: 'upper', label: 'Upper' },
     { value: 'lower', label: 'Lower' },
@@ -9,35 +7,6 @@ export const CONDITION_OPTIONS = [
     { value: 'greater', label: 'Greater than (>)' },
     { value: 'less', label: 'Less than (<)' },
 ];
-
-// TradingView spells Simplified Chinese "zh_CN"; English is the same code as ours.
-const tvLocale = (locale: Locale) => (locale === 'zh' ? 'zh_CN' : locale);
-
-export const CANDLE_CHART_WIDGET_CONFIG = (symbol: string, locale: Locale = 'en') => ({
-    allow_symbol_change: false,
-    calendar: false,
-    details: true,
-    hide_side_toolbar: false, // drawing tools (trend lines, Fibonacci, text); drawings last until reload
-    hide_top_toolbar: true, // R21: the top toolbar holds TradingView's own indicator and interval menus; daily only
-    hide_legend: false,
-    hide_volume: false,
-    hotlist: false,
-    interval: 'D',
-    locale: tvLocale(locale),
-    save_image: false,
-    style: 1,
-    symbol: symbol.toUpperCase(),
-    theme: 'dark',
-    timezone: 'exchange',
-    backgroundColor: '#1f1e1a', // --card
-    gridColor: 'rgba(255, 255, 255, 0.04)',
-    watchlist: [],
-    withdateranges: false,
-    compareSymbols: [],
-    studies: [], // R21: price only
-    width: '100%',
-    height: 600,
-});
 
 export const POPULAR_STOCKS = [
     { symbol: 'AAPL', name: 'Apple Inc', exchange: 'NASDAQ' },

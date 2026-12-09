@@ -238,7 +238,9 @@
       "diff5": "5 个交易日内最大跌幅，你的 − 随机",
       "diff21": "21 个交易日内最大跌幅，你的 − 随机",
       "note": "负数表示你买入后的回撤比当周平均一天更深。结论按 21 个交易日计算，且需要 t ≤ −2。",
-      "pending": "{count, plural, other {# 笔买入}}尚未计入（不满 21 个交易日，或没有存储的日线）。"
+      "pending": "{count, plural, other {# 笔买入}}尚未计入（不满 21 个交易日，或没有存储的日线）。",
+      "stockTitle": "买点体检 · 股票",
+      "stockSub": "股票的买入单独计算，与同一周随机一天相比；不和 ETF 混在一起。"
     },
     "pendingEventsTitle": "待确认事件",
     "pendingEventsSub": "{count, plural, =0 {没有需要确认的} other {# 条提议，各附原文}}",
@@ -820,7 +822,8 @@
       "shares": "股数",
       "coolingDays": "冷静期天数",
       "singleStockLimit": "个股上限",
-      "etfTargets": "目标权重"
+      "etfTargets": "目标权重",
+      "stockPlans": "股票计划"
     },
     "fundingTitle": "到账日修改记录",
     "fundingSub": "每次修改从下个月的买入开始生效",
@@ -838,7 +841,21 @@
     },
     "boundaryPending": "等数据",
     "boundaryFew": "{n} 周有完整数据，少于 {min} 周：只列数据，不下结论。",
-    "boundaryMean": "{n} 周：合并减分开的 21 日最大浮亏平均 {diff}（t = {t}）。负数表示合并那几周跌得更深。"
+    "boundaryMean": "{n} 周：合并减分开的 21 日最大浮亏平均 {diff}（t = {t}）。负数表示合并那几周跌得更深。",
+    "stockTitle": "股票：理由卡与复核",
+    "stockSub": "每只股票理由卡的所有版本，以及回撤 30% 时你的回答。",
+    "stockNone": "还没有股票理由卡或复核记录。",
+    "stockReasonVersion": "v{version} · {date}",
+    "stockReviews": "复核记录",
+    "stockReviewRow": "{date} · 回撤 {pct}% · {verdict}{version}",
+    "stockReviewVersion": "（理由卡 v{version}）",
+    "stockVerdict": {
+      "holds": "理由仍成立",
+      "broken": "理由不成立"
+    },
+    "stockPlanChange": "{symbol} {from} → {to}",
+    "stockPlanNone": "无",
+    "stockPlanValue": "预算 {budget} · {buys} 笔 · {start}"
   },
   "FocusMode": {
     "label": "专注模式",
@@ -886,7 +903,8 @@
       "etfTargets": "每只 ETF 只能出现一次，最多 10 只，目标权重合计为 100%",
       "notEtf": "{symbol} 不是美国上市的 ETF",
       "noBars": "Tiingo 没有 {symbol} 的日线",
-      "rateLimited": "ETF 检查太频繁，请几分钟后再试"
+      "rateLimited": "ETF 检查太频繁，请几分钟后再试",
+      "stockPlans": "股票计划无效（每只最多一次、最多 10 只、不能是篮子里的 ETF）"
     },
     "summaryMore": "个股上限为 IBKR 的 {limit}% · 目标 {targets}",
     "singleStockLimit": "个股上限",
@@ -1005,7 +1023,9 @@
     "legendBuy": "买入",
     "legendEvent": "事件",
     "legendEx": "除息",
-    "legendClosed": "休市"
+    "legendClosed": "休市",
+    "stockBuy": "股票买入：{symbols}",
+    "legendStock": "股票"
   },
   "Boundary": {
     "label": "交界周怎么下单",
@@ -1022,5 +1042,99 @@
     "placeholder": "一句话：为什么想买它（不写价格）",
     "label": "{symbol}：为什么想买",
     "saveFailed": "备注没存上，请重试"
+  },
+  "StockOrders": {
+    "title": "股票",
+    "sub": "按你自己填的亏损预算和理由卡分批买入；每只股票每周一笔，在当周第一个交易日。",
+    "planLine": "亏损预算 {budget} · 上限 {cap}（成本）· 共 {buys} 笔",
+    "pending": "v{version} 冷静期中，{date} 生效",
+    "needsSetup": "先填写亏损预算和理由卡",
+    "missing": {
+      "plan": "缺：亏损预算计划",
+      "reason": "缺：理由卡"
+    },
+    "openPlan": "去填写",
+    "done": "{count} 笔已全部买完",
+    "capReached": "已到上限：已投入 {invested}，上限 {cap}",
+    "eventWeek": "{week} 这一周有已确认的事件，本周不下单，整批顺延一周",
+    "events": {
+      "lockup_expiry": "解禁到期",
+      "index_add": "纳入指数",
+      "index_remove": "移出指数"
+    },
+    "source": "原文",
+    "nextAfterEvent": "下一笔：{date}，第 {index}/{count} 笔",
+    "noNextAfterEvent": "暂无下一笔",
+    "limitNew": "限价 = {date} 收盘 {close} × (1 + 3%)；上市不满 60 个交易日，用固定 3%",
+    "limitRule": "限价 = {date} 收盘 {close} × (1 + {pct}%)；{pct}% 是过去 60 个交易日跳空的第 95 百分位，限在 0.3% 到 5%",
+    "wholeShares": "若按整股：{n} 股，限价 ${limit}",
+    "noWholeShare": "这笔金额不够一整股，只能按金额碎股下单",
+    "room": "已投入 {invested}，上限 {cap}",
+    "baseRates": "估计：过去 {symbol} 在买入后 21 个交易日内跌破买入价的比例约 {touch21}，期间最大回撤中位数约 {mae21}。只是历史统计，不预测",
+    "when": "{date} 开盘 {time} 后下单 · 第 {index}/{count} 笔",
+    "stale": "没有最近一个交易日的收盘价，暂时算不出限价",
+    "notesTitle": "说明"
+  },
+  "StockPlan": {
+    "title": "我的计划",
+    "sub": "亏损预算、分批次数和理由卡都由你自己填写；这里不给任何看法。",
+    "isFund": "这是一只 ETF。ETF 在「下单计划」的篮子里设置，不用这里。",
+    "planTitle": "亏损预算计划",
+    "planInForce": "生效中：亏损预算 {budget}，上限 {cap}（成本），共 {buys} 笔，从 {start} 这周开始",
+    "planNone": "还没有计划。",
+    "planPending": "v{version} 冷静期中，{date} 生效：亏损预算 {budget}，共 {buys} 笔",
+    "planPendingRemove": "v{version} 冷静期中，{date} 生效：移除这只股票的计划",
+    "lossBudget": "亏损预算（美元）",
+    "lossBudgetHelp": "你愿意在这只股票上承受的最大亏损。按成本计，最多投入预算的两倍。",
+    "capIs": "上限 {cap}。",
+    "totalBuys": "分几笔买（4–12）",
+    "perBuy": "每笔约 {amount}",
+    "startWeek": "从哪一周开始",
+    "changeReason": "改动理由",
+    "coolingNote": "计划改动作为新的策略版本保存，按冷静期生效；旧版本在复盘页可见。",
+    "savePlan": "保存计划",
+    "savedNow": "已保存，立即生效",
+    "savedLater": "已保存，{date} 生效",
+    "reasonTitle": "理由卡",
+    "reasonNone": "还没有理由卡。第一笔买入前需要填写。",
+    "why": "为什么买这只股票",
+    "invalidators": "三个让理由不成立的事实",
+    "invalidatorsHelp": "只写可以核实的事实（比如业务、财报、管理层的变化），不要写价格。",
+    "invalidatorN": "第 {n} 条",
+    "checklistLabel": "回撤 30% 时要回答的问题（每行一条）",
+    "checklist": {
+      "invalidatorsMet": "上面三条里有没有哪一条已经发生？",
+      "overBudget": "现在的亏损有没有超过我写下的亏损预算？",
+      "filings": "最近的财报和公告里，有没有和理由相反的事实？"
+    },
+    "saveNewVersion": "保存为新版本",
+    "saveReason": "保存理由卡",
+    "reasonSaved": "理由卡 v{version} 已保存",
+    "olderVersions": "旧版本（{count}）",
+    "errors": {
+      "failed": "无法保存",
+      "invalid": "请检查填写的内容",
+      "notStock": "这是 ETF，请在下单计划的篮子里设置",
+      "reason": "请写改动理由（至少 3 个字符）",
+      "unchanged": "和最新版本相比没有改动",
+      "rateLimited": "保存太频繁，请稍后再试",
+      "price": "第 {n} 条提到了价格。请只写事实，不写价格",
+      "invalidator": "第 {n} 条请填写（最多 300 字）",
+      "why": "请写理由（3 到 1000 字）",
+      "checklist": "请至少保留一条问题（最多 6 条）"
+    }
+  },
+  "StockReview": {
+    "title": "{symbol} 复核",
+    "why": "持仓比平均成本低 {pct}%。请对照当初写下的理由卡回答。",
+    "reason": "理由（v{version}）：",
+    "invalidators": "让理由不成立的事实：",
+    "checklist": "要回答的问题：",
+    "noReason": "这只股票没有理由卡。",
+    "holds": "理由仍成立",
+    "broken": "理由不成立",
+    "note": "只记录你的回答，30 天内不再提示。",
+    "failed": "无法记录",
+    "recorded": "已记录"
   }
 }

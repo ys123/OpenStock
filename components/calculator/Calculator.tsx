@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import Link from 'next/link';
-import { Copy, RefreshCw } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { fetchAllocation, fetchBaseRates, fetchExposure, fetchOrderQuote, fetchReference } from '@/lib/actions/calculator.actions';
 import type { AllocationView } from '@/lib/market/allocation';
 import { getRegretPrompt, recordRegret, type RegretPrompt } from '@/lib/actions/behavior.actions';
@@ -25,6 +25,7 @@ import { buyInfoFor } from '@/lib/calendar/month';
 import { getBoundaryChoices, setBoundaryChoice } from '@/lib/actions/boundary.actions';
 import { boundaryLocked, boundaryOf, orderCycle, withMerges, type BoundaryChoice as Choice, type BoundaryChoices } from '@/lib/boundary';
 import OrderNotes, { type NoteLine } from '@/components/calculator/OrderNotes';
+import CopyField from '@/components/calculator/CopyField';
 import BoundaryChoice from '@/components/calculator/BoundaryChoice';
 import MonthCalendar from '@/components/calendar/MonthCalendar';
 
@@ -88,28 +89,6 @@ function useOrderLivePrice(symbol: string): { price: number; source: LiveSource 
     return null;
 }
 
-function CopyField({ label, value, big }: { label: string; value: string; big?: boolean }) {
-    const t = useTranslations('Calculator');
-    const [done, setDone] = useState(false);
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(value);
-            toast.success(t('copied', { value }));
-            setDone(true);
-            setTimeout(() => setDone(false), 900);
-        } catch {
-            toast.error(t('copyFailed'));
-        }
-    };
-    return (
-        <button type="button" onClick={copy} className={cn('flex min-w-0 flex-col items-start gap-1 rounded-xl border border-line bg-hover/40 px-3 py-2.5 text-start transition-colors hover:bg-hover', done && 'border-up')}>
-            <span className="flex items-center gap-1 text-[11px] uppercase tracking-wide text-faint"><Copy className="size-3" />{label}</span>
-            <span className={cn('num truncate font-bold', big ? 'text-[24px]' : 'text-[20px]')}>{value}</span>
-        </button>
-    );
-}
-
-// `compact` (Overview, T4): only this week's order, with a link to /plan for the amount, calendar and settings.
 export default function Calculator({ compact = false }: { compact?: boolean }) {
     const t = useTranslations('Calculator');
     const locale = useLocale();

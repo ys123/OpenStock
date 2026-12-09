@@ -6,6 +6,8 @@ export const DEFAULT_COOLING_DAYS = 7;
 export const MAX_COOLING_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+import { MAX_STOCK_PLANS, validStockPlan, type StockPlan } from '@/lib/stock-plan';
+
 export type EtfTarget = { symbol: string; weight: number }; // weight in basis points; all of them add up to 10000
 
 export type PolicySettings = {
@@ -15,6 +17,7 @@ export type PolicySettings = {
     coolingDays: number;
     singleStockLimit: number;         // share of the IBKR account one stock may reach (0.15 = 15%)
     etfTargets: EtfTarget[];          // the ETF basket and its target weights (R7): the plan buys only these
+    stockPlans: StockPlan[];          // R26: one plan per stock (loss budget, buys, start week); changes cool off too
 };
 
 export type PolicyVersion = {
@@ -42,7 +45,7 @@ export function equalTargets(symbols: readonly string[]): EtfTarget[] {
 
 export const DEFAULT_POLICY: PolicySettings = {
     symbol: 'QQQI', orderType: 'single', shares: 'whole', coolingDays: DEFAULT_COOLING_DAYS,
-    singleStockLimit: DEFAULT_SINGLE_STOCK_LIMIT, etfTargets: [{ symbol: 'QQQI', weight: FULL_WEIGHT }],
+    singleStockLimit: DEFAULT_SINGLE_STOCK_LIMIT, etfTargets: [{ symbol: 'QQQI', weight: FULL_WEIGHT }], stockPlans: [],
 };
 
 /** The ETFs a policy buys: the symbols of its targets (R7). */
@@ -68,7 +71,7 @@ export const basketOnly = (prev: PolicySettings, next: PolicySettings) =>
     policyDiff(prev, next).every((c) => c.field === 'etfTargets' || c.field === 'symbol');
 
 /** Fills in fields an older stored version did not have (R1). History is read this way, never rewritten. */
-export function withDefaults(stored: Partial<PolicySettings> & Pick<PolicySettings, 'symbol' | 'orderType' | 'shares' | 'coolingDays'>): PolicySettings {
+export function withDefaults(stored: Partial<Omit<PolicySettings, 'stockPlans'>> & Pick<PolicySettings, 'symbol' | 'orderType' | 'shares' | 'coolingDays'> & { stockPlans?: unknown }): PolicySettings {
     return {
         symbol: stored.symbol,
         orderType: stored.orderType,
@@ -78,10 +81,23 @@ export function withDefaults(stored: Partial<PolicySettings> & Pick<PolicySettin
         etfTargets: Array.isArray(stored.etfTargets) && stored.etfTargets.length
             ? stored.etfTargets.map((x) => ({ symbol: x.symbol, weight: x.weight }))
             : DEFAULT_POLICY.etfTargets.map((x) => ({ ...x })),
+        stockPlans: Array.isArray(stored.stockPlans) ? stored.stockPlans.map(validStockPlan).filter((x): x is StockPlan => x !== null) : [],
     };
 }
 
-export type PolicyError = 'reason' | 'symbol' | 'orderType' | 'shares' | 'coolingDays' | 'singleStockLimit' | 'etfTargets' | 'unchanged';
+function checkStockPlans(raw: unknown): StockPlan[] | null {
+    if (raw === undefined) return [];
+    if (!Array.isArray(raw) || raw.length > MAX_STOCK_PLANS) return null;
+    const out: StockPlan[] = [];
+    for (const x of raw) {
+        const p = validStockPlan(x);
+        if (!p || out.some((o) => o.symbol === p.symbol)) return null;
+        out.push(p);
+    }
+    return out.sort((a, b) => a.symbol.localeCompare(b.symbol));
+}
+
+export type PolicyError = 'reason' | 'symbol' | 'orderType' | 'shares' | 'coolingDays' | 'singleStockLimit' | 'etfTargets' | 'stockPlans' | 'unchanged';
 
 function checkTargets(raw: unknown): EtfTarget[] | null {
     if (!Array.isArray(raw) || !raw.length || raw.length > MAX_ETFS) return null;
@@ -112,9 +128,12 @@ export function validatePolicy(input: Partial<PolicySettings>, reason: string): 
     const etfTargets = checkTargets(input.etfTargets);
     if (!etfTargets) return { ok: false, error: 'etfTargets' };
     if (!etfTargets.some((x) => x.symbol === symbol)) return { ok: false, error: 'symbol' };
+    const stockPlans = checkStockPlans(input.stockPlans);
+    // A stock plan is for a stock: never one of the basket ETFs
+    if (!stockPlans || stockPlans.some((p) => etfTargets.some((x) => x.symbol === p.symbol))) return { ok: false, error: 'stockPlans' };
     return {
         ok: true,
-        settings: { symbol, orderType: input.orderType, shares: input.shares, coolingDays: days, singleStockLimit: Math.round(limit * 10_000) / 10_000, etfTargets },
+        settings: { symbol, orderType: input.orderType, shares: input.shares, coolingDays: days, singleStockLimit: Math.round(limit * 10_000) / 10_000, etfTargets, stockPlans },
         reason: why,
     };
 }
@@ -125,10 +144,13 @@ function targetsKey(t: EtfTarget[]) {
 
 export const samePolicy = (a: PolicySettings, b: PolicySettings) => policyDiff(a, b).length === 0;
 
-export type PolicyField = 'symbol' | 'orderType' | 'shares' | 'coolingDays' | 'singleStockLimit' | 'etfTargets';
+export type PolicyField = 'symbol' | 'orderType' | 'shares' | 'coolingDays' | 'singleStockLimit' | 'etfTargets' | 'stockPlans';
 export type PolicyChange =
-    | { field: Exclude<PolicyField, 'etfTargets'>; from: string | number; to: string | number }
-    | { field: 'etfTargets'; changes: { symbol: string; from: number; to: number }[] };
+    | { field: Exclude<PolicyField, 'etfTargets' | 'stockPlans'>; from: string | number; to: string | number }
+    | { field: 'etfTargets'; changes: { symbol: string; from: number; to: number }[] }
+    | { field: 'stockPlans'; changes: { symbol: string; from: StockPlan | null; to: StockPlan | null }[] };
+
+const planKey = (p: StockPlan | null | undefined) => (p ? `${p.lossBudgetCents}:${p.totalBuys}:${p.startWeek}` : '');
 
 /** What changed from one version to the next, field by field (for the review page). */
 export function policyDiff(prev: PolicySettings, next: PolicySettings): PolicyChange[] {
@@ -144,6 +166,13 @@ export function policyDiff(prev: PolicySettings, next: PolicySettings): PolicyCh
             changes: symbols.map((symbol) => ({ symbol, from: w(prev.etfTargets, symbol), to: w(next.etfTargets, symbol) })).filter((c) => c.from !== c.to),
         });
     }
+    const prevPlans = prev.stockPlans ?? [];
+    const nextPlans = next.stockPlans ?? [];
+    const planSymbols = [...new Set([...prevPlans, ...nextPlans].map((p) => p.symbol))].sort();
+    const planChanges = planSymbols
+        .map((symbol) => ({ symbol, from: prevPlans.find((p) => p.symbol === symbol) ?? null, to: nextPlans.find((p) => p.symbol === symbol) ?? null }))
+        .filter((c) => planKey(c.from) !== planKey(c.to));
+    if (planChanges.length) out.push({ field: 'stockPlans', changes: planChanges });
     return out;
 }
 
@@ -197,6 +226,10 @@ export function newBasketSymbols(versions: PolicyVersion[], next: PolicySettings
     const known = new Set([...basketOf(DEFAULT_POLICY), ...versions.flatMap((v) => basketOf(v.settings))]);
     return basketOf(next).filter((s) => !known.has(s));
 }
+
+/** R26: the stock plan in force for `symbol` at `now`, or null. */
+export const stockPlanAt = (versions: PolicyVersion[], now: Date, symbol: string): StockPlan | null =>
+    settingsInForce(policyAt(versions, now).current).stockPlans.find((p) => p.symbol === symbol) ?? null;
 
 /** The ETF basket in force at `at`: what the plan bought then (the off-plan check of a past fill uses this). */
 export const basketAt = (versions: PolicyVersion[], at: Date): string[] => basketOf(settingsInForce(policyAt(versions, at).current));

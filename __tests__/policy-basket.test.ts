@@ -23,6 +23,7 @@ describe('ETF basket from the policy (R7)', () => {
             "orderType": "single",
             "shares": "whole",
             "singleStockLimit": 0.15,
+            "stockPlans": [],
             "symbol": "QQQI",
           }
         `);

@@ -52,6 +52,7 @@ export default function MonthCalendar({ today, next, closed, buyInfo, noteFor, f
         return (
             <div className="flex flex-col gap-1">
                 <p>{noteFor(sel)}{state && <span className={cn('ms-1.5 font-semibold', state === 'filled' ? 'text-up' : 'text-down')}>{t(state)}</span>}</p>
+                {(x.stocks?.[sel] ?? []).length > 0 && <p>{t('stockBuy', { symbols: x.stocks![sel].join(', ') })}</p>}
                 {(x.ex[sel] ?? []).length > 0 && <p>{t('exDiv', { symbols: x.ex[sel].join(', ') })}</p>}
                 {(x.events[sel] ?? []).map((e, i) => {
                     const url = safeUrl(e.url);
@@ -95,6 +96,7 @@ export default function MonthCalendar({ today, next, closed, buyInfo, noteFor, f
                             {mark === 'merged' && b?.skip && b.into && <span className="num text-[10px] leading-none">→{Number(b.into.slice(8))}</span>}
                             {mark === 'event' && <span aria-hidden className="mt-0.5 size-1.5 rounded-full bg-down" />}
                             {mark === 'ex' && <span aria-hidden className="mt-0.5 size-1.5 rounded-full bg-up" />}
+                            {(x.stocks?.[s] ?? []).length > 0 && <span aria-hidden data-stock-buy className="absolute end-1 top-1 size-1.5 rounded-full border border-brand" />}
                         </button>
                     );
                 })}
@@ -103,6 +105,7 @@ export default function MonthCalendar({ today, next, closed, buyInfo, noteFor, f
                 <span><span aria-hidden className="me-1 inline-block size-2 rounded-sm bg-brand-soft" />{t('legendBuy')}</span>
                 <span><span aria-hidden className="me-1 inline-block size-1.5 rounded-full bg-down" />{t('legendEvent')}</span>
                 <span><span aria-hidden className="me-1 inline-block size-1.5 rounded-full bg-up" />{t('legendEx')}</span>
+                <span><span aria-hidden className="me-1 inline-block size-1.5 rounded-full border border-brand" />{t('legendStock')}</span>
                 <span className="line-through">{t('legendClosed')}</span>
             </p>
             <div className="text-faint">{detail || hint}</div>

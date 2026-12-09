@@ -15,6 +15,8 @@ import { getFundingState } from '@/lib/actions/funding.actions';
 import { getOrderSettings } from '@/lib/actions/order-settings.actions';
 import { getBoundaryChoices } from '@/lib/actions/boundary.actions';
 import { orderCycle } from '@/lib/boundary';
+import StockReviewCard from '@/components/StockReviewCard';
+import { getStockReviews } from '@/lib/actions/stock-plan.actions';
 
 export async function generateMetadata() {
     const t = await getTranslations('Dashboard');
@@ -27,7 +29,7 @@ export async function generateMetadata() {
 export default async function Dashboard() {
     const [t, locale] = await Promise.all([getTranslations('Dashboard'), getLocale()]);
     const today = nowInNewYork().date;
-    const [funding, orderSettings, choices] = await Promise.all([getFundingState(), getOrderSettings(), getBoundaryChoices()]);
+    const [funding, orderSettings, choices, reviews] = await Promise.all([getFundingState(), getOrderSettings(), getBoundaryChoices(), getStockReviews()]);
     // A merged boundary week (R17) moves the next buy to d1
     const cycle = orderCycle(today, new Set(orderSettings?.closed ?? []), funding.schedule, choices);
 
@@ -62,7 +64,9 @@ export default async function Dashboard() {
 
     return (
         <div className="mx-auto grid w-full max-w-[1100px] items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)]">
-            <div className="min-w-0">
+            <div className="flex min-w-0 flex-col gap-3">
+                {/* R26: a stock 30% under its average cost gets one review card (never a sell prompt) */}
+                {reviews.map((r) => <StockReviewCard key={r.symbol} review={r} />)}
                 <Calculator compact />
             </div>
 

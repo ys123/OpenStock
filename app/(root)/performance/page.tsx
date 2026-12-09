@@ -9,6 +9,8 @@ import { MIN_BOUNDARY_WEEKS } from '@/lib/ledger/boundary-audit';
 import { getPolicyState } from '@/lib/actions/policy.actions';
 import { getFundingChanges } from '@/lib/actions/funding.actions';
 import { policyDiff, type PolicyChange, type PolicySettings } from '@/lib/policy';
+import type { StockPlan } from '@/lib/stock-plan';
+import { getStockHistory } from '@/lib/actions/stock-plan.actions';
 
 export async function generateMetadata() {
     const t = await getTranslations('Performance');
@@ -20,16 +22,19 @@ const pct = (x: number | null, digits = 2) => (x === null ? '—' : `${x > 0 ? '
 // Review page. T9: shadow signals and their pre-registered gates. A signal's suggested price is not shown until it passes.
 export default async function PerformancePage() {
     const t = await getTranslations('Performance');
-    const [progress, behavior, policy, fundingChanges, boundary] = await Promise.all([getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges(), getBoundaryReview().catch(() => null)]);
+    const [progress, behavior, policy, fundingChanges, boundary, stocks] = await Promise.all([getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges(), getBoundaryReview().catch(() => null), getStockHistory()]);
     const tp = await getTranslations('PolicyCard');
-    const fieldValue = (field: Exclude<PolicyChange['field'], 'etfTargets'>, value: string | number) =>
+    const fieldValue = (field: Exclude<PolicyChange['field'], 'etfTargets' | 'stockPlans'>, value: string | number) =>
         field === 'orderType' ? tp(`orderTypes.${value as 'single' | 'ladder'}`)
             : field === 'shares' ? tp(`shareModes.${value as 'whole' | 'frac'}`)
                 : field === 'singleStockLimit' ? `${+(Number(value) * 100).toFixed(2)}%`
                     : String(value);
+    const planValue = (p: StockPlan | null) => p ? t('stockPlanValue', { budget: `$${(p.lossBudgetCents / 100).toFixed(2)}`, buys: p.totalBuys, start: p.startWeek }) : t('stockPlanNone');
     const change = (c: PolicyChange) => c.field === 'etfTargets'
         ? `${t('fields.etfTargets')}: ${c.changes.map((x) => `${x.symbol} ${+(x.from / 100).toFixed(2)}% → ${+(x.to / 100).toFixed(2)}%`).join(', ')}`
-        : `${t(`fields.${c.field}`)}: ${fieldValue(c.field, c.from)} → ${fieldValue(c.field, c.to)}`;
+        : c.field === 'stockPlans'
+            ? `${t('fields.stockPlans')}: ${c.changes.map((x) => t('stockPlanChange', { symbol: x.symbol, from: planValue(x.from), to: planValue(x.to) })).join('; ')}`
+            : `${t(`fields.${c.field}`)}: ${fieldValue(c.field, c.from)} → ${fieldValue(c.field, c.to)}`;
     const settingsLine = (s: PolicySettings) => `${tp('summary', { symbol: s.symbol, orderType: tp(`orderTypes.${s.orderType}`), shares: tp(`shareModes.${s.shares}`), days: s.coolingDays })} · ${tp('summaryMore', {
         limit: +(s.singleStockLimit * 100).toFixed(2),
         targets: s.etfTargets.map((x) => `${x.symbol} ${+(x.weight / 100).toFixed(2)}%`).join(' / '),
@@ -187,6 +192,39 @@ export default async function PerformancePage() {
                         ? t('boundaryMean', { n: boundary.n, diff: pct(boundary.diff21.mean), t: boundary.diff21.t === null ? '—' : boundary.diff21.t.toFixed(2) })
                         : t('boundaryFew', { n: boundary?.n ?? 0, min: MIN_BOUNDARY_WEEKS })}
                 </p>
+            </Panel>
+            <Panel id="stocks" title={t('stockTitle')} sub={t('stockSub')}>
+                {stocks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('stockNone')}</p> : (
+                    <div className="flex flex-col divide-y divide-border text-[13px]">
+                        {stocks.map((s) => (
+                            <div key={s.symbol} className="flex flex-col gap-2 p-3.5" data-stock={s.symbol}>
+                                <h3 className="mono font-bold">{s.symbol}</h3>
+                                {[...s.reasons].reverse().map((r) => (
+                                    <div key={r.version} className="flex flex-col gap-1" data-reason-version={r.version}>
+                                        <p className="num text-faint">{t('stockReasonVersion', { version: r.version, date: r.createdAt.slice(0, 10) })}</p>
+                                        <p dir="auto">{r.why}</p>
+                                        <ul className="list-disc pl-5 text-faint">{r.invalidators.map((x, i) => <li key={i} dir="auto">{x}</li>)}</ul>
+                                    </div>
+                                ))}
+                                {s.reviews.length > 0 && (
+                                    <div className="flex flex-col gap-1">
+                                        <p className="font-semibold">{t('stockReviews')}</p>
+                                        <ul className="num text-faint">
+                                            {s.reviews.map((r) => (
+                                                <li key={r.at} data-review={r.verdict}>{t('stockReviewRow', {
+                                                    date: r.at.slice(0, 10),
+                                                    pct: r.drawdown === null ? '—' : (Math.abs(r.drawdown) * 100).toFixed(1),
+                                                    verdict: r.verdict === 'holds' || r.verdict === 'broken' ? t(`stockVerdict.${r.verdict}`) : '—',
+                                                    version: r.decisionVersion === null ? '' : t('stockReviewVersion', { version: r.decisionVersion }),
+                                                })}</li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                )}
             </Panel>
         </div>
     );

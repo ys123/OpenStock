@@ -9,6 +9,7 @@ import EntryAuditCard from '@/components/ledger/EntryAuditCard';
 import PendingEventsCard from '@/components/ledger/PendingEventsCard';
 import { getPendingEvents } from '@/lib/actions/events.actions';
 import { getEntryAudit } from '@/lib/market/entry-audit';
+import { getStockSymbols } from '@/lib/actions/stock-plan.actions';
 import { getLedger, type LedgerView } from '@/lib/actions/ledger.actions';
 import { getIbkrStatus } from '@/lib/actions/ibkr.actions';
 import IbkrSyncControls from '@/components/ibkr/IbkrSyncControls';
@@ -50,16 +51,24 @@ function ReconcileTable({ view, t, auto }: { view: LedgerView; t: Translate; aut
 export default async function LedgerPage() {
     const t = await getTranslations('LedgerPage');
     const locale = await getLocale();
-    const [schwab, ibkr, ibkrStatus, pendingEvents] = await Promise.all([getLedger('schwab'), getLedger('ibkr'), getIbkrStatus(), getPendingEvents()]);
+    const [schwab, ibkr, ibkrStatus, pendingEvents, stockSymbols] = await Promise.all([getLedger('schwab'), getLedger('ibkr'), getIbkrStatus(), getPendingEvents(), getStockSymbols().catch(() => [] as string[])]);
     const symbolsOf = (v: LedgerView) => Object.keys(v.holdings.positions).sort();
     const allSymbols = [...new Set([...symbolsOf(schwab), ...symbolsOf(ibkr)])];
     const heldOf = (v: LedgerView) => symbolsOf(v).filter((s) => v.holdings.positions[s] !== 0);
-    const fillsOf = (v: LedgerView) => v.entries.flatMap((e) => (e.kind === 'fill' && e.price > 0 ? [{ date: e.effectiveDate, symbol: e.symbol, price: e.price, qty: e.qty }] : []));
-    const [prices, dividends, schwabAudit, ibkrAudit] = await Promise.all([
+    // R26: fills of planned stocks are audited as their own group, so they don't blend into the ETF result
+    const isStock = new Set(stockSymbols);
+    const fillsOf = (v: LedgerView, stocks: boolean) => v.entries.flatMap((e) => (e.kind === 'fill' && e.price > 0 && isStock.has(e.symbol) === stocks ? [{ date: e.effectiveDate, symbol: e.symbol, price: e.price, qty: e.qty }] : []));
+    const stockAuditOf = (v: LedgerView) => {
+        const fills = fillsOf(v, true);
+        return fills.some((f) => f.qty > 0) ? getEntryAudit(fills) : Promise.resolve(null);
+    };
+    const [prices, dividends, schwabAudit, ibkrAudit, schwabStockAudit, ibkrStockAudit] = await Promise.all([
         getLedgerPrices(allSymbols),
         getDividendSnapshots([...new Set([...heldOf(schwab), ...heldOf(ibkr)])]).catch(() => ({})),
-        getEntryAudit(fillsOf(schwab)),
-        getEntryAudit(fillsOf(ibkr)),
+        getEntryAudit(fillsOf(schwab, false)),
+        getEntryAudit(fillsOf(ibkr, false)),
+        stockAuditOf(schwab),
+        stockAuditOf(ibkr),
     ]);
     const schwabValue = valueLedger(schwab.entries, prices.prices);
     const ibkrValue = valueLedger(ibkr.entries, prices.prices);
@@ -75,7 +84,7 @@ export default async function LedgerPage() {
     const signed = (n: number | null) => (n === null ? '—' : `${n > 0 ? '+' : ''}${formatCents(n)}`);
     const tone = (n: number | null) => (!n ? '' : n > 0 ? 'text-up' : 'text-down');
 
-    const holdings = (v: LedgerView, value: typeof schwabValue, p: LedgerPrices, audit: typeof schwabAudit, auto: boolean) => (
+    const holdings = (v: LedgerView, value: typeof schwabValue, p: LedgerPrices, audit: typeof schwabAudit, stockAudit: typeof schwabAudit | null, auto: boolean) => (
         <div className="flex min-w-0 flex-col gap-3">
             <Panel title={t('holdingsTitle')} sub={t('holdingsSub')}>
                 <ValueTable value={value} prices={p} nextEx={nextExOf(v)} />
@@ -86,6 +95,11 @@ export default async function LedgerPage() {
             <Panel title={t('audit.title')} sub={t('audit.sub')}>
                 <EntryAuditCard audit={audit} />
             </Panel>
+            {stockAudit && (
+                <Panel title={t('audit.stockTitle')} sub={t('audit.stockSub')}>
+                    <EntryAuditCard audit={stockAudit} />
+                </Panel>
+            )}
             <Panel title={t('entriesTitle')} sub={t('entriesSub', { count: v.entries.length })}>
                 <EntryList entries={v.entries} />
             </Panel>
@@ -108,7 +122,7 @@ export default async function LedgerPage() {
 
             <h2 id="ibkr" className="section-title mt-2 px-1">IBKR</h2>
             <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
-                {holdings(ibkr, ibkrValue, prices, ibkrAudit, true)}
+                {holdings(ibkr, ibkrValue, prices, ibkrAudit, ibkrStockAudit, true)}
                 <div className="flex min-w-0 flex-col gap-3">
                     <Panel title={t('ibkrPullTitle')} sub={ibkrStatus.connected ? t('ibkrPullSub') : t('ibkrNotConnected')}>
                         <div className="p-4">
@@ -120,7 +134,7 @@ export default async function LedgerPage() {
 
             <h2 id="schwab" className="section-title mt-2 px-1">Charles Schwab</h2>
             <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
-                {holdings(schwab, schwabValue, prices, schwabAudit, false)}
+                {holdings(schwab, schwabValue, prices, schwabAudit, schwabStockAudit, false)}
                 <div className="flex min-w-0 flex-col gap-3">
                     <Panel
                         title={t('importTitle')}

@@ -551,11 +551,8 @@
   },
   "Sidebar": {
     "homeAria": "OpenStock — strona główna",
-    "searchStocks": "Szukaj akcji",
     "overview": "Przegląd",
     "watchlist": "Lista obserwowanych",
-    "watching": "Obserwowane",
-    "watchingEmpty": "Oznacz akcję gwiazdką, żeby ją tu przypiąć.",
     "signOut": "Wyloguj się",
     "ledger": "Księga",
     "calculator": "Zlecenie na ten tydzień",

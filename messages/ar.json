@@ -372,7 +372,8 @@
     "boundaryFirst": "أول شراء لشهر {month} {amount}",
     "boundaryLocked": "افتُتح السوق: لم يعد ممكنًا تغيير اختيار أسبوع الحدّ",
     "calMerged": "{date}: دُمج في {d1}، لا أمر في هذا اليوم",
-    "calMergedFrom": "(يشمل {last} المدموج)"
+    "calMergedFrom": "(يشمل {last} المدموج)",
+    "notesTitle": "ملاحظات"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

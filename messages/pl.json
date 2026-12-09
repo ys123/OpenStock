@@ -372,7 +372,8 @@
     "boundaryFirst": "pierwszy zakup za {month} {amount}",
     "boundaryLocked": "Rynek jest otwarty: wyboru tygodnia granicznego nie można już zmienić",
     "calMerged": "{date}: połączone z {d1}, brak zlecenia tego dnia",
-    "calMergedFrom": "(zawiera połączony {last})"
+    "calMergedFrom": "(zawiera połączony {last})",
+    "notesTitle": "Uwagi"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

@@ -372,7 +372,8 @@
     "boundaryFirst": "{month}'s first buy {amount}",
     "boundaryLocked": "The market has opened: the boundary week's choice can no longer change",
     "calMerged": "{date}: merged into {d1}, no order this day",
-    "calMergedFrom": "(includes {last}, merged)"
+    "calMergedFrom": "(includes {last}, merged)",
+    "notesTitle": "Notes"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

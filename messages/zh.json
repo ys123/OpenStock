@@ -372,7 +372,8 @@
     "boundaryFirst": "{month}第一笔 {amount}",
     "boundaryLocked": "已开盘，交界周的选择不能再改",
     "calMerged": "{date}：已并入 {d1}，这天不下单",
-    "calMergedFrom": "（含并入的 {last}）"
+    "calMergedFrom": "（含并入的 {last}）",
+    "notesTitle": "说明"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

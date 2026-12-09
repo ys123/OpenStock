@@ -162,6 +162,34 @@ export default async function PerformancePage() {
                 )}
                 <p className="px-3.5 pb-3 text-[12px] text-faint">{t('behaviorNote')}</p>
             </Panel>
+            <Panel title={t('watchTitle')} sub={t('watchSub')}>
+                {!behavior || behavior.watch.every((w) => w.sessions === 0) ? <p className="p-4 text-[13px] text-faint">{t('watchNone')}</p> : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[520px] text-[13px] tabular-nums" data-watch-weeks>
+                            <thead className="text-[12px] text-faint">
+                                <tr>
+                                    <th className="px-3.5 py-2 text-start font-medium">{t('week')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('watchSessions')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('watchMinutes')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('offPlan')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('policyChanges')}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {behavior.watch.map((w) => (
+                                    <tr key={w.start} className="border-t border-line">
+                                        <td className="px-3.5 py-2">{w.start}</td>
+                                        <td className="px-3.5 py-2 text-end">{w.sessions}</td>
+                                        <td className="px-3.5 py-2 text-end">{w.minutes}</td>
+                                        <td className="px-3.5 py-2 text-end">{w.offPlanFills}</td>
+                                        <td className="px-3.5 py-2 text-end">{w.policyChanges}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </Panel>
             <Panel title={t('boundaryTitle')} sub={t('boundarySub')}>
                 {!boundary || boundary.weeks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('boundaryNone')}</p> : (
                     <div className="overflow-x-auto">

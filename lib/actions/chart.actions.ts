@@ -5,7 +5,10 @@ import { connectToDatabase } from '@/database/mongoose';
 import { userPrefModel } from '@/database/models/user-pref.model';
 import { behaviorEventModel } from '@/database/models/behavior-event.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
-import { readChartData, readWithholding, type ChartData } from '@/lib/chart/store';
+import { readChartData, readWithholding, toWatchData, type ChartData, type WatchData } from '@/lib/chart/store';
+import { getTiingoIntraday } from '@/lib/market/tiingo';
+import { sessionDay, type IntradayBar } from '@/lib/chart/intraday';
+import type { TiingoPlan } from '@/lib/tiingo-plan';
 import { DEFAULT_WITHHOLDING, validWithholding } from '@/lib/chart/series';
 import { readStockCard } from '@/lib/stock-store';
 import { stockOrderLimit } from '@/lib/order-calc';
@@ -95,4 +98,26 @@ export async function recordViewSwitch(symbol: string, to: string): Promise<void
         const db = await connectToDatabase();
         await behaviorEventModel(db).create({ userId, type: 'view_switch', at: new Date(now), data: { symbol: s, to } });
     } catch { /* never break a page over a counter */ }
+}
+
+export type IntradayData = { day: string; bars: IntradayBar[]; plan: TiingoPlan };
+
+/** R30: the one-day view's five-minute IEX bars (Tiingo), for the session in New York today or the last one. */
+export async function getIntraday(symbol: string): Promise<IntradayData | null> {
+    try {
+        await requireUserIdForRead();
+        const s = String(symbol ?? '').trim().toUpperCase();
+        if (!SYMBOL.test(s)) return null;
+        const day = sessionDay(new Date());
+        const got = await getTiingoIntraday(s, day);
+        return got ? { day, bars: got.bars, plan: got.plan } : null;
+    } catch {
+        return null;
+    }
+}
+
+/** R30: another symbol's watch data, for the comparison lines (nothing from the ledger). */
+export async function getWatchData(symbol: string): Promise<WatchData | null> {
+    const data = await getChartData(symbol);
+    return data ? toWatchData(data) : null;
 }

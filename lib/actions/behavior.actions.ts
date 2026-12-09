@@ -6,6 +6,7 @@ import { behaviorEventModel } from '@/database/models/behavior-event.model';
 import { userPrefModel } from '@/database/models/user-pref.model';
 import { fillModel } from '@/database/models/ledger.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
+import { defaultCompare, readMarketState, type MarketState } from '@/lib/watch-store';
 
 const PATH = /^\/[A-Za-z0-9/_.-]{0,100}$/;
 const PROMPT_DAYS = 14;
@@ -95,4 +96,59 @@ export async function recordRegret(fillId: string, score: number | null): Promis
     }
     revalidatePath('/performance');
     return { ok: true };
+}
+
+/** R30: the recovery prompt on /market, answered (or dismissed): asked once per trigger. "Yes" puts /market and the
+ *  watch view under focus mode. Logged as a rule change for the review page. */
+export async function answerWatchRecovery(hide: boolean): Promise<{ ok: boolean }> {
+    const userId = await requireUserId();
+    const db = await connectToDatabase();
+    const set: Record<string, unknown> = { watchPromptAt: new Date() };
+    if (hide === true) set.focusHidesMarket = true;
+    await userPrefModel(db).updateOne({ userId }, { $set: set }, { upsert: true });
+    if (hide !== true) return { ok: true };
+    await behaviorEventModel(db).create({ userId, type: 'rule_change', at: new Date(), data: { setting: 'focusHidesMarket', value: true } });
+    revalidatePath('/market');
+    revalidatePath('/profile');
+    return { ok: true };
+}
+
+/** Profile → focus mode: whether focus mode hides /market and the watch view too (R30). */
+export async function setFocusHidesMarket(on: boolean): Promise<{ ok: boolean }> {
+    const userId = await requireUserId();
+    const value = on === true;
+    const db = await connectToDatabase();
+    await userPrefModel(db).updateOne({ userId }, { $set: { focusHidesMarket: value } }, { upsert: true });
+    await behaviorEventModel(db).create({ userId, type: 'rule_change', at: new Date(), data: { setting: 'focusHidesMarket', value } });
+    revalidatePath('/market');
+    revalidatePath('/profile');
+    return { ok: true };
+}
+
+export async function getFocusHidesMarket(): Promise<boolean> {
+    try {
+        const userId = await requireUserIdForRead();
+        const db = await connectToDatabase();
+        return (await userPrefModel(db).findOne({ userId }).lean())?.focusHidesMarket === true;
+    } catch {
+        return false;
+    }
+}
+
+/** R30: the recovery prompt was shown (once per trigger). No revalidation, so the prompt on screen stays until answered. */
+export async function markWatchRecoveryAsked(): Promise<void> {
+    try {
+        const userId = await requireUserId();
+        const db = await connectToDatabase();
+        await userPrefModel(db).updateOne({ userId }, { $set: { watchPromptAt: new Date() } }, { upsert: true });
+    } catch { /* the prompt may show once more */ }
+}
+
+/** R30: what /market needs: hidden under focus mode, the recovery prompt, recent symbols, the default comparison. */
+export async function getMarketState(): Promise<MarketState> {
+    try {
+        return await readMarketState(await requireUserIdForRead());
+    } catch {
+        return { hidden: false, ask: false, recent: [], compare: defaultCompare([]) };
+    }
 }

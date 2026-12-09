@@ -8,15 +8,15 @@ import { nowInNewYork } from '@/lib/nyse-calendar';
 import { readPlanSchedule } from '@/lib/plan-schedule';
 import { basketAt } from '@/lib/policy';
 import { readPolicyVersions } from '@/lib/policy-store';
+import { watchWeeks, type WatchWeek } from '@/lib/watch';
 
-export type BehaviorReview = { blocks: Block[]; summary: ReturnType<typeof summarize>; since: number | null };
+export type BehaviorReview = { blocks: Block[]; summary: ReturnType<typeof summarize>; since: number | null; watch: WatchWeek[] };
 
 // A fill's time for the blocks: its trade date at the 16:00 New York close (21:00 UTC, near enough in summer too)
 const closeOf = (date: string) => Date.parse(`${date}T21:00:00Z`);
 
-// Brings off_plan_fill events up to date with the ledger, then builds the four-week blocks for the review page.
-export async function getBehaviorReview(): Promise<BehaviorReview> {
-    const userId = await requireUserIdForRead();
+/** Brings off_plan_fill events up to date with the ledger (the review page, and /market's recovery rule, R30). */
+export async function syncOffPlanFills(userId: string): Promise<void> {
     const db = await connectToDatabase();
     const Events = behaviorEventModel(db);
 
@@ -35,8 +35,17 @@ export async function getBehaviorReview(): Promise<BehaviorReview> {
             },
         })), { ordered: false });
     }
+}
 
-    const rows = await Events.find({ userId }, { type: 1, at: 1, score: 1, data: 1 }).sort({ at: 1 }).lean();
+// Brings off_plan_fill events up to date with the ledger, then builds the four-week blocks for the review page.
+export async function getBehaviorReview(): Promise<BehaviorReview> {
+    const userId = await requireUserIdForRead();
+    await syncOffPlanFills(userId);
+    const db = await connectToDatabase();
+    const Events = behaviorEventModel(db);
+    const versions = await readPolicyVersions(userId).catch(() => []);
+
+    const rows = await Events.find({ userId, type: { $ne: 'watch_session' } }, { type: 1, at: 1, score: 1, data: 1 }).sort({ at: 1 }).lean();
     const toggles: FocusToggle[] = rows
         .filter((r) => r.type === 'rule_change' && (r.data as { setting?: string })?.setting === 'focusMode')
         .map((r) => ({ at: new Date(r.at).getTime(), on: !!(r.data as { value?: boolean }).value }));
@@ -47,5 +56,14 @@ export async function getBehaviorReview(): Promise<BehaviorReview> {
     const starts = [...rows.filter((r) => r.type === 'page_view' || r.type === 'rule_change').map((r) => new Date(r.at).getTime())];
     const since = starts.length ? Math.min(...starts) : null;
     const blocks = since === null ? [] : blocksOf(events, toggles, since, Date.now());
-    return { blocks, summary: summarize(blocks), since };
+    // R30: watching per week, beside off-plan fills and policy changes
+    const sessions = (await Events.find({ userId, type: 'watch_session', at: { $gte: new Date(Date.now() - 9 * 7 * 24 * 3600_000) } }, { at: 1, data: 1 }).lean())
+        .map((r) => ({ at: new Date(r.at).getTime(), seconds: Number((r.data as { seconds?: number })?.seconds) || 0 }));
+    const watch = watchWeeks({
+        sessions,
+        offPlanFills: rows.filter((r) => r.type === 'off_plan_fill').map((r) => new Date(r.at).getTime()),
+        policyChanges: versions.map((v) => Date.parse(v.createdAt)),
+        now: Date.now(),
+    });
+    return { blocks, summary: summarize(blocks), since, watch };
 }

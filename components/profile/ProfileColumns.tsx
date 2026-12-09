@@ -28,6 +28,7 @@ export type ProfileData = {
     apiKeys: ComponentProps<typeof ApiKeysCard>['status'];
     marketData: MarketDataStatus;
     focusMode: ComponentProps<typeof FocusModeCard>['initial'];
+    focusHidesMarket: boolean;
     secEmail: ComponentProps<typeof SecEmailCard>['initial'];
 };
 
@@ -61,7 +62,7 @@ export default function ProfileColumns({ data }: { data: ProfileData }) {
                     <ProfileForm initial={{ name: data.name }} />
                 </Panel>
                 <Panel id="focus-mode" title={t('focusTitle')}>
-                    <FocusModeCard initial={data.focusMode} />
+                    <FocusModeCard initial={data.focusMode} hidesMarket={data.focusHidesMarket} />
                 </Panel>
                 <Panel id="sec-email" title={t('secEmailTitle')}>
                     <SecEmailCard initial={data.secEmail} />

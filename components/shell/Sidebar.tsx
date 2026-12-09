@@ -4,17 +4,18 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BookOpen, Calculator, LayoutDashboard, LineChart, LogOut, Star } from "lucide-react";
+import { BookOpen, Calculator, CandlestickChart, LayoutDashboard, LineChart, LogOut, Star } from "lucide-react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { signOut } from "@/lib/actions/auth.actions";
 import { cn } from "@/lib/utils";
 
-// Order (R20): overview, this week's order, ledger, review, watchlist last
+// Order (R20): overview, this week's order, ledger, review, watchlist last. R30: the watch page under review.
 export const NAV = [
     { href: '/dashboard', icon: LayoutDashboard, label: 'overview' },
     { href: '/plan', icon: Calculator, label: 'calculator' },
     { href: '/ledger', icon: BookOpen, label: 'ledger' },
     { href: '/performance', icon: LineChart, label: 'performance' },
+    { href: '/market', icon: CandlestickChart, label: 'market' },
     { href: '/watchlist', icon: Star, label: 'watchlist' },
 ] as const;
 
@@ -34,7 +35,7 @@ const Sidebar = ({ user }: { user: User }) => {
                 <Image src="/assets/images/logo.png" alt="OpenStock" width={150} height={38} priority />
             </Link>
 
-            {/* R20: five places and nothing else. No list of symbols here: the watchlist page has it, and a column of
+            {/* R20: five places and nothing else (R30: six, with the watch page). No list of symbols here: the watchlist page has it, and a column of
                 tickers on every page is a market-terminal habit this app avoids. */}
             <nav className="flex flex-col gap-0.5">
                 {NAV.map(({ href, icon: Icon, label }) => (

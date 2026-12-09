@@ -558,7 +558,8 @@
     "signOut": "Sign out",
     "ledger": "Ledger",
     "calculator": "This week's order",
-    "performance": "Review"
+    "performance": "Review",
+    "market": "Watch"
   },
   "TabBar": {
     "pages": {
@@ -567,7 +568,8 @@
       "profile": "Profile",
       "ledger": "Ledger",
       "calculator": "This week's order",
-      "performance": "Review"
+      "performance": "Review",
+      "market": "Watch"
     },
     "openMenu": "Open menu",
     "closeTab": "Close {label}",
@@ -849,7 +851,14 @@
     },
     "stockPlanChange": "{symbol} {from} → {to}",
     "stockPlanNone": "none",
-    "stockPlanValue": "budget {budget} · {buys} buys · {start}"
+    "stockPlanValue": "budget {budget} · {buys} buys · {start}",
+    "watchTitle": "Watching",
+    "watchSub": "Watch sessions and minutes per week, beside off-plan trades and policy changes",
+    "week": "Week (from Monday)",
+    "watchSessions": "Sessions",
+    "watchMinutes": "Minutes",
+    "policyChanges": "Policy changes",
+    "watchNone": "No watching recorded yet."
   },
   "FocusMode": {
     "label": "Focus mode",
@@ -860,7 +869,9 @@
     "turnedOff": "Focus mode off",
     "failed": "Could not change focus mode",
     "notice": "Focus mode is on: live prices are hidden here.",
-    "change": "Change in Profile"
+    "change": "Change in Profile",
+    "hidesMarket": "With focus mode on, hide the watch page (/market) too. Stock pages are hidden in focus mode already.",
+    "hidesMarketLabel": "Focus mode hides the watch page"
   },
   "PolicyCard": {
     "current": "In force: v{version} · {summary}",
@@ -1150,6 +1161,7 @@
     "basisLabel": "Basis",
     "legend": "Legend",
     "ranges": {
+      "1d": "1D",
       "held": "Since held",
       "1y": "1Y",
       "5y": "5Y",
@@ -1201,6 +1213,50 @@
     },
     "lineLabel": "Line",
     "candles": "Candles",
-    "candlesHint": "Candles are for the price only"
+    "candlesHint": "Candles are for the price only",
+    "tabChart": "Chart",
+    "tabHoldings": "Holdings",
+    "compare": {
+      "add": "Compare",
+      "placeholder": "Symbol, e.g. QQQ",
+      "max": "Up to {n} symbols",
+      "failed": "No daily bars for {symbol}",
+      "remove": "Remove {symbol}",
+      "note": "Compare: after-tax total return for all (distributions reinvested after {w}% withholding), each starting at 0%."
+    },
+    "stats": {
+      "symbol": "Symbol",
+      "total": "After-tax total return",
+      "annualized": "Annualized",
+      "maxDd": "Max drawdown",
+      "ddDates": "{peak} → {trough}",
+      "vol": "Annualized volatility",
+      "dist": "Distributions, last 12 mo (after tax)",
+      "note": "{from} to {to}. Return, drawdown and volatility on the after-tax total return ({w}% withholding); annualized only over a year or more; distribution rate = last 12 months after tax ÷ last price. History, not a forecast."
+    },
+    "intraday": {
+      "iexNote": "Intraday data comes from one exchange, IEX: its prices are close to the whole market, its volume is a small slice, so no volume is shown.",
+      "prevClose": "Prev close",
+      "change": "vs prev close {change} ({pct})",
+      "unavailable": "No intraday data right now (needs a Tiingo key; also when the Starter hourly allowance is used up).",
+      "starterNote": "Tiingo Starter: the 5-minute bars are fetched again at most every 15 minutes; the latest price comes from the live stream.",
+      "session": "{date} regular hours 09:30–16:00 (New York)"
+    }
+  },
+  "Market": {
+    "metaTitle": "Watch",
+    "title": "Watch",
+    "sub": "Long spans and comparisons. No order card here, and no alerts or notifications.",
+    "search": "Search a symbol",
+    "recent": "Recently viewed",
+    "recentNone": "No symbols viewed yet.",
+    "compareTitle": "Compare",
+    "compareSub": "After-tax total return, each starting at 0%",
+    "noData": "No daily bars yet.",
+    "prompt": {
+      "text": "In the last 4 weeks, watching was followed by off-plan actions. Put the watch page under focus mode too?",
+      "yes": "Yes",
+      "no": "No"
+    }
   }
 }

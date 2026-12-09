@@ -551,11 +551,8 @@
   },
   "Sidebar": {
     "homeAria": "OpenStock dashboard",
-    "searchStocks": "Search stocks",
     "overview": "Overview",
     "watchlist": "Watchlist",
-    "watching": "Watching",
-    "watchingEmpty": "Star a stock to pin it here.",
     "signOut": "Sign out",
     "ledger": "Ledger",
     "calculator": "This week's order",

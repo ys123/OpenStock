@@ -551,11 +551,8 @@
   },
   "Sidebar": {
     "homeAria": "لوحة OpenStock",
-    "searchStocks": "ابحث عن الأسهم",
     "overview": "نظرة عامة",
     "watchlist": "قائمة المتابعة",
-    "watching": "المتابعة",
-    "watchingEmpty": "ضع نجمة على سهم لتثبيته هنا.",
     "signOut": "تسجيل الخروج",
     "ledger": "دفتر الحسابات",
     "calculator": "أمر هذا الأسبوع",

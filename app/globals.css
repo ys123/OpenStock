@@ -238,15 +238,6 @@
         scrollbar-width: none;
     }
 
-    .side-label {
-        padding: 0 10px;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--faint);
-    }
-
     .side-item {
         display: flex;
         align-items: center;
@@ -262,22 +253,6 @@
     .side-item:active { transform: scale(0.97); }
     .side-item.is-active { background: oklch(1 0 0 / 0.08); color: var(--text); }
     .side-item svg { flex: none; width: 17px; height: 17px; }
-
-    .side-cta {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        height: 40px;
-        padding: 0 12px;
-        border-radius: 11px;
-        font-weight: 700;
-        color: var(--on-brand);
-        background: var(--brand);
-        box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), 0 6px 18px oklch(0.8 0.13 176 / 0.18);
-        transition: background-color 150ms var(--ui-ease), transform 150ms var(--ui-ease);
-    }
-    .side-cta:hover { background: var(--brand-ink); }
-    .side-cta:active { transform: scale(0.96); }
 
     .kbd {
         display: inline-flex;

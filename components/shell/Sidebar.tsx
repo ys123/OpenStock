@@ -4,18 +4,21 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BookOpen, Calculator, LayoutDashboard, LineChart, LogOut, Search, Star } from "lucide-react";
-import { openSearch } from "@/components/SearchCommand";
+import { BookOpen, Calculator, LayoutDashboard, LineChart, LogOut, Star } from "lucide-react";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { signOut } from "@/lib/actions/auth.actions";
 import { cn } from "@/lib/utils";
 
-type SidebarProps = {
-    user: User;
-    watchlist: { symbol: string; company: string }[];
-};
+// Order (R20): overview, this week's order, ledger, review, watchlist last
+export const NAV = [
+    { href: '/dashboard', icon: LayoutDashboard, label: 'overview' },
+    { href: '/plan', icon: Calculator, label: 'calculator' },
+    { href: '/ledger', icon: BookOpen, label: 'ledger' },
+    { href: '/performance', icon: LineChart, label: 'performance' },
+    { href: '/watchlist', icon: Star, label: 'watchlist' },
+] as const;
 
-const Sidebar = ({ user, watchlist }: SidebarProps) => {
+const Sidebar = ({ user }: { user: User }) => {
     const t = useTranslations('Sidebar');
     const pathname = usePathname();
     const router = useRouter();
@@ -31,52 +34,15 @@ const Sidebar = ({ user, watchlist }: SidebarProps) => {
                 <Image src="/assets/images/logo.png" alt="OpenStock" width={150} height={38} priority />
             </Link>
 
-            <button type="button" onClick={openSearch} className="side-cta">
-                <Search className="size-4" strokeWidth={2.5} />
-                <span className="flex-1 text-start">{t('searchStocks')}</span>
-                <kbd className="kbd bg-on-brand/10">⌘K</kbd>
-            </button>
-
+            {/* R20: five places and nothing else. No list of symbols here: the watchlist page has it, and a column of
+                tickers on every page is a market-terminal habit this app avoids. */}
             <nav className="flex flex-col gap-0.5">
-                <Link href="/dashboard" className={cn('side-item', pathname === '/dashboard' && 'is-active')}>
-                    <LayoutDashboard /> {t('overview')}
-                </Link>
-                <Link href="/watchlist" className={cn('side-item', pathname === '/watchlist' && 'is-active')}>
-                    <Star /> <span className="flex-1">{t('watchlist')}</span>
-                    <span className="num text-xs text-faint">{watchlist.length}</span>
-                </Link>
-                <Link href="/plan" className={cn('side-item', pathname === '/plan' && 'is-active')}>
-                    <Calculator /> {t('calculator')}
-                </Link>
-                <Link href="/ledger" className={cn('side-item', pathname === '/ledger' && 'is-active')}>
-                    <BookOpen /> {t('ledger')}
-                </Link>
-                <Link href="/performance" className={cn('side-item', pathname === '/performance' && 'is-active')}>
-                    <LineChart /> {t('performance')}
-                </Link>
+                {NAV.map(({ href, icon: Icon, label }) => (
+                    <Link key={href} href={href} className={cn('side-item', pathname === href && 'is-active')}>
+                        <Icon /> {t(label)}
+                    </Link>
+                ))}
             </nav>
-
-            <div className="flex min-h-0 flex-col gap-1">
-                <p className="side-label shrink-0">{t('watching')}</p>
-                {watchlist.length === 0 ? (
-                    <p className="px-2.5 text-[12.5px] text-faint">{t('watchingEmpty')}</p>
-                ) : (
-                    <ul className="scrollbar-hide-default flex min-h-0 flex-col gap-0.5 overflow-y-auto">
-                        {watchlist.map(({ symbol, company }) => (
-                            <li key={symbol}>
-                                <Link
-                                    href={`/stocks/${symbol}`}
-                                    title={company}
-                                    className={cn('side-item h-8 font-medium', pathname === `/stocks/${symbol}` && 'is-active')}
-                                >
-                                    <span className="mono min-w-14 max-w-24 shrink-0 truncate text-[12.5px] font-semibold text-foreground">{symbol}</span>
-                                    {company !== symbol && <span dir="auto" className="truncate text-[12.5px] text-faint">{company}</span>}
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
 
             <div className="mt-auto flex flex-col gap-0.5">
                 <LanguageSwitcher />

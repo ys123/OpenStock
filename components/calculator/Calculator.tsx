@@ -24,6 +24,7 @@ import { DEFAULT_POLICY, basketOf, defaultSymbol, underweightHint } from '@/lib/
 import { buyInfoFor } from '@/lib/calendar/month';
 import { getBoundaryChoices, setBoundaryChoice } from '@/lib/actions/boundary.actions';
 import { boundaryLocked, boundaryOf, orderCycle, withMerges, type BoundaryChoice as Choice, type BoundaryChoices } from '@/lib/boundary';
+import OrderNotes, { type NoteLine } from '@/components/calculator/OrderNotes';
 import BoundaryChoice from '@/components/calculator/BoundaryChoice';
 import MonthCalendar from '@/components/calendar/MonthCalendar';
 
@@ -224,7 +225,7 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
 
     // After a buy shows up in the ledger, one optional question: how it felt (T10). Asked once per fill.
     const [regret, setRegret] = useState<RegretPrompt | null>(null);
-    useEffect(() => { if (ready) getRegretPrompt().then(setRegret).catch(() => {}); }, [ready]);
+    useEffect(() => { if (ready && !compact) getRegretPrompt().then(setRegret).catch(() => {}); }, [ready, compact]);
     const answerRegret = async (score: number | null) => {
         if (!regret) return;
         const fill = regret;
@@ -333,6 +334,37 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
         { key: 'filled', done: !!guide?.filled, text: guide?.filled ? t('stepFilledDone', { symbol: sym }) : t('stepFilled', { symbol: sym }) },
     ] : [];
 
+    // R22: every explanation under the order goes in one card, one line each, in this order; a line with nothing to
+    // say is left out. The live price is a reference, not an alarm: neutral, never red.
+    const notes: NoteLine[] = [
+        planType === 'ladder' && fallback && orders[0]?.ok ? { key: 'ladderFallback', text: t('ladderFallback') } : null,
+        isLadder && orders.length < 3 ? { key: 'ladderMerged', text: t('ladderMerged', { count: orders.length }) } : null,
+        isLadder ? { key: 'ladderSweep', text: t('ladderSweep') } : null,
+        liveCmp ? {
+            key: 'live',
+            text: (liveCmp.kind === 'fills'
+                ? t('liveFills', { price: usd(liveCmp.priceCents), limit: usd(liveCmp.limitCents) })
+                : t('liveAbove', { price: usd(liveCmp.priceCents), limit: usd(liveCmp.limitCents), pct: (liveCmp.pct * 100).toFixed(2) }))
+                + ` · ${live!.source === 'tiingo' ? t('liveViaTiingo') : t('liveViaFinnhub')}`,
+        } : null,
+        rate && rate.touch21 !== null && rate.medianMae21 !== null ? {
+            key: 'baseRates',
+            text: rate.estimate
+                ? t('baseRatesEstimated', { symbol: sym, reference: rate.estimate.reference, k: rate.estimate.k.toFixed(1), sessions: rate.estimate.sessions, years: Math.max(1, Math.round(rate.n / 252)), touch21: `${(rate.touch21 * 100).toFixed(0)}%`, mae21: `${(rate.medianMae21 * 100).toFixed(1)}%` })
+                : t('baseRates', { symbol: sym, years: Math.max(1, Math.round(rate.n / 252)), touch21: `${(rate.touch21 * 100).toFixed(0)}%`, mae21: `${(rate.medianMae21 * 100).toFixed(1)}%` }),
+        } : null,
+        under ? { key: 'underweight', text: t('underweight', { symbol: under.symbol, target: (under.targetWeight * 100).toFixed(1), current: ((under.currentWeight ?? 0) * 100).toFixed(1) }) } : null,
+        exposure ? {
+            key: 'exposure',
+            tone: exposure.overLimit ? 'down' : undefined,
+            text: t('exposure', {
+                ibkr: exposure.ibkrShare === null ? t('exposureNoIbkr') : `${(exposure.ibkrShare * 100).toFixed(1)}%`,
+                limit: `${+(exposure.limit * 100).toFixed(2)}%`,
+                look: exposure.lookThroughShare === null ? '—' : `${(exposure.lookThroughShare * 100).toFixed(2)}%`,
+            }) + (exposure.missingWeights.length > 0 ? ` ${t('exposureMissing', { symbols: exposure.missingWeights.join(', ') })}` : ''),
+        } : null,
+    ].filter((x): x is NoteLine => x !== null);
+
     return (
         <div className="flex flex-col gap-3">
             {steps.length > 0 && (
@@ -349,10 +381,22 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                             )}
                         </li>
                     ))}
+                    {/* R22: the regret question is not on the order card: once, here, after step 3 is done */}
+                    {guide?.filled && regret && (
+                        <li className="mt-1 flex flex-col gap-2 border-t border-line pt-2">
+                            <p>{t('regretAsk', { symbol: regret.symbol, qty: regret.qty, price: regret.price.toFixed(2), date: fmt(regret.date) })}</p>
+                            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('regretScale')}>
+                                {[1, 2, 3, 4, 5].map((n) => (
+                                    <button key={n} type="button" className="btn btn-ghost h-8 w-9 num" onClick={() => answerRegret(n)}>{n}</button>
+                                ))}
+                                <span className="text-[12px] text-faint">{t('regretScale')}</span>
+                                <button type="button" className="btn btn-ghost ms-auto h-8" onClick={() => answerRegret(null)}>{t('regretSkip')}</button>
+                            </div>
+                        </li>
+                    )}
                 </ol>
             )}
-            {boundaryRow}
-            {/* 1. This week's order: first screen, no scrolling */}
+            {/* 1. This week's order: first screen, no scrolling (R22: steps, the order, then the boundary choice) */}
             <section className="hatch">
                 <div className="section-head">
                     <div className="min-w-0">
@@ -375,7 +419,6 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                         <div className="card p-4 text-[14px] text-faint">{t('empty', { symbol: sym })}</div>
                     ) : (
                         <>
-                            {planType === 'ladder' && fallback && orders[0]?.ok && <div className="card p-3 text-[13px] text-faint">{t('ladderFallback')}</div>}
                             {orders.map((o, i) => {
                                 if (!o.ok) return <div key={i} className="card p-4 text-[14px] text-down">{t('underOne', { symbol: sym, amount: usd(C) })}</div>;
                                 const tif = isLadder && o.leg !== 1 ? 'GTC' : 'Day';
@@ -400,16 +443,6 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                                     </div>
                                 );
                             })}
-                            {liveCmp && (
-                                <p className={cn('card p-3 text-[13px] num', liveCmp.kind === 'fills' ? 'text-faint' : 'text-down')}>
-                                    {liveCmp.kind === 'fills'
-                                        ? t('liveFills', { price: usd(liveCmp.priceCents), limit: usd(liveCmp.limitCents) })
-                                        : t('liveAbove', { price: usd(liveCmp.priceCents), limit: usd(liveCmp.limitCents), pct: (liveCmp.pct * 100).toFixed(2) })}
-                                    <span className="text-faint"> · {live!.source === 'tiingo' ? t('liveViaTiingo') : t('liveViaFinnhub')}</span>
-                                </p>
-                            )}
-                            {isLadder && orders.length < 3 && <div className="card p-3 text-[13px] text-faint">{t('ladderMerged', { count: orders.length })}</div>}
-                            {isLadder && <div className="card p-3 text-[13px] text-faint">{t('ladderSweep')}</div>}
                             {lines.length > 1 && (
                                 <button type="button" className="btn btn-ghost self-start" onClick={() => navigator.clipboard.writeText(lines.join('\n')).then(() => toast.success(t('copiedAll')))}>
                                     {t('copyAll', { count: lines.length })}
@@ -418,42 +451,9 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                         </>
                     )}
                 </div>
-                {rate && rate.touch21 !== null && rate.medianMae21 !== null && (
-                    <p className="mt-2 px-1 text-[12px] text-faint num">
-                        {rate.estimate
-                            ? t('baseRatesEstimated', { symbol: sym, reference: rate.estimate.reference, k: rate.estimate.k.toFixed(1), sessions: rate.estimate.sessions, years: Math.max(1, Math.round(rate.n / 252)), touch21: `${(rate.touch21 * 100).toFixed(0)}%`, mae21: `${(rate.medianMae21 * 100).toFixed(1)}%` })
-                            : t('baseRates', { symbol: sym, years: Math.max(1, Math.round(rate.n / 252)), touch21: `${(rate.touch21 * 100).toFixed(0)}%`, mae21: `${(rate.medianMae21 * 100).toFixed(1)}%` })}
-                    </p>
-                )}
-                {under && (
-                    <p className="mt-1 px-1 text-[12px] text-faint num">
-                        {t('underweight', { symbol: under.symbol, target: (under.targetWeight * 100).toFixed(1), current: ((under.currentWeight ?? 0) * 100).toFixed(1) })}
-                    </p>
-                )}
-                {exposure && (
-                    <p className={cn('mt-1 px-1 text-[12px] num', exposure.overLimit ? 'text-down' : 'text-faint')}>
-                        {t('exposure', {
-                            ibkr: exposure.ibkrShare === null ? t('exposureNoIbkr') : `${(exposure.ibkrShare * 100).toFixed(1)}%`,
-                            limit: `${+(exposure.limit * 100).toFixed(2)}%`,
-                            look: exposure.lookThroughShare === null ? '—' : `${(exposure.lookThroughShare * 100).toFixed(2)}%`,
-                        })}
-                        {exposure.missingWeights.length > 0 && ` ${t('exposureMissing', { symbols: exposure.missingWeights.join(', ') })}`}
-                    </p>
-                )}
             </section>
-
-            {regret && (
-                <div className="card flex flex-col gap-2 p-3.5 text-[13px]">
-                    <p>{t('regretAsk', { symbol: regret.symbol, qty: regret.qty, price: regret.price.toFixed(2), date: fmt(regret.date) })}</p>
-                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('regretScale')}>
-                        {[1, 2, 3, 4, 5].map((n) => (
-                            <button key={n} type="button" className="btn btn-ghost h-8 w-9 num" onClick={() => answerRegret(n)}>{n}</button>
-                        ))}
-                        <span className="text-[12px] text-faint">{t('regretScale')}</span>
-                        <button type="button" className="btn btn-ghost ms-auto h-8" onClick={() => answerRegret(null)}>{t('regretSkip')}</button>
-                    </div>
-                </div>
-            )}
+            {boundaryRow}
+            {!stale && C > 0 && P > 0 && <OrderNotes lines={notes} label={t('notesTitle')} />}
 
             {compact ? (<>
                 <p className="text-[13px] text-faint">

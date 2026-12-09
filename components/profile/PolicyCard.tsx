@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { checkPolicyEtf, proposePolicy, type PolicyState } from '@/lib/actions/policy.actions';
-import { DEFAULT_POLICY, FULL_WEIGHT, MAX_COOLING_DAYS, MAX_ETFS, MAX_SINGLE_STOCK_LIMIT, MIN_SINGLE_STOCK_LIMIT, basketOf, basketOnly, isLegacyPlaceholder, type PolicySettings } from '@/lib/policy';
+import { DEFAULT_POLICY, FULL_WEIGHT, MAX_COOLING_DAYS, MAX_ETFS, MAX_SINGLE_STOCK_LIMIT, MIN_SINGLE_STOCK_LIMIT, basketOf, basketOnly, isLegacyPlaceholder, samePolicy, type PolicySettings } from '@/lib/policy';
 import { cn } from '@/lib/utils';
 
 // Investment policy (T11): the plan's settings as numbered versions. A change needs a reason and takes effect after
@@ -59,10 +59,15 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
     // R25: only a basket-only save skips the cooling-off period; with other rules changed too, the whole version waits
     const replacingAlone = replacing && !!state.current && basketOnly(state.current.settings, draft);
 
+    // What would be saved; R22: the reason box and the save button appear only once it differs from the latest version
+    const proposed = basket.includes(draft.symbol) ? draft : { ...draft, symbol: basket[0] };
+    const changed = !samePolicy(base, proposed);
+
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        if (!changed) return;
         start(async () => {
-            const settings = basket.includes(draft.symbol) ? draft : { ...draft, symbol: basket[0] };
+            const settings = proposed;
             const res = await proposePolicy(settings, reason).catch(() => null);
             if (!res) return void toast.error(t('errors.failed'));
             if (!res.ok) return void toast.error('symbol' in res ? t(`errors.${res.error}`, { symbol: res.symbol }) : t(`errors.${res.error}`));
@@ -131,12 +136,14 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
                         value={+(draft.singleStockLimit * 100).toFixed(2)} onChange={(e) => setDraft({ ...draft, singleStockLimit: (Number(e.target.value) || 0) / 100 })} />
                     <span className="text-faint">%</span>
                 </label>
-                <label className="flex flex-col gap-1">
-                    <span className="text-faint">{t('reason')}</span>
-                    <textarea required minLength={3} maxLength={1000} rows={2} className="rounded-md border border-input bg-transparent px-3 py-2" value={reason} onChange={(e) => setReason(e.target.value)} />
-                </label>
-                <p className="text-[12px] text-faint">{replacingAlone ? t('legacyNow') : replacing ? t('legacyMixed') : state.versions.length ? t('coolingNote', { days: state.current?.settings.coolingDays ?? DEFAULT_POLICY.coolingDays }) : t('firstNote')}</p>
-                <button type="submit" className="btn btn-primary self-start" disabled={pending || reason.trim().length < 3 || weightSum !== FULL_WEIGHT}>{t('save')}</button>
+                {changed && (<>
+                    <label className="flex flex-col gap-1">
+                        <span className="text-faint">{t('reason')}</span>
+                        <textarea required minLength={3} maxLength={1000} rows={2} className="rounded-md border border-input bg-transparent px-3 py-2" value={reason} onChange={(e) => setReason(e.target.value)} />
+                    </label>
+                    <p className="text-[12px] text-faint">{replacingAlone ? t('legacyNow') : replacing ? t('legacyMixed') : state.versions.length ? t('coolingNote', { days: state.current?.settings.coolingDays ?? DEFAULT_POLICY.coolingDays }) : t('firstNote')}</p>
+                    <button type="submit" className="btn btn-primary self-start" disabled={pending || reason.trim().length < 3 || weightSum !== FULL_WEIGHT}>{t('save')}</button>
+                </>)}
             </form>
         </div>
     );

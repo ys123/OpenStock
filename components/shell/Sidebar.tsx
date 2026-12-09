@@ -54,8 +54,8 @@ const Sidebar = ({ user }: { user: User }) => {
                         {user.name?.[0]?.toUpperCase() ?? '?'}
                     </span>
                     <span className="min-w-0 flex-1">
-                        <span dir="auto" className="block truncate text-[13px] font-semibold text-foreground rtl:text-right">{user.name}</span>
-                        <span dir="auto" className="block truncate text-[12px] text-faint rtl:text-right">{user.email}</span>
+                        <span dir="auto" className="block truncate text-[13px] font-semibold text-foreground">{user.name}</span>
+                        <span dir="auto" className="block truncate text-[12px] text-faint">{user.email}</span>
                     </span>
                 </Link>
                 <button type="button" onClick={handleSignOut} className="icon-btn" title={t('signOut')} aria-label={t('signOut')}>

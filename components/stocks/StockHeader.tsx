@@ -81,7 +81,7 @@ export default async function StockHeader({ symbol }: { symbol: string }) {
                         <span className="logo-well is-empty size-11">{symbol[0]}</span>
                     )}
                     <div className="min-w-0">
-                        <h1 dir="auto" className="truncate text-xl font-bold tracking-[-0.03em] rtl:text-right">{company}</h1>
+                        <h1 dir="auto" className="truncate text-xl font-bold tracking-[-0.03em]">{company}</h1>
                         <p className="mono truncate text-[12.5px] text-faint">
                             {[symbol, profile?.exchange, profile?.finnhubIndustry].filter(Boolean).join(' · ')}
                         </p>

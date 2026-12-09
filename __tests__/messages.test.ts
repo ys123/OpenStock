@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest';
 // The parser next-intl itself uses (via use-intl)
 import { parse, type MessageFormatElement } from '@formatjs/icu-messageformat-parser';
 import en from '@/messages/en.json';
-import pl from '@/messages/pl.json';
-import ar from '@/messages/ar.json';
 import zh from '@/messages/zh.json';
-import { LOCALES, localeDir } from '@/i18n/config';
+import { readdirSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { LOCALES } from '@/i18n/config';
 
 type Tree = { [key: string]: string | Tree };
 const flat = (tree: Tree, prefix = ''): Record<string, string> =>
@@ -24,7 +24,7 @@ const args = (msg: string) => collect(parse(msg), new Set());
 
 describe('message files', () => {
     const base = flat(en as Tree);
-    for (const [locale, messages] of Object.entries({ pl, ar, zh })) {
+    for (const [locale, messages] of Object.entries({ zh })) {
         const other = flat(messages as Tree);
         it(`${locale} has exactly the English keys`, () => {
             expect(Object.keys(other).sort()).toEqual(Object.keys(base).sort());
@@ -38,8 +38,10 @@ describe('message files', () => {
         });
     }
 
-    it('ships every locale it lists, and only Arabic is right to left', () => {
-        expect([...LOCALES].sort()).toEqual(['ar', 'en', 'pl', 'zh']);
-        expect(LOCALES.filter((l) => localeDir(l) === 'rtl')).toEqual(['ar']);
+    it('ships Simplified Chinese and English only, nothing right to left, no upstream branding (B63)', () => {
+        expect([...LOCALES].sort()).toEqual(['en', 'zh']);
+        expect(readdirSync('messages').sort()).toEqual(['en.json', 'zh.json']);
+        const hits = execSync('grep -rn "rtl:\\|localeDir\\|OpenDevSociety" app components lib i18n || true', { encoding: 'utf8' });
+        expect(hits).toBe('');
     });
 });

@@ -84,7 +84,7 @@ export default function WatchlistTable({ initialRows, lists = [], dividends = {}
                                         <span className="logo-well is-empty @max-[560px]:hidden">{row.symbol[0]}</span>
                                     )}
                                     <span className="min-w-0">
-                                        <span dir="auto" className="block max-w-40 truncate font-semibold rtl:text-right @min-[900px]:max-w-56 text-foreground group-hover:text-brand-ink transition-colors" title={row.name}>{row.name}</span>
+                                        <span dir="auto" className="block max-w-40 truncate font-semibold @min-[900px]:max-w-56 text-foreground group-hover:text-brand-ink transition-colors" title={row.name}>{row.name}</span>
                                         <span className="mono block truncate text-[12px] text-faint">{row.symbol}</span>
                                     </span>
                                 </Link>

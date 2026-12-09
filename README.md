@@ -69,9 +69,16 @@
 - Search every exchange Finnhub covers with **⌘K**, and keep stocks open as browser-style tabs.
 
 **Stock pages**
-- A price chart drawn by the app itself from stored Tiingo daily bars (no outside chart script): weekly, since the first buy, with the after-tax total return (distributions reinvested after the withholding rate in Profile, default 30%) as the main line, the price as a thin line, your buys, average cost, ex-dates, splits, confirmed events and earnings, this week's limit from the order card, and last year's 90% four-week range after the last close (not a forecast). No volume, indicators or drawing tools. Symbols Tiingo doesn't cover show an empty state.
+- Two views of the same page. A symbol in your plan (in the basket or the stock plans of the policy in force, or held) opens on the **decision view**; any other symbol has the **watch view** only, and a symbol in the plan can switch to it (`?view=watch` / `?view=plan`). A symbol added to the plan joins once the cooling-off period ends.
+- Decision view: a price chart drawn by the app itself from stored Tiingo daily bars (no outside chart script): weekly, since the first buy, with the after-tax total return (distributions reinvested after the withholding rate in Profile, default 30%) as the main line, the price as a thin line, your buys, average cost, ex-dates, splits, confirmed events and earnings, this week's limit from the order card, and last year's 90% four-week range after the last close (not a forecast). No volume, indicators or drawing tools. Symbols Tiingo doesn't cover show an empty state.
+- Watch view: 1 day to all history, daily, weekly or monthly, after-tax or before-tax total return or the price (candles for the price), up to four symbols compared from 0%, and a table of each symbol's return, annualized return, deepest drawdown with its dates, volatility and trailing 12-month distributions after withholding. No buys, cost, limit or order link.
+- The 1-day view: five-minute bars from Tiingo's IEX endpoint (regular hours) with the live price folded into the last bar and yesterday's close as a line. IEX is one exchange, so no volume. With the Tiingo plan set to Power the bars refresh every minute; on Starter at most every 15 minutes.
 - Dividend history from Tiingo; for an ETF its holdings and fund facts, for a stock its annual income statement (Alpha Vantage).
 - No technical indicators, sentiment or scored news: nothing that points attention at short-term price moves.
+
+**Watch page (/market)**
+- Symbol search, the last eight symbols you opened, and one comparison chart: QQQI and QQQ plus the other ETFs of your basket. No order card, alerts, notifications, movers or indicators.
+- Time spent there is recorded (first-party, `behavior_events`) and shown on /performance beside off-plan trades and policy changes. If watching is followed by an off-plan action within four weeks, /market asks once whether focus mode should hide it too (Profile → Focus mode can change it back).
 
 **Stock plans (IBKR)**
 - On a stock's page, "My plan" holds your loss budget, the number of buys (4–12, default 8) and the starting week, plus a reason card: why, three facts (never prices) that would make the reason not hold, and the questions to answer at a 30% drawdown. Saving the reason card again makes a new version; old ones stay on /performance.
@@ -345,6 +352,7 @@ The full table, and why some markets are limited, is in [MARKET_SUPPORT.md](MARK
 | `npm test` | Vitest tests (`npm run test:watch` to keep watching) |
 | `npm run lint` | ESLint |
 | `npx tsc --noEmit` | Type check. Builds skip type errors, so run this before opening a PR |
+| `npm run e2e:screens` | Builds, seeds an in-memory MongoDB with demo data and screenshots nine pages (incl. `/stocks/QQQI`, `/stocks/SCHD`, `/market`) at 375, 1280 and 1440 px into `screens/`; fails on sideways scroll, console errors, outside chart requests or order information on a watch page |
 | `npm run test:db` | Checks the MongoDB connection |
 | `node scripts/check-env.mjs` | Checks your `.env` |
 

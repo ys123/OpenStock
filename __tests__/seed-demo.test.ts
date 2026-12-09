@@ -45,16 +45,37 @@ describe('demo data (R24)', () => {
         expect(d.watchlist.some((w) => w.note)).toBe(true);
     });
 
+    it('QQQI distributions with their NRA withholding, a confirmed event, and SCHD outside the plan (R31)', () => {
+        const ex = d.bars.filter((b) => b.symbol === 'QQQI' && b.divCash > 0);
+        expect(ex.length).toBeGreaterThanOrEqual(10);
+        const dist = d.cashFlows.filter((c) => c.type === 'distribution' && c.symbol === 'QQQI');
+        const nra = d.cashFlows.filter((c) => c.action === 'NRA Tax Adj' && c.symbol === 'QQQI');
+        expect(dist.length).toBeGreaterThanOrEqual(1);
+        expect(nra).toHaveLength(dist.length);
+        for (const [i, g] of dist.entries()) expect(nra[i].amountCents).toBe(-Math.round(g.amountCents * 0.3));
+        expect(d.events).toHaveLength(1);
+        expect(d.events[0]).toMatchObject({ symbol: 'QQQI', type: 'index_add' });
+        expect(d.bars.some((b) => b.symbol === 'SCHD')).toBe(true);
+        expect(d.policy[0].settings.etfTargets.map((t) => t.symbol)).not.toContain('SCHD');
+        expect(d.fills.some((f) => f.symbol === 'SCHD')).toBe(false);
+    });
+
     it('needs no key: nothing in the seed reads one', () => {
         expect(readFileSync('scripts/seed-demo.ts', 'utf8')).not.toMatch(/API_KEY|TIINGO|FINNHUB/);
     });
 });
 
 describe('screenshot runner (R24, B64)', () => {
-    it('takes six pages at three widths: 18 screenshots', () => {
-        expect(PAGES.map((p) => p.path)).toEqual(['/dashboard', '/plan', '/ledger', '/performance', '/watchlist', '/profile']);
+    it('takes nine pages at three widths: R24\'s six plus the decision view, the watch view and /market (R31)', () => {
+        expect(PAGES.map((p) => p.path)).toEqual(['/dashboard', '/plan', '/ledger', '/performance', '/watchlist', '/profile', '/stocks/QQQI', '/stocks/SCHD', '/market']);
         expect(WIDTHS).toEqual([375, 1280, 1440]);
-        expect(PAGES.length * WIDTHS.length).toBe(18);
+        expect(PAGES.length * WIDTHS.length).toBe(27);
+    });
+
+    it('checks the watch pages for order information (B94)', () => {
+        const src = readFileSync('scripts/e2e-screens.ts', 'utf8');
+        expect(src).toMatch(/WATCH_PAGES = new Set\(\['\/stocks\/SCHD', '\/market'\]\)/);
+        expect(src).toContain('a[href^="/plan"], [data-limit]');
     });
 
     it('unsets every provider key and answers every other host empty', () => {

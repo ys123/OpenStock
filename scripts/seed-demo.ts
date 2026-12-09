@@ -1,6 +1,8 @@
 // R24: demo data for looking at the real pages without any API key: one user, the QQQI 100% policy, funding day 8,
 // two months of Schwab deposits and weekly fills, one IBKR snapshot, a few starred symbols with notes, and stored daily
-// bars up to the last finished session. Only for a throwaway database (scripts/e2e-screens.ts starts one in memory).
+// bars up to the last finished session. R31: QQQI pays a monthly distribution (divCash on its ex-dates, and in the
+// ledger each payment with its NRA withholding), one confirmed calendar event for QQQI, and SCHD bars for a symbol
+// outside the plan (its stock page opens on the watch view). Only for a throwaway database (scripts/e2e-screens.ts starts one in memory).
 //
 //   MONGODB_URI=mongodb://127.0.0.1:27017/openstock-demo npx tsx scripts/seed-demo.ts
 //
@@ -12,8 +14,10 @@ import { mongodbAdapter } from 'better-auth/adapters/mongodb';
 import { addDays, dayOfWeek, isTradingDay, nowInNewYork, shiftMonth, ymd } from '../lib/nyse-calendar';
 
 export const DEMO_USER = { name: 'Demo', email: 'demo@openstock.local', password: 'demo-password-1' };
-export const DEMO_SYMBOLS = ['QQQI', 'QQQ', 'VOO', 'NVDA', 'MSFT'] as const;
-const START_PRICE: Record<(typeof DEMO_SYMBOLS)[number], number> = { QQQI: 52, QQQ: 520, VOO: 560, NVDA: 160, MSFT: 450 };
+export const DEMO_SYMBOLS = ['QQQI', 'QQQ', 'VOO', 'NVDA', 'MSFT', 'SCHD'] as const;
+const START_PRICE: Record<(typeof DEMO_SYMBOLS)[number], number> = { QQQI: 52, QQQ: 520, VOO: 560, NVDA: 160, MSFT: 450, SCHD: 27 };
+export const QQQI_DISTRIBUTION = 0.55; // per share, monthly
+export const DEMO_WITHHOLDING = 0.3;
 const MONTHLY_CENTS = 200_000; // $2,000 a month
 const BAR_SESSIONS = 300;
 
@@ -42,12 +46,14 @@ export function demoBars(today: string, now: Date): DemoBar[] {
     return DEMO_SYMBOLS.flatMap((symbol, i) => {
         const rnd = walk(1000 + i);
         let close = START_PRICE[symbol];
-        return dates.map((date) => {
+        return dates.map((date, k) => {
             const open = round2(close * (1 + rnd() * 0.01));
             close = round2(Math.max(1, open * (1 + rnd() * 0.03 + 0.0004)));
             const high = round2(Math.max(open, close) * (1 + Math.abs(rnd()) * 0.01));
             const low = round2(Math.min(open, close) * (1 - Math.abs(rnd()) * 0.01));
-            return { symbol, date, open, high, low, close, adjClose: close, divCash: 0, splitFactor: 1, source: 'tiingo' as const, fetchedAt: now };
+            // QQQI goes ex on the first session of each month
+            const divCash = symbol === 'QQQI' && k > 0 && dates[k - 1].slice(0, 7) !== date.slice(0, 7) ? QQQI_DISTRIBUTION : 0;
+            return { symbol, date, open, high, low, close, adjClose: close, divCash, splitFactor: 1, source: 'tiingo' as const, fetchedAt: now };
         });
     });
 }
@@ -88,11 +94,15 @@ export function demoData(userId: string, now: Date) {
         const qty = Math.max(1, Math.floor(per / 100 / price));
         return { ...stamp, account: 'schwab', postedDate: date, effectiveDate: date, symbol: 'QQQI', qty, price, feesCents: 0, amountCents: -Math.round(qty * price * 100), action: 'Buy', description: 'DEMO QQQI', sourceRef: `demo:fill:${date}`, source: 'manual' };
     });
-    // One distribution at the end of the first month, on what was held then
-    const held = fills.filter((f) => f.postedDate < ymd(...shiftMonth(months[0][0], months[0][1], 1), 1)).reduce((s, f) => s + f.qty, 0);
-    if (held > 0) {
-        const date = addDays(ymd(...shiftMonth(months[0][0], months[0][1], 1), 1), -1);
-        cashFlows.push({ ...stamp, account: 'schwab', postedDate: date, effectiveDate: date, type: 'distribution', symbol: 'QQQI', amountCents: Math.round(held * 0.55 * 100), action: 'Qualified Dividend', description: 'DEMO QQQI DISTRIBUTION', sourceRef: `demo:dist:${date}`, source: 'manual' });
+    // QQQI's distributions on what was held at each ex-date, paid two sessions later, each with its NRA withholding
+    for (const ex of bars.filter((b) => b.symbol === 'QQQI' && b.divCash > 0 && b.date > firstBuy && b.date < today)) {
+        const held = fills.filter((f) => f.effectiveDate < ex.date).reduce((s, f) => s + f.qty, 0);
+        if (held <= 0) continue;
+        const pay = addDays(ex.date, 2);
+        if (pay >= today) continue;
+        const gross = Math.round(held * ex.divCash * 100);
+        cashFlows.push({ ...stamp, account: 'schwab', postedDate: pay, effectiveDate: pay, type: 'distribution', symbol: 'QQQI', amountCents: gross, action: 'Qualified Dividend', description: 'DEMO QQQI DISTRIBUTION', sourceRef: `demo:dist:${pay}`, source: 'manual' });
+        cashFlows.push({ ...stamp, account: 'schwab', postedDate: pay, effectiveDate: pay, type: 'other', symbol: 'QQQI', amountCents: -Math.round(gross * DEMO_WITHHOLDING), action: 'NRA Tax Adj', description: 'DEMO QQQI NRA WITHHOLDING', sourceRef: `demo:nra:${pay}`, source: 'manual' });
     }
     const lastSession = bars.at(-1)!.date;
     const statements = [{ userId, account: 'ibkr', source: 'ibkr_flex', asOf: lastSession, positions: [{ symbol: 'NVDA', qty: 4 }, { symbol: 'MSFT', qty: 1 }], cashCents: 25_000, createdAt: now }];
@@ -108,8 +118,11 @@ export function demoData(userId: string, now: Date) {
     const prevKey = `${months[1][0]}-${String(months[1][1]).padStart(2, '0')}`;
     const orderSettings = [{ userId, settings: { month: { [prevKey]: '2000', [cycleKey]: '2000' }, over: {}, sym: 'QQQI', manual: {}, plan: 'single', mode: 'whole', closed: [], recent: [] }, updatedAt: now }];
     const prefs = [{ userId, focusMode: false, fundingSchedule: [{ from: '2026-12', day: 8 }], createdAt: now, updatedAt: now }];
+    // One confirmed calendar event on QQQI, about six weeks back (a demo sentence and link, not a real filing)
+    const eventDate = bars.filter((b) => b.symbol === 'QQQI').at(-30)!.date;
+    const events = [{ userId, symbol: 'QQQI', type: 'index_add', date: eventDate, quote: 'DEMO: an example confirmed event, shown as a marker on the chart.', url: 'https://example.com/demo-event', candidateId: 'demo-event-1', confirmedAt: now }];
     const barStatus = DEMO_SYMBOLS.map((symbol) => ({ symbol, lastAttemptAt: now, lastSuccessAt: now, lastError: null, lastErrorAt: null }));
-    return { bars, fills, cashFlows, statements, watchlist, policy, orderSettings, prefs, barStatus };
+    return { bars, fills, cashFlows, statements, watchlist, policy, orderSettings, prefs, barStatus, events };
 }
 
 /** Creates the demo user through Better Auth itself (the same records sign-up writes) and fills the database. */
@@ -128,6 +141,7 @@ export async function seedDemo(db: Db, now = new Date()): Promise<{ userId: stri
     await db.collection('policy_versions').insertMany(d.policy);
     await db.collection('order_settings').insertMany(d.orderSettings);
     await db.collection('user_prefs').insertMany(d.prefs);
+    await db.collection('events_calendar').insertMany(d.events);
     return { userId };
 }
 

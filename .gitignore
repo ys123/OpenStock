@@ -41,3 +41,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 /dist/
+
+# R24 screenshots (npm run e2e:screens)
+/screens/

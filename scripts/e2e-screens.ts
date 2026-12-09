@@ -4,8 +4,8 @@
 //
 // Starts MongoDB in memory (mongodb-memory-server-core downloads the mongod binary on first use), seeds it (scripts/seed-demo.ts), runs
 // `next start` against it with every provider key unset, signs in as the demo user and screenshots six pages at 375,
-// 1280 and 1440 px. Every request to another host is answered empty by the browser itself, so TradingView and the like
-// never load. Fails when a page scrolls sideways or logs a console error.
+// 1280 and 1440 px. Every request to another host is answered empty by the browser itself, so outside scripts
+// never load. Fails when a page scrolls sideways, logs a console error or asks an outside chart service for anything.
 
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -68,7 +68,12 @@ async function main() {
         for (const width of WIDTHS) {
             const context = await browser.newContext({ viewport: { width, height: width < 600 ? 812 : 900 }, locale: 'zh-CN', timezoneId: 'Asia/Singapore' });
             // Anything not this app gets an empty answer from the browser: no outside service, no network error
-            await context.route((url) => url.origin !== BASE, (route) => route.fulfill({ status: 204, body: '' }));
+            // R28 (B80): no page may ask an outside chart service for anything
+            const chartCalls: string[] = [];
+            await context.route((url) => url.origin !== BASE, (route) => {
+                if (/(^|\.)tradingview\.com$/i.test(new URL(route.request().url()).hostname)) chartCalls.push(route.request().url());
+                return route.fulfill({ status: 204, body: '' });
+            });
             const page = await context.newPage();
             const errors: string[] = [];
             page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -87,6 +92,7 @@ async function main() {
                 const over = await horizontalOverflow(page);
                 if (over > 0) problems.push(`${name}@${width}: scrolls sideways by ${over}px`);
                 for (const e of errors) problems.push(`${name}@${width}: console error: ${e}`);
+                for (const u of chartCalls.splice(0)) problems.push(`${name}@${width}: outside chart request: ${u}`);
                 console.log(`[e2e:screens] ${file}${over > 0 ? ` (overflow ${over}px)` : ''}${errors.length ? ` (${errors.length} console errors)` : ''}`);
             }
             await context.close();

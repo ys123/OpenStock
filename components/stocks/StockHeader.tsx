@@ -8,20 +8,19 @@ import { getCompanyProfile, getLiveQuotes } from "@/lib/actions/finnhub.actions"
 import { getEtfProfile } from "@/lib/actions/fundamentals.actions";
 import { formatCompactMoney } from "@/lib/actions/fundamentals.helpers";
 import { isFund } from "@/lib/market/is-fund";
-import { formatNumber, formatPrice, formatSymbolForTradingView } from "@/lib/utils";
+import { formatNumber, formatPrice, listingExchange } from "@/lib/utils";
 import { hasFinnhubQuotes } from "@/lib/markets";
 
-// Symbols Finnhub's free plan can't price (non-US listings): the symbol and its exchange, with no price. The only
-// TradingView embed left on the page is the chart below.
+// Symbols Finnhub's free plan can't price (non-US listings): the symbol and its exchange, with no price.
 async function UnpricedHeader({ symbol }: { symbol: string }) {
     const [isInWatchlist, t] = await Promise.all([isStockInWatchlist(symbol), getTranslations('StockHeader')]);
-    const tvSymbol = formatSymbolForTradingView(symbol);
+    const exchange = listingExchange(symbol);
     return (
         <section className="hatch">
             <div className="card flex flex-wrap items-center justify-between gap-4 p-4">
                 <div className="min-w-0">
                     <h1 className="mono truncate text-xl font-bold tracking-[-0.02em]">{symbol}</h1>
-                    <p className="text-[12.5px] text-faint">{[tvSymbol.split(':')[0], t('noQuote')].join(' · ')}</p>
+                    <p className="text-[12.5px] text-faint">{[exchange, t('noQuote')].filter(Boolean).join(' · ')}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <WatchlistButton symbol={symbol} company={symbol} isInWatchlist={isInWatchlist} />

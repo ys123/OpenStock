@@ -11,7 +11,6 @@ const updateOne = vi.fn();
 vi.mock('@/database/models/watchlist.model', () => ({ watchlistModel: () => ({ updateOne: (...a: unknown[]) => updateOne(...a) }) }));
 
 import { setWatchlistNote } from '@/lib/actions/watchlist.actions';
-import { CANDLE_CHART_WIDGET_CONFIG } from '@/lib/constants';
 
 describe('R21: no news, no indicators (B57, B58)', () => {
     it('nothing in app, components or lib asks for news', () => {
@@ -19,13 +18,10 @@ describe('R21: no news, no indicators (B57, B58)', () => {
         expect(hits).toBe('');
     });
 
-    it('the stock chart has no indicator menu, keeps none per browser and shows daily price only', () => {
-        const src = readFileSync('components/stocks/StockChart.tsx', 'utf8');
-        expect(src).not.toMatch(/INDICATORS|DropdownMenu|localStorage|chart-indicators/);
-        const config = CANDLE_CHART_WIDGET_CONFIG('AAPL');
-        expect(config.studies).toEqual([]);
-        expect(config.interval).toBe('D');
-        expect(config.hide_top_toolbar).toBe(true);
+    it('the stock chart has no indicator menu and keeps none per browser', () => {
+        for (const f of ['components/chart/PriceChart.tsx', 'components/chart/DecisionChart.tsx']) {
+            expect(readFileSync(f, 'utf8')).not.toMatch(/INDICATORS|DropdownMenu|chart-indicators|studies/);
+        }
     });
 });
 

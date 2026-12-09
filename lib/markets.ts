@@ -1,10 +1,7 @@
 // Markets OpenStock can show for free. Coverage was tested against the free data sources:
 //   - Finnhub free: US stocks and crypto only (every other exchange returns 403).
-//   - TradingView embeds: US, crypto, forex live; TSX + ASX delayed; BSE + XETRA end-of-day.
-//     NSE and TVC indices (NIFTY, FTSE, DAX, N225, HSI) are blocked in embeds; LSE, Tokyo, Hong Kong and
-//     others block only the candle chart (see CHART_BLOCKED_EXCHANGES in lib/utils.ts).
-//   - Tadawul is blocked in embeds and on Finnhub free; GPW (Warsaw) renders end of day only. Neither has a native
-//     price source any more.
+//   - Tiingo: daily bars for US listings only; the stock page's chart is drawn from them (R28), so a listing
+//     outside the US has no chart.
 // Used for market hours and Finnhub coverage only; the Overview no longer shows market tiles (T4).
 
 import { isInternationalSymbol } from "@/lib/utils";

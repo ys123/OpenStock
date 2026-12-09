@@ -518,11 +518,6 @@
     "asOf": "截至 {time} · 每小时刷新",
     "delayed": "延迟 · 每小时刷新"
   },
-  "TradingViewWidget": {
-    "fullScreen": "全屏",
-    "exitFullScreen": "退出全屏",
-    "exitFullScreenHint": "退出全屏（Esc）"
-  },
   "Errors": {
     "signUpFailed": "注册失败",
     "signInFailed": "登录失败",
@@ -620,11 +615,6 @@
     "sectors": "行业分布"
   },
   "StockPage": {
-    "chartTitle": "图表",
-    "chartUnavailableSub": "这个交易所只能在 TradingView 上看",
-    "chartUnavailableTitle": "这里无法显示图表",
-    "chartUnavailableBody": "TradingView 不授权其他网站显示 {exchange} 的图表。下面的财务、技术指标和公司资料仍可用。",
-    "openOnTradingView": "在 TradingView 打开图表",
     "financialsTitle": "财务",
     "viaSource": "来自 {source}",
     "financialsTableSub": "年度利润表 · 来自 {source}",
@@ -669,10 +659,6 @@
     "prevCloseHint": "上一个交易日",
     "marketCap": "市值",
     "noQuote": "这个交易所没有实时报价"
-  },
-  "StockChart": {
-    "title": "图表",
-    "sub": "TradingView · 日线，只显示价格"
   },
   "WatchlistButton": {
     "added": "{symbol} 已加入自选",
@@ -1152,5 +1138,51 @@
     "saved": "已保存",
     "invalid": "请选 0% 到 30%",
     "failed": "无法保存"
+  },
+  "Chart": {
+    "title": "图表",
+    "decisionSub": "周线 · 持有以来 · 自绘，数据来自 Tiingo 日线",
+    "noBarsTitle": "暂无日线数据",
+    "noBarsBody": "暂无日线数据（Tiingo 不覆盖该市场）。",
+    "loadFailed": "图表加载失败，页面其他部分不受影响。",
+    "rangeLabel": "区间",
+    "basisLabel": "口径",
+    "legend": "图例",
+    "ranges": {
+      "held": "持有以来",
+      "1y": "1 年",
+      "5y": "5 年",
+      "all": "全部"
+    },
+    "basisPost": "税后总回报",
+    "basisPre": "税前总回报",
+    "trPost": "税后总回报（分配按 {w}% 预扣后再投资）",
+    "trPre": "税前总回报（分配全额再投资）",
+    "price": "价格",
+    "avgCost": "成本",
+    "avgCostAt": "平均成本 ${price}",
+    "limit": "本周限价",
+    "limitLeg": "第 {leg} 档限价",
+    "limitAt": "本周限价 {prices}",
+    "buys": "{n, plural, other {# 笔买入}}",
+    "buyDetail": "{date} · {qty} 股 @ ${price} · {account}",
+    "dividend": "除息",
+    "split": "拆股 {ratio}:1",
+    "earnings": "财报",
+    "events": {
+      "lockup_expiry": "解禁到期",
+      "index_add": "纳入指数",
+      "index_remove": "移出指数",
+      "form4": "Form 4",
+      "form144": "Form 144",
+      "earnings": "财报"
+    },
+    "band": "阴影：过去一年波动下 90% 的 4 周范围，不是预测。",
+    "bandEstimated": "阴影：过去一年波动下 90% 的 4 周范围（历史不足一年，按 QQQ 的波动率换算，估计），不是预测。",
+    "heldSince": "持有以来（{date} 起）：价格 {price} · 税后总回报 {tr}（{w}% 预扣）· 已到账分配 {dist}（税后，来自账本）",
+    "withholdingCheck": "账本里 {symbol} 最近 12 个月实际预扣约 {actual}%，设置是 {setting}%。",
+    "withholdingLink": "去个人资料核对",
+    "source": "Tiingo 日线 · 截至 {date} 收盘",
+    "sourceStale": "Tiingo 日线 · 截至 {date} 收盘（落后于最近一个交易日）"
   }
 }

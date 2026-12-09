@@ -95,6 +95,14 @@ export function stockMarkup(bars: readonly { open: number; close: number }[], la
     return markupFromGaps(gapsFromBars(bars, lastIndex), { min: STOCK_MARKUP_MIN, max: STOCK_MARKUP_MAX });
 }
 
+/** R26/R28: a stock order card's limit in cents (IBKR, by amount), or null without a fresh reference close. The
+ *  stock card and the decision chart both call this, so the chart's line is the card's number. */
+export function stockOrderLimit(amountCents: number, reference: { closeCents: number; markup: number; stale: boolean } | null): number | null {
+    if (!reference || reference.stale) return null;
+    const o = orderFor(amountCents, reference.closeCents, 'amt', reference.markup);
+    return o.ok ? o.L : null;
+}
+
 /** Opening gaps from daily bars (oldest first), ending at bar `lastIndex`, newest `max` of them. */
 export function gapsFromBars(bars: readonly { open: number; close: number }[], lastIndex = bars.length - 1, max = 60): number[] {
     const gaps: number[] = [];

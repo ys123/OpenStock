@@ -7,6 +7,8 @@ import { behaviorEventModel } from '@/database/models/behavior-event.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { readChartData, readWithholding, type ChartData } from '@/lib/chart/store';
 import { DEFAULT_WITHHOLDING, validWithholding } from '@/lib/chart/series';
+import { readStockCard } from '@/lib/stock-store';
+import { stockOrderLimit } from '@/lib/order-calc';
 
 const SYMBOL = /^[A-Z][A-Z0-9.-]{0,9}$/;
 
@@ -19,6 +21,22 @@ export async function getChartData(symbol: string): Promise<ChartData | null> {
         console.warn('[chart] data unavailable', s, e instanceof Error ? e.message : e);
         return null;
     });
+}
+
+/** R28: this week's limit for a stock with a plan, in dollars: the stock order card's own number (same inputs, same
+ *  function). null when there is no order this week or no fresh close. */
+export async function getStockLimit(symbol: string): Promise<number | null> {
+    try {
+        const userId = await requireUserIdForRead();
+        const s = String(symbol ?? '').trim().toUpperCase();
+        if (!SYMBOL.test(s)) return null;
+        const card = await readStockCard(userId, s);
+        if (card.status.kind !== 'order' || !card.reference) return null;
+        const L = stockOrderLimit(card.status.amountCents, { closeCents: card.reference.closeCents, markup: card.reference.markup, stale: card.reference.freshness.stale });
+        return L === null ? null : L / 100;
+    } catch {
+        return null;
+    }
 }
 
 export async function getWithholdingRate(): Promise<number> {

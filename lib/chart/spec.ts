@@ -1,0 +1,146 @@
+// R28/R30: what a chart draws, as plain data. lib/chart/series.ts makes the numbers; this file picks the window, the
+// interval and the lines, and turns ledger and calendar facts into markers. The drawing component
+// (components/chart/PriceChart.tsx) only renders a ChartSpec, so everything here is testable without a canvas.
+
+import { addDays } from '@/lib/nyse-calendar';
+import { rebase, resample, weekKey, type Band, type ChartPoint, type DividendMarker, type Interval, type SplitMarker } from '@/lib/chart/series';
+
+export type Basis = 'post' | 'pre' | 'price';
+export type LineKind = 'trPost' | 'trPre' | 'price' | 'compare';
+export type LineSpec = { id: string; kind: LineKind; label: string; data: { time: string; value: number }[]; main: boolean };
+export type MarkerKind = 'buy' | 'dividend' | 'split' | 'event' | 'earnings';
+export type MarkerSpec = { time: string; kind: MarkerKind; price?: number; text: string };
+export type PriceLineSpec = { kind: 'avgCost' | 'limit' | 'prevClose'; price: number; label: string };
+export type CandleSpec = { time: string; open: number; high: number; low: number; close: number };
+export type BandSpec = { upper: { time: string; value: number }[]; lower: { time: string; value: number }[]; estimated: boolean };
+
+export type ChartSpec = {
+    interval: Interval;
+    logScale: boolean;
+    percent: boolean; // values are % changes from the window start (comparison)
+    lines: LineSpec[];
+    candles: CandleSpec[] | null;
+    markers: MarkerSpec[];
+    priceLines: PriceLineSpec[];
+    band: BandSpec | null;
+};
+
+export type DecisionRange = 'held' | '1y' | '5y' | 'all';
+export const DECISION_RANGES: DecisionRange[] = ['held', '1y', '5y', 'all'];
+export const LOG_SCALE_YEARS = 3;
+
+/** Where a window starts: "held" = 3 months before the first buy (5 years back without any). */
+export function windowStart(range: DecisionRange | '1m' | '6m' | '10y', lastDate: string, firstFill: string | null): string | null {
+    switch (range) {
+        case 'held': return firstFill ? addDays(firstFill, -91) : addDays(lastDate, -365 * 5);
+        case '1m': return addDays(lastDate, -31);
+        case '6m': return addDays(lastDate, -183);
+        case '1y': return addDays(lastDate, -365);
+        case '5y': return addDays(lastDate, -365 * 5 - 1);
+        case '10y': return addDays(lastDate, -365 * 10 - 2);
+        case 'all': return null;
+    }
+}
+
+const spanYears = (points: readonly { date: string }[]) =>
+    points.length < 2 ? 0 : (Date.parse(points[points.length - 1].date) - Date.parse(points[0].date)) / (365.25 * 86_400_000);
+
+/** Where each marker is drawn: the chart point of its period (the week or month holding it; on a daily chart the
+ *  first session on or after it), or null when the date is outside the window. */
+export function snapper(dates: readonly string[], interval: Interval): (date: string) => string | null {
+    const key = interval === 'week' ? weekKey : interval === 'month' ? (d: string) => d.slice(0, 7) : null;
+    if (key) {
+        const byKey = new Map(dates.map((d) => [key(d), d]));
+        return (date) => byKey.get(key(date)) ?? null;
+    }
+    return (date) => {
+        if (!dates.length || date < dates[0] || date > dates[dates.length - 1]) return null;
+        let lo = 0;
+        let hi = dates.length - 1;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (dates[mid] < date) lo = mid + 1; else hi = mid;
+        }
+        return dates[lo];
+    };
+}
+
+export type DecisionInput = {
+    points: ChartPoint[];
+    withholding: number;
+    fills: { date: string; qty: number; price: number; account: string }[];
+    avgCost: number | null;
+    dividends: DividendMarker[];
+    splits: SplitMarker[];
+    events: { date: string; type: string }[];
+    earnings: string[];
+    band: Band | null;
+};
+
+export type DecisionLabels = {
+    trPost: string; trPre: string; price: string; avgCost: string; limit: (i: number, n: number) => string;
+    buy: (n: number) => string; dividend: string; split: (ratio: number) => string; event: (type: string) => string; earnings: string;
+};
+
+/**
+ * The decision chart (R28): weekly; the after-tax total return as the main line (or before tax) with the price as a
+ * thin line; buys, average cost, ex-dates, splits, confirmed events and earnings on the price line; this week's limit
+ * (from the order card, never worked out again here) and the 20-session normal range after the last close.
+ */
+export function decisionSpec(input: DecisionInput, opts: { range: DecisionRange; basis: 'post' | 'pre'; limits: number[]; labels: DecisionLabels }): ChartSpec {
+    const last = input.points[input.points.length - 1]?.date ?? '';
+    const from = windowStart(opts.range, last, input.fills[0]?.date ?? null);
+    const daily = rebase(input.points, from);
+    const interval: Interval = 'week';
+    const pts = resample(daily, interval);
+    const dates = pts.map((p) => p.date);
+    const L = opts.labels;
+    const main: LineSpec = opts.basis === 'post'
+        ? { id: 'trPost', kind: 'trPost', label: L.trPost, data: pts.map((p) => ({ time: p.date, value: p.trPost })), main: true }
+        : { id: 'trPre', kind: 'trPre', label: L.trPre, data: pts.map((p) => ({ time: p.date, value: p.trPre })), main: true };
+    const price: LineSpec = { id: 'price', kind: 'price', label: L.price, data: pts.map((p) => ({ time: p.date, value: p.price })), main: false };
+
+    const markers: MarkerSpec[] = [];
+    const snap = snapper(dates, interval);
+    const buysAt = new Map<string, { qty: number; price: number }[]>();
+    for (const f of input.fills) {
+        const t = snap(f.date);
+        if (t) buysAt.set(t, [...(buysAt.get(t) ?? []), f]);
+    }
+    for (const [time, list] of buysAt) {
+        const qty = list.reduce((s, f) => s + f.qty, 0);
+        const avg = list.reduce((s, f) => s + f.qty * f.price, 0) / qty;
+        markers.push({ time, kind: 'buy', price: avg, text: L.buy(list.length) });
+    }
+    const add = (date: string, kind: MarkerKind, text: string) => {
+        const time = snap(date);
+        if (time && !markers.some((m) => m.time === time && m.kind === kind)) markers.push({ time, kind, text });
+    };
+    for (const d of input.dividends) add(d.date, 'dividend', L.dividend);
+    for (const s of input.splits) add(s.date, 'split', L.split(s.ratio));
+    for (const e of input.events) add(e.date, 'event', L.event(e.type));
+    for (const e of input.earnings) if (e <= last) add(e, 'earnings', L.earnings);
+    markers.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
+
+    const priceLines: PriceLineSpec[] = [];
+    if (input.avgCost && input.avgCost > 0) priceLines.push({ kind: 'avgCost', price: input.avgCost, label: L.avgCost });
+    opts.limits.forEach((p, i) => priceLines.push({ kind: 'limit', price: p, label: L.limit(i + 1, opts.limits.length) }));
+
+    const band: BandSpec | null = input.band ? {
+        upper: [{ time: input.band.from, value: input.band.close }, ...input.band.points.map((b) => ({ time: b.date, value: b.upper }))],
+        lower: [{ time: input.band.from, value: input.band.close }, ...input.band.points.map((b) => ({ time: b.date, value: b.lower }))],
+        estimated: input.band.estimated,
+    } : null;
+
+    return { interval, logScale: spanYears(pts) > LOG_SCALE_YEARS, percent: false, lines: [main, price], candles: null, markers, priceLines, band };
+}
+
+/** "Since held": price change, after-tax total return and distributions received, from the first buy's close. */
+export function heldSince(points: readonly ChartPoint[], firstFill: string | null): { from: string; price: number; trPost: number } | null {
+    if (!firstFill) return null;
+    const win = rebase(points, firstFill);
+    if (win.length < 2) return null;
+    const a = win[0];
+    const b = win[win.length - 1];
+    return { from: a.date, price: b.price / a.price - 1, trPost: b.trPost / a.trPost - 1 };
+}

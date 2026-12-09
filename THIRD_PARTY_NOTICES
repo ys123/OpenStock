@@ -1,0 +1,15 @@
+Third-party notices
+===================
+
+This app bundles the following component. Its full license is in node_modules/lightweight-charts/LICENSE (Apache
+License 2.0) and at https://www.apache.org/licenses/LICENSE-2.0.
+
+Lightweight Charts (lightweight-charts 5.3.0)
+https://github.com/tradingview/lightweight-charts
+
+NOTICE (from the project's NOTICE file):
+
+    TradingView Lightweight Charts™
+    Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/
+
+The charts show the library's attribution logo, which links to https://www.tradingview.com/, as the license asks.

@@ -26,6 +26,7 @@ import { getBoundaryChoices, setBoundaryChoice } from '@/lib/actions/boundary.ac
 import { boundaryLocked, boundaryOf, orderCycle, withMerges, type BoundaryChoice as Choice, type BoundaryChoices } from '@/lib/boundary';
 import OrderNotes, { type NoteLine } from '@/components/calculator/OrderNotes';
 import CopyField from '@/components/calculator/CopyField';
+import { publishCardLimits } from '@/lib/chart/card-limits';
 import BoundaryChoice from '@/components/calculator/BoundaryChoice';
 import MonthCalendar from '@/components/calendar/MonthCalendar';
 
@@ -254,6 +255,13 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     // Against the highest limit on the card (leg 1 of a ladder): would the order fill at today's price?
     const topLimit = okOrders.reduce((m, o) => Math.max(m, o.L), 0);
     const liveCmp = live && topLimit ? compareLive(Math.round(live.price * 100), topLimit) : null;
+    // R28: the decision chart on the stock page draws these limits as they are; it never works them out itself
+    const limitsKey = next && today && okOrders.length ? `${sym}|${next}|${today}|${okOrders.map((o) => o.L).join(',')}` : '';
+    useEffect(() => {
+        if (!ready || !limitsKey) return;
+        const [symbol, buyDate, computedOn, list] = limitsKey.split('|');
+        publishCardLimits({ symbol, buyDate, computedOn, limits: list.split(',').map(Number) });
+    }, [ready, limitsKey]);
 
     const pick = (raw: string) => {
         const s = raw.trim().toUpperCase();

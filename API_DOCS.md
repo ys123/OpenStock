@@ -34,11 +34,11 @@ OpenStock is a Next.js app with server actions and MongoDB. Every request is han
 
 
 <details>
-<summary><b>📊 Charts and widgets: TradingView</b></summary>
+<summary><b>📊 Charts: drawn by the app</b></summary>
 <br/>
 
-*   **Role:** The price chart on stock pages (and, until the Overview is rebuilt, its market widgets), as free embeds loaded in the browser.
-*   **Auth:** None.
+*   **Role:** The stock page's chart is drawn in the browser with the Lightweight Charts library (Apache-2.0, bundled with the app, see `THIRD_PARTY_NOTICES`) from the stored Tiingo daily bars, through the `getChartData` server action. No outside script or iframe.
+*   **Auth:** None (the bars come from the app's own database).
 
 </details>
 

@@ -558,7 +558,8 @@
     "signOut": "退出登录",
     "ledger": "账本",
     "calculator": "本周下单",
-    "performance": "复盘"
+    "performance": "复盘",
+    "market": "看盘"
   },
   "TabBar": {
     "pages": {
@@ -567,7 +568,8 @@
       "profile": "个人资料",
       "ledger": "账本",
       "calculator": "本周下单",
-      "performance": "复盘"
+      "performance": "复盘",
+      "market": "看盘"
     },
     "openMenu": "打开菜单",
     "closeTab": "关闭 {label}",
@@ -849,7 +851,14 @@
     },
     "stockPlanChange": "{symbol} {from} → {to}",
     "stockPlanNone": "无",
-    "stockPlanValue": "预算 {budget} · {buys} 笔 · {start}"
+    "stockPlanValue": "预算 {budget} · {buys} 笔 · {start}",
+    "watchTitle": "看盘",
+    "watchSub": "每周看盘次数和分钟数，和计划外交易、策略改动放在一起看",
+    "week": "周（周一起）",
+    "watchSessions": "看盘次数",
+    "watchMinutes": "分钟",
+    "policyChanges": "策略改动",
+    "watchNone": "还没有看盘记录。"
   },
   "FocusMode": {
     "label": "专注模式",
@@ -860,7 +869,9 @@
     "turnedOff": "专注模式已关闭",
     "failed": "无法切换专注模式",
     "notice": "专注模式已开启：这里隐藏了实时价格。",
-    "change": "在 Profile 修改"
+    "change": "在 Profile 修改",
+    "hidesMarket": "专注模式开启时，也隐藏看盘页（/market）。股票页在专注模式下本来就隐藏。",
+    "hidesMarketLabel": "专注模式也隐藏看盘页"
   },
   "PolicyCard": {
     "current": "生效中：v{version} · {summary}",
@@ -1150,6 +1161,7 @@
     "basisLabel": "口径",
     "legend": "图例",
     "ranges": {
+      "1d": "1 天",
       "held": "持有以来",
       "1y": "1 年",
       "5y": "5 年",
@@ -1201,6 +1213,50 @@
     },
     "lineLabel": "线型",
     "candles": "K 线",
-    "candlesHint": "K 线只在价格模式下可用"
+    "candlesHint": "K 线只在价格模式下可用",
+    "tabChart": "走势",
+    "tabHoldings": "持仓",
+    "compare": {
+      "add": "加入对比",
+      "placeholder": "代码，如 QQQ",
+      "max": "最多对比 {n} 个代码",
+      "failed": "{symbol} 没有日线数据",
+      "remove": "移除 {symbol}",
+      "note": "对比：统一用税后总回报（分配按 {w}% 预扣后再投资），起点归一到 0%。"
+    },
+    "stats": {
+      "symbol": "代码",
+      "total": "区间税后总回报",
+      "annualized": "年化",
+      "maxDd": "最大回撤",
+      "ddDates": "{peak} → {trough}",
+      "vol": "年化波动",
+      "dist": "近 12 个月分配率（税后）",
+      "note": "{from} 至 {to}。总回报、回撤和波动都按税后总回报（{w}% 预扣）计算；年化只在区间满 1 年时显示；分配率 = 近 12 个月税后分配 ÷ 最新价格。这些是历史数字，不是预测。"
+    },
+    "intraday": {
+      "iexNote": "盘中数据来自 IEX 一家交易所：价格接近全市场，成交量只占很小一部分，所以不显示成交量。",
+      "prevClose": "昨收",
+      "change": "较昨收 {change}（{pct}）",
+      "unavailable": "暂时取不到盘中数据（需要 Tiingo key；Starter 每小时额度用完时也会这样）。",
+      "starterNote": "Tiingo Starter：盘中 5 分钟线最多每 15 分钟重新取一次，最新价来自实时数据流。",
+      "session": "{date} 常规时段 09:30–16:00（美东）"
+    }
+  },
+  "Market": {
+    "metaTitle": "看盘",
+    "title": "看盘",
+    "sub": "长周期走势和对比。这里没有下单卡，也不做提醒和推送。",
+    "search": "搜索代码",
+    "recent": "最近看过",
+    "recentNone": "还没有看过的代码。",
+    "compareTitle": "对比",
+    "compareSub": "税后总回报，起点归一到 0%",
+    "noData": "暂无日线数据。",
+    "prompt": {
+      "text": "过去 4 周看盘后出现了计划外操作，要不要把看盘页也放进专注模式？",
+      "yes": "是",
+      "no": "不用"
+    }
   }
 }

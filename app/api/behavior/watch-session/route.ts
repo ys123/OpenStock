@@ -1,0 +1,29 @@
+import { NextRequest } from "next/server";
+import { getSession } from "@/lib/better-auth/auth";
+import { connectToDatabase } from "@/database/mongoose";
+import { behaviorEventModel } from "@/database/models/behavior-event.model";
+import { isRateLimited } from "@/lib/rate-limit";
+import { parseWatchSession } from "@/lib/watch";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const MAX_BODY = 1024;
+
+// R30: one row per stretch of time on /market or a stock page's watch view, sent with navigator.sendBeacon when the
+// page is left or goes to the background (a server action can't run while a page unloads). First-party only.
+export async function POST(req: NextRequest) {
+    const session = await getSession();
+    if (!session?.user) return new Response(null, { status: 401 });
+    const text = await req.text();
+    if (text.length > MAX_BODY) return new Response(null, { status: 413 });
+    let body: unknown = null;
+    try { body = JSON.parse(text); } catch { /* answered below */ }
+    const parsed = parseWatchSession(body, Date.now());
+    if (!parsed) return new Response(null, { status: 400 });
+    // Switching tabs back and forth sends one beacon each time; this only stops a runaway loop
+    if (await isRateLimited(`watch-session:user:${session.user.id}`, 120, 3600)) return new Response(null, { status: 429 });
+    const db = await connectToDatabase();
+    await behaviorEventModel(db).create({ userId: session.user.id, type: 'watch_session', at: parsed.startedAt, path: parsed.path, data: { seconds: parsed.seconds } });
+    return new Response(null, { status: 204 });
+}

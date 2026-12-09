@@ -194,3 +194,28 @@ export function watchSpec(input: WatchInput, opts: { range: WatchRange; interval
         band: null,
     };
 }
+
+export const MAX_COMPARE = 4;
+export type CompareSeries = { symbol: string; points: ChartPoint[] };
+
+/** The daily windows of several symbols over `range`, cut to a common first date so every line starts together. */
+export function compareWindows(series: readonly CompareSeries[], range: WatchRange): { symbol: string; window: ChartPoint[] }[] {
+    const usable = series.filter((s) => s.points.length > 1);
+    if (!usable.length) return [];
+    const last = usable.map((s) => s.points[s.points.length - 1].date).reduce((a, b) => (a > b ? a : b));
+    let start = windowStart(range, last, null) ?? '';
+    for (const s of usable) if (s.points[0].date > start) start = s.points[0].date;
+    return usable.map((s) => ({ symbol: s.symbol, window: rebase(s.points, start) })).filter((s) => s.window.length > 0);
+}
+
+/** R30: up to four symbols as after-tax total return, each starting at 0% on the same day. No markers. */
+export function compareSpec(series: readonly CompareSeries[], opts: { range: WatchRange; interval: Interval }): ChartSpec {
+    const lines: LineSpec[] = compareWindows(series.slice(0, MAX_COMPARE), opts.range).map(({ symbol, window }) => {
+        // A week or month is drawn at its last session; the first day of the window is kept as the 0% start
+        const pts = resample(window, opts.interval);
+        if (pts[0].date !== window[0].date) pts.unshift(window[0]);
+        const base = window[0].trPost;
+        return { id: symbol, kind: 'compare', label: symbol, main: false, data: pts.map((p) => ({ time: p.date, value: (p.trPost / base - 1) * 100 })) };
+    });
+    return { interval: opts.interval, logScale: false, percent: true, lines, candles: null, markers: [], priceLines: [], band: null };
+}

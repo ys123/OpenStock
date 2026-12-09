@@ -107,7 +107,7 @@ describe('watch view has no order information (B88)', () => {
     it('renders no limit, shares or link to this week\'s order', () => {
         const html = render(<WatchChart data={data} />);
         expect(html).toContain('data-chart="watch"');
-        for (const word of ['限价', '股数', '本周下单', '/plan', 'data-limit', '成本', '波动']) expect(html).not.toContain(word);
+        for (const word of ['限价', '股数', '本周下单', '/plan', 'data-limit', '成本', '波动带', '阴影']) expect(html).not.toContain(word);
         const toggle = render(<ViewToggle symbol="SCHD" view="watch" inPlan={false} />);
         expect(toggle).toContain('只有看盘视图');
         expect(toggle).not.toContain('?view=plan');

@@ -13,6 +13,7 @@ import type { DailyBar } from '@/lib/market/daily-bars';
 import { getBackgroundTiingoCredentials, getTiingoCredentials } from '@/lib/secrets/api-keys';
 import { DEFAULT_TIINGO_PLAN, tiingoLimits, type TiingoPlan } from '@/lib/tiingo-plan';
 import { markFailure, markSuccess, storedRequestTimes } from '@/lib/market/provider-health';
+import { intradayFromIex, type IntradayBar } from '@/lib/chart/intraday';
 import {
     TIINGO_URL,
     barsFromTiingo,
@@ -116,9 +117,10 @@ async function request(apiKey: string, plan: TiingoPlan, url: string): Promise<O
 }
 
 // One cached, de-duplicated GET. Nothing without a key.
-async function get(path: string, params: Record<string, string>, ttlMs: number, background = false): Promise<Outcome> {
+async function get(path: string, params: Record<string, string>, ttl: number | ((plan: TiingoPlan) => number), background = false): Promise<Outcome> {
     const { key: apiKey, plan } = background ? await getBackgroundTiingoCredentials() : await getTiingoCredentials();
     if (!apiKey) return { ok: false, error: 'invalid' };
+    const ttlMs = typeof ttl === 'function' ? ttl(plan) : ttl;
     const url = new URL(`${TIINGO_URL}${path}`);
     for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
     const key = `${fingerprint(apiKey)}:${url.pathname}${url.search}`;
@@ -189,6 +191,20 @@ export async function getTiingoQuotes(symbols: string[]): Promise<Record<string,
     const tickers = usable.map((s) => tiingoTicker(s)!.toLowerCase()).join(',');
     const outcome = await get('/iex/', { tickers }, IEX_TTL_MS);
     return outcome.ok ? quotesFromTiingoIex(outcome.body, usable) : {};
+}
+
+// R30: the one-day view's five-minute bars from IEX, New York day `day`, regular hours. Power: cached 60 seconds.
+// Starter (the user's rule, 2026-12-09: Starter may use Tiingo too): cached 15 minutes, so a day of watching stays
+// well inside 40 requests an hour; the live price from the stream fills the gap. null without data, key or budget.
+export const INTRADAY_TTL_MS: Record<TiingoPlan, number> = { power: 60_000, starter: 15 * 60_000 };
+export async function getTiingoIntraday(symbol: string, day: string): Promise<{ bars: IntradayBar[]; plan: TiingoPlan } | null> {
+    const ticker = tiingoTicker(symbol);
+    if (!ticker) return null;
+    const { plan } = await getTiingoCredentials();
+    const outcome = await get(`/iex/${encodeURIComponent(ticker.toLowerCase())}/prices`,
+        { startDate: day, resampleFreq: '5min', columns: 'open,high,low,close' }, (p) => INTRADAY_TTL_MS[p]);
+    if (!outcome.ok) return null;
+    return { bars: intradayFromIex(outcome.body, day), plan };
 }
 
 // Tests only

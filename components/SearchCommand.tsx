@@ -18,6 +18,7 @@ const OPEN_SEARCH_EVENT = 'open-search';
 // travel with the open event rather than through props.
 type ListTarget = { id: string; name: string };
 let requestedList: ListTarget | null = null;
+let requestedWatch = false;
 
 // Any button can open the one palette mounted in the app shell.
 export const openSearch = () => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
@@ -26,6 +27,12 @@ export const openSearch = () => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT
 // added to the starred watchlist.
 export const openSearchForList = (id: string, name: string) => {
     requestedList = { id, name };
+    window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
+};
+
+// R30: the palette opened from /market: results open the stock page's watch view (?view=watch).
+export const openSearchForWatch = () => {
+    requestedWatch = true;
     window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
 };
 
@@ -42,6 +49,7 @@ export default function SearchCommand({ initialStocks }: { initialStocks: StockW
     const [stocks, setStocks] = useState<StockWithWatchlistStatus[]>(initialStocks);
     // Set only when a named list asked for the palette, so the default behaviour is untouched.
     const [listTarget, setListTarget] = useState<ListTarget | null>(null);
+    const [watchMode, setWatchMode] = useState(false);
     const [adding, setAdding] = useState<string | null>(null);
     // The palette starts closed, so render it only after hydration (avoids Radix id mismatches)
     const [mounted, setMounted] = useState(false);
@@ -56,13 +64,16 @@ export default function SearchCommand({ initialStocks }: { initialStocks: StockW
                 e.preventDefault()
                 // The shortcut is always a plain search; it bypasses onOpenChange, so clear the target here.
                 setListTarget(null)
+                setWatchMode(false)
                 setOpen(v => !v)
             }
         }
         const onOpen = () => {
             // Read once, then clear: a later plain open must not keep adding to the old list.
             setListTarget(requestedList);
+            setWatchMode(requestedWatch && !requestedList);
             requestedList = null;
+            requestedWatch = false;
             setOpen(true);
         }
         window.addEventListener("keydown", onKeyDown)
@@ -125,7 +136,7 @@ export default function SearchCommand({ initialStocks }: { initialStocks: StockW
             open={open}
             onOpenChange={(next) => {
                 setOpen(next);
-                if (!next) setListTarget(null);
+                if (!next) { setListTarget(null); setWatchMode(false); }
             }}
             title={t('dialogTitle')}
             description={t('dialogDescription')}
@@ -158,7 +169,7 @@ export default function SearchCommand({ initialStocks }: { initialStocks: StockW
                         {displayStocks?.map((stock) => (
                             <li key={stock.symbol} className={cn('search-item', listTarget && 'flex items-center gap-1 pe-2')}>
                                 <Link
-                                    href={`/stocks/${stock.symbol}`}
+                                    href={watchMode ? `/stocks/${stock.symbol}?view=watch` : `/stocks/${stock.symbol}`}
                                     onClick={(e) => {
                                         // In list mode the row files the stock instead of navigating:
                                         // the prompt says "add", and the row is the biggest target.

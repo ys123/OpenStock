@@ -14,15 +14,15 @@ import Sidebar, { NAV } from '@/components/shell/Sidebar';
 const zh = JSON.parse(readFileSync('messages/zh.json', 'utf8'));
 
 describe('sidebar (R20)', () => {
-    it('has five places in order and no list of symbols (B56)', () => {
-        expect(NAV.map((n) => n.href)).toEqual(['/dashboard', '/plan', '/ledger', '/performance', '/watchlist']);
+    it('has its places in order (five, plus the watch page from R30) and no list of symbols (B56)', () => {
+        expect(NAV.map((n) => n.href)).toEqual(['/dashboard', '/plan', '/ledger', '/performance', '/market', '/watchlist']);
         const html = renderToString(
             <NextIntlClientProvider locale="zh" messages={zh}>
                 <Sidebar user={{ id: 'u', name: 'R', email: 'r@example.com' } as User} />
             </NextIntlClientProvider>,
         );
         const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-        expect(links).toEqual(['/dashboard', '/dashboard', '/plan', '/ledger', '/performance', '/watchlist', '/profile']);
+        expect(links).toEqual(['/dashboard', '/dashboard', '/plan', '/ledger', '/performance', '/market', '/watchlist', '/profile']);
         expect(html).not.toContain('/stocks/');
         expect(html).not.toContain('关注中');
         // the layout no longer reads the watchlist for every page

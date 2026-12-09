@@ -1,0 +1,61 @@
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import Panel from "@/components/Panel";
+import FocusNotice from "@/components/FocusNotice";
+import WatchChart from "@/components/chart/WatchChart";
+import WatchSessionBeacon from "@/components/chart/WatchSessionBeacon";
+import MarketSearch from "@/components/market/MarketSearch";
+import RecoveryPrompt from "@/components/market/RecoveryPrompt";
+import { getMarketState } from "@/lib/actions/behavior.actions";
+import { getWatchData } from "@/lib/actions/chart.actions";
+import type { WatchData } from "@/lib/chart/store";
+
+export async function generateMetadata() {
+    const t = await getTranslations('Market');
+    return { title: `${t('metaTitle')} | OpenStock` };
+}
+
+// R30: the watch page. A symbol search and the last eight symbols opened (each to its stock page's watch view), and
+// one comparison chart: QQQI and QQQ, plus the other ETFs of the basket. No order card, limit or order link; no
+// alerts, notifications, movers or indicators. Under focus mode (when the user chose so) it shows the focus notice.
+export default async function MarketPage() {
+    const [state, t] = await Promise.all([getMarketState(), getTranslations('Market')]);
+    if (state.hidden) {
+        return (
+            <>
+                <header className="page-head"><div><h1 className="page-title">{t('title')}</h1></div></header>
+                <FocusNotice />
+            </>
+        );
+    }
+    const series = (await Promise.all(state.compare.map((s) => getWatchData(s).catch(() => null)))).filter((d): d is WatchData => d !== null);
+    const [main, ...peers] = series;
+
+    return (
+        <>
+            <WatchSessionBeacon path="/market" />
+            <header className="page-head flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h1 className="page-title">{t('title')}</h1>
+                    <p className="page-sub">{t('sub')}</p>
+                </div>
+                <MarketSearch />
+            </header>
+
+            <div className="flex flex-col gap-4">
+                {state.ask && <RecoveryPrompt />}
+
+                <section className="flex flex-wrap items-center gap-2 text-[12.5px]" aria-label={t('recent')} data-recent>
+                    <span className="text-faint">{t('recent')}</span>
+                    {state.recent.length === 0 ? <span className="text-faint">{t('recentNone')}</span> : state.recent.map((s) => (
+                        <Link key={s} href={`/stocks/${encodeURIComponent(s)}?view=watch`} className="mono pill h-7 px-2.5">{s}</Link>
+                    ))}
+                </section>
+
+                <Panel title={t('compareTitle')} sub={t('compareSub')}>
+                    {main ? <WatchChart data={main} peers={peers} /> : <p className="p-6 text-[13px] text-faint">{t('noData')}</p>}
+                </Panel>
+            </div>
+        </>
+    );
+}

@@ -5,6 +5,7 @@ import StockHeader, { StockHeaderSkeleton } from "@/components/stocks/StockHeade
 import DecisionChart, { CHART_HEIGHT } from "@/components/chart/DecisionChart";
 import WatchChart from "@/components/chart/WatchChart";
 import ViewToggle from "@/components/chart/ViewToggle";
+import WatchSessionBeacon from "@/components/chart/WatchSessionBeacon";
 import Panel from "@/components/Panel";
 import { getEtfProfile, getFinancials, hasFinancialsSource } from '@/lib/actions/fundamentals.actions';
 import { SOURCE_NAMES } from '@/lib/actions/fundamentals.helpers';
@@ -75,12 +76,20 @@ async function Financials({ symbol }: { symbol: string }) {
 
 // Fundamentals: an ETF gets its top holdings (incl. option legs) beside fund facts and sector weights (Alpha Vantage
 // ETF_PROFILE, cached a week); a stock gets its annual income statement (Alpha Vantage, cached a day).
-async function FundamentalsBand({ symbol }: { symbol: string }) {
+// R30: on the watch view an ETF's holdings sit in the chart's "holdings" tab, so only the facts stay here.
+async function FundamentalsBand({ symbol, view }: { symbol: string; view: ChartView }) {
     const isEtf = await isFund(symbol);
     if (!isEtf) return <Financials symbol={symbol} />;
     const etf = await getEtfProfile(symbol);
     if (!etf) return null;
     const e = await getTranslations('EtfProfile');
+    if (view === 'watch') {
+        return (
+            <Panel title={e('factsTitle')} sub={e('viaAlphaVantage')}>
+                <EtfFactsCard profile={etf} />
+            </Panel>
+        );
+    }
     return (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
             <Panel title={e('holdingsTitle')} sub={e('holdingsSub')}>
@@ -111,9 +120,10 @@ async function PriceSection({ symbol, view, inPlan }: { symbol: string; view: Ch
         );
     }
     if (view === 'watch') {
+        const etf = data.isFund ? await getEtfProfile(symbol).catch(() => null) : null;
         return (
             <Panel title={t('title')} sub={t('watchSub')} action={toggle}>
-                <WatchChart data={toWatchData(data)} />
+                <WatchChart data={toWatchData(data)} holdings={etf ? <EtfHoldingsCard profile={etf} /> : undefined} />
             </Panel>
         );
     }
@@ -157,6 +167,7 @@ export default async function StockDetails({ params, searchParams }: StockDetail
 
     return (
         <>
+            {view === 'watch' && <WatchSessionBeacon path={`/stocks/${symbol}`} />}
             <Suspense fallback={<StockHeaderSkeleton />}>
                 <StockHeader symbol={symbol} />
             </Suspense>
@@ -171,7 +182,7 @@ export default async function StockDetails({ params, searchParams }: StockDetail
                 </Suspense>
 
                 <Suspense fallback={null}>
-                    <FundamentalsBand symbol={symbol} />
+                    <FundamentalsBand symbol={symbol} view={view} />
                 </Suspense>
 
                 <Suspense fallback={null}>

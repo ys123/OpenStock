@@ -6,7 +6,7 @@ import { getFundingState } from "@/lib/actions/funding.actions";
 import { getWithholdingRate } from "@/lib/actions/chart.actions";
 import { getSecContactEmail } from "@/lib/actions/events.actions";
 import { getPolicyState } from "@/lib/actions/policy.actions";
-import { getFocusMode } from "@/lib/actions/behavior.actions";
+import { getFocusHidesMarket, getFocusMode } from "@/lib/actions/behavior.actions";
 import { auth, getSession } from "@/lib/better-auth/auth";
 import { getApiKeyStatus } from "@/lib/actions/api-keys.actions";
 import { getMarketDataStatus } from "@/lib/market/data-status";
@@ -23,7 +23,7 @@ export default async function ProfilePage() {
     if (!session?.user) redirect('/sign-in');
     const { user } = session;
 
-    const [accounts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail, funding, ibkr, withholding] = await Promise.all([
+    const [accounts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail, funding, ibkr, withholding, focusHidesMarket] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
         getApiKeyStatus(),
         getMarketDataStatus(user.id),
@@ -34,6 +34,7 @@ export default async function ProfilePage() {
         getFundingState(),
         getIbkrStatus(),
         getWithholdingRate(),
+        getFocusHidesMarket(),
     ]);
     const linked = new Set(accounts.map((a: { providerId: string }) => a.providerId));
 
@@ -53,7 +54,7 @@ export default async function ProfilePage() {
 
             <ProfileColumns data={{
                 name: user.name, linked: [...linked], policy, funding, withholding, ledger: ledgerSummary, ibkr,
-                apiKeys: apiKeyStatus, marketData: marketDataStatus, focusMode, secEmail,
+                apiKeys: apiKeyStatus, marketData: marketDataStatus, focusMode, focusHidesMarket, secEmail,
             }} />
         </>
     );

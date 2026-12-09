@@ -44,5 +44,6 @@ export const profileData: ProfileData = {
         keys: { tiingo: 'user', alphavantage: 'user', finnhub: 'server' },
     },
     focusMode: false,
+    focusHidesMarket: false,
     secEmail: 'me@example.com',
 };

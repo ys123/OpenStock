@@ -10,6 +10,7 @@ import type { EventType } from '@/lib/events/types';
 import { cycleOfDate } from '@/lib/nyse-calendar';
 import { boundaryOf } from '@/lib/boundary';
 import { readPlanSchedule } from '@/lib/plan-schedule';
+import { readStockBuyDates } from '@/lib/stock-store';
 
 /**
  * Everything the month calendar shows besides the plan (R8), for dates from..to:
@@ -31,7 +32,10 @@ export async function readCalendarExtras(userId: string, from: string, to: strin
             ? fillModel(db).find({ userId, account: 'schwab', qty: { $gt: 0 }, effectiveDate: { $gte: past[0], $lt: buyWeekEnd(past.at(-1)!) } }, { effectiveDate: 1 }).lean()
             : Promise.resolve([]),
     ]);
-    const out: CalendarExtras = { ex: {}, events: {}, filled: {} };
+    const out: CalendarExtras = { ex: {}, events: {}, filled: {}, stocks: {} };
+    // R26: the stock plans' buy dates ahead (the stock group on /plan works them out the same way)
+    const stocks = await readStockBuyDates(userId).catch(() => ({} as Record<string, string[]>));
+    for (const [d, list] of Object.entries(stocks)) if (d >= from && d <= to) out.stocks![d] = list;
     for (const b of bars) (out.ex[b.date] ??= []).push(b.symbol);
     for (const e of events) (out.events[e.date] ??= []).push({ type: e.type as EventType, symbol: e.symbol, quote: e.quote, url: e.url });
     for (const d of past) {

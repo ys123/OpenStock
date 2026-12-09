@@ -74,12 +74,25 @@ export function ladderFor(C: number, P: number, mode: ShareMode, mk: number, mMi
 
 /** Limit markup from opening gaps (§3.1): gaps = open_t / close_{t−1} − 1, newest 60, sorted, index
  *  floor(0.95 × (N − 1)), rounded up to 0.1%, clamped to 0.3%–1.5%. Fewer than 20 gaps → 0.5%. */
-export function markupFromGaps(gaps: readonly number[]): number {
+export function markupFromGaps(gaps: readonly number[], bounds: { min: number; max: number } = { min: MARKUP_MIN, max: MARKUP_MAX }): number {
     if (gaps.length < 20) return DEFAULT_MARKUP;
     const sorted = [...gaps].sort((a, b) => a - b);
     const q = sorted[Math.floor(0.95 * (sorted.length - 1))];
     const pct = Math.ceil(q * 1000 - 1e-9) / 10; // percent, one decimal
-    return Math.round(Math.min(MARKUP_MAX * 100, Math.max(MARKUP_MIN * 100, pct)) * 10) / 1000;
+    return Math.round(Math.min(bounds.max * 100, Math.max(bounds.min * 100, pct)) * 10) / 1000;
+}
+
+// R26: a stock's limit uses the same formula with a wider clamp, 0.3%–5% (an ETF stays 0.3%–1.5%). Listed fewer than
+// 60 sessions: a fixed +3%.
+export const STOCK_MARKUP_MIN = 0.003;
+export const STOCK_MARKUP_MAX = 0.05;
+export const NEW_LISTING_MARKUP = 0.03;
+export const NEW_LISTING_SESSIONS = 60;
+
+/** A stock's limit markup from its bars (oldest first) up to `lastIndex`. */
+export function stockMarkup(bars: readonly { open: number; close: number }[], lastIndex = bars.length - 1): number {
+    if (lastIndex + 1 < NEW_LISTING_SESSIONS) return NEW_LISTING_MARKUP;
+    return markupFromGaps(gapsFromBars(bars, lastIndex), { min: STOCK_MARKUP_MIN, max: STOCK_MARKUP_MAX });
 }
 
 /** Opening gaps from daily bars (oldest first), ending at bar `lastIndex`, newest `max` of them. */

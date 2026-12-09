@@ -38,8 +38,9 @@ export type CalendarExtras = {
     ex: Record<string, string[]>;            // date -> basket ETFs going ex-dividend (stored Tiingo bars, divCash > 0)
     events: Record<string, CalendarEvent[]>; // date -> confirmed events only
     filled: Record<string, boolean>;         // past buy date -> a Schwab buy is in the ledger for that week
+    stocks?: Record<string, string[]>;       // R26: date -> stocks whose plan buys that day (event weeks skipped)
 };
-export const NO_EXTRAS: CalendarExtras = { ex: {}, events: {}, filled: {} };
+export const NO_EXTRAS: CalendarExtras = { ex: {}, events: {}, filled: {}, stocks: {} };
 
 export type Mark = 'closed' | 'buy' | 'merged' | 'event' | 'ex' | null;
 

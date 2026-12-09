@@ -19,14 +19,19 @@ export const readPolicyVersions = cache(async (userId: string): Promise<PolicyVe
     }));
 });
 
-/** Every ETF named by a user's policy versions (in force, cooling off or past), plus the default. A symbol about to
+/** Every ETF and planned stock named by a user's policy versions (in force, cooling off or past), plus the default. A symbol about to
  *  come into force is listed too, so its daily bars are stored before the first order needs them. */
 export async function readPolicySymbols(userId?: string): Promise<string[]> {
     const out = new Set(basketOf(DEFAULT_POLICY));
     try {
         const db = await connectToDatabase();
-        const symbols = await policyVersionModel(db).distinct('settings.etfTargets.symbol', userId ? { userId } : {}) as string[];
-        for (const s of symbols) if (s) out.add(String(s).toUpperCase());
+        const filter = userId ? { userId } : {};
+        // R26: stocks with a plan too, so their daily bars are stored for the order card and the review
+        const [etfs, stocks] = await Promise.all([
+            policyVersionModel(db).distinct('settings.etfTargets.symbol', filter) as Promise<string[]>,
+            policyVersionModel(db).distinct('settings.stockPlans.symbol', filter) as Promise<string[]>,
+        ]);
+        for (const s of [...etfs, ...stocks]) if (s) out.add(String(s).toUpperCase());
     } catch {
         // database unavailable: the default basket only
     }

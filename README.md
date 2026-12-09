@@ -75,6 +75,12 @@
 - Dividend history from Tiingo; for an ETF its holdings and fund facts, for a stock its annual income statement (Alpha Vantage).
 - No technical indicators, sentiment or scored news: nothing that points attention at short-term price moves.
 
+**Stock plans (IBKR)**
+- On a stock's page, "My plan" holds your loss budget, the number of buys (4–12, default 8) and the starting week, plus a reason card: why, three facts (never prices) that would make the reason not hold, and the questions to answer at a 30% drawdown. Saving the reason card again makes a new version; old ones stay on /performance.
+- The position cap is twice the loss budget at cost. /plan shows one order a week per stock, on the week's first trading day: Symbol, Amount and Limit (last close plus the 95th percentile of 60 sessions' opening gaps, 0.3%–5%; +3% for stocks listed under 60 sessions). No plan or no reason card: no order, only what to fill in.
+- A week with a confirmed lockup expiry or index change gets no order and the batch moves one week. Earnings and Form 4/144 never hold a week.
+- Plan changes are policy versions with the usual cooling-off. A holding 30% or more below its average cost gets one review card on the Overview (the reason still holds / no longer holds), at most once per 30 days. No sell button, no stop orders, no views on any stock, no automatic orders.
+
 **Watchlist and alerts**
 - A starred watchlist of up to 50 stocks, plus up to 10 named lists of 50, saved to your account. File a stock into a list from any watchlist row or straight from search.
 - A one-line "why I want to buy it" note on each starred stock, saved to your account.

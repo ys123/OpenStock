@@ -238,7 +238,9 @@
       "diff5": "Worst dip in 5 sessions, yours − random",
       "diff21": "Worst dip in 21 sessions, yours − random",
       "note": "Negative means your buy was followed by a deeper dip than the week's average day. The verdict uses 21 sessions and needs t ≤ −2.",
-      "pending": "{count, plural, one {# buy is} other {# buys are}} not counted yet (under 21 sessions old, or no stored bars)."
+      "pending": "{count, plural, one {# buy is} other {# buys are}} not counted yet (under 21 sessions old, or no stored bars).",
+      "stockTitle": "Entry audit · stocks",
+      "stockSub": "Stock buys on their own, against a random day of the same week; not mixed with the ETFs."
     },
     "pendingEventsTitle": "Pending events",
     "pendingEventsSub": "{count, plural, =0 {Nothing to confirm} one {# proposal, with its source sentence} other {# proposals, each with its source sentence}}",
@@ -820,7 +822,8 @@
       "shares": "Shares",
       "coolingDays": "Cooling-off days",
       "singleStockLimit": "Single-stock limit",
-      "etfTargets": "Target weights"
+      "etfTargets": "Target weights",
+      "stockPlans": "Stock plans"
     },
     "fundingTitle": "Funding day changes",
     "fundingSub": "Each change applies from the next month's buys",
@@ -838,7 +841,21 @@
     },
     "boundaryPending": "waiting for data",
     "boundaryFew": "{n} weeks with complete data, fewer than {min}: data only, no conclusion.",
-    "boundaryMean": "{n} weeks: merged minus split, 21-session worst dip, mean {diff} (t = {t}). Negative means the merged weeks dipped deeper."
+    "boundaryMean": "{n} weeks: merged minus split, 21-session worst dip, mean {diff} (t = {t}). Negative means the merged weeks dipped deeper.",
+    "stockTitle": "Stocks: reason cards and reviews",
+    "stockSub": "Every version of each stock's reason card, and your answers at a 30% drawdown.",
+    "stockNone": "No stock reason cards or reviews yet.",
+    "stockReasonVersion": "v{version} · {date}",
+    "stockReviews": "Reviews",
+    "stockReviewRow": "{date} · drawdown {pct}% · {verdict}{version}",
+    "stockReviewVersion": " (reason card v{version})",
+    "stockVerdict": {
+      "holds": "The reason still holds",
+      "broken": "The reason no longer holds"
+    },
+    "stockPlanChange": "{symbol} {from} → {to}",
+    "stockPlanNone": "none",
+    "stockPlanValue": "budget {budget} · {buys} buys · {start}"
   },
   "FocusMode": {
     "label": "Focus mode",
@@ -886,7 +903,8 @@
       "etfTargets": "Each ETF once, at most 10, with target weights adding up to 100%",
       "notEtf": "{symbol} is not a US-listed ETF",
       "noBars": "Tiingo has no daily bars for {symbol}",
-      "rateLimited": "Too many ETF checks: try again in a few minutes"
+      "rateLimited": "Too many ETF checks: try again in a few minutes",
+      "stockPlans": "Invalid stock plans (each stock once, at most 10, not an ETF from the basket)"
     },
     "summaryMore": "stock limit {limit}% of IBKR · targets {targets}",
     "singleStockLimit": "Single-stock limit",
@@ -1005,7 +1023,9 @@
     "legendBuy": "Buy",
     "legendEvent": "Event",
     "legendEx": "Ex-dividend",
-    "legendClosed": "Closed"
+    "legendClosed": "Closed",
+    "stockBuy": "Stock buys: {symbols}",
+    "legendStock": "Stock"
   },
   "Boundary": {
     "label": "How to place this boundary week",
@@ -1022,5 +1042,99 @@
     "placeholder": "One line: why you want to buy it (no prices)",
     "label": "{symbol}: why buy it",
     "saveFailed": "Couldn't save the note. Try again."
+  },
+  "StockOrders": {
+    "title": "Stocks",
+    "sub": "Bought in steps against the loss budget and reason card you wrote; one order per stock a week, on the week's first trading day.",
+    "planLine": "Loss budget {budget} · cap {cap} at cost · {buys} buys",
+    "pending": "v{version} is cooling off, takes effect {date}",
+    "needsSetup": "Fill in the loss budget and reason card first",
+    "missing": {
+      "plan": "Missing: loss-budget plan",
+      "reason": "Missing: reason card"
+    },
+    "openPlan": "Fill them in",
+    "done": "All {count} buys done",
+    "capReached": "Cap reached: {invested} invested of {cap}",
+    "eventWeek": "The week of {week} has a confirmed event: no order this week, the whole batch moves one week",
+    "events": {
+      "lockup_expiry": "Lockup expiry",
+      "index_add": "Index addition",
+      "index_remove": "Index removal"
+    },
+    "source": "Source",
+    "nextAfterEvent": "Next: {date}, buy {index} of {count}",
+    "noNextAfterEvent": "No next buy yet",
+    "limitNew": "Limit = {date} close {close} × (1 + 3%); listed under 60 sessions, so a fixed 3%",
+    "limitRule": "Limit = {date} close {close} × (1 + {pct}%); {pct}% is the 95th percentile of the last 60 sessions' gaps, kept within 0.3% to 5%",
+    "wholeShares": "In whole shares: {n} at ${limit}",
+    "noWholeShare": "The amount is under one share: order by amount (fractional) only",
+    "room": "{invested} invested of {cap}",
+    "baseRates": "Estimate: in the past, {symbol} traded below the buy price within 21 sessions about {touch21} of the time, with a median drawdown of about {mae21}. History only, not a forecast",
+    "when": "{date}, after the {time} open · buy {index} of {count}",
+    "stale": "No close for the last session yet, so no limit can be worked out",
+    "notesTitle": "Notes"
+  },
+  "StockPlan": {
+    "title": "My plan",
+    "sub": "The loss budget, number of buys and reason card are yours to fill in; this page has no view on the stock.",
+    "isFund": "This is an ETF. ETFs are set in the basket on the order plan, not here.",
+    "planTitle": "Loss-budget plan",
+    "planInForce": "In force: loss budget {budget}, cap {cap} at cost, {buys} buys, starting the week of {start}",
+    "planNone": "No plan yet.",
+    "planPending": "v{version} is cooling off, takes effect {date}: loss budget {budget}, {buys} buys",
+    "planPendingRemove": "v{version} is cooling off, takes effect {date}: removes this stock's plan",
+    "lossBudget": "Loss budget (USD)",
+    "lossBudgetHelp": "The most you are willing to lose on this stock. At cost, at most twice the budget goes in.",
+    "capIs": "Cap {cap}.",
+    "totalBuys": "Number of buys (4–12)",
+    "perBuy": "About {amount} each",
+    "startWeek": "Starting week",
+    "changeReason": "Reason for the change",
+    "coolingNote": "A plan change is saved as a new policy version and takes effect after the cooling-off period; older versions stay on the review page.",
+    "savePlan": "Save plan",
+    "savedNow": "Saved, in force now",
+    "savedLater": "Saved, takes effect {date}",
+    "reasonTitle": "Reason card",
+    "reasonNone": "No reason card yet. One is needed before the first buy.",
+    "why": "Why this stock",
+    "invalidators": "Three facts that would make the reason no longer hold",
+    "invalidatorsHelp": "Facts that can be checked (business, filings, management changes), not prices.",
+    "invalidatorN": "Fact {n}",
+    "checklistLabel": "Questions to answer at a 30% drawdown (one per line)",
+    "checklist": {
+      "invalidatorsMet": "Has any of the three facts above happened?",
+      "overBudget": "Is the loss now beyond the loss budget I wrote down?",
+      "filings": "Do the latest filings and announcements contain facts against the reason?"
+    },
+    "saveNewVersion": "Save as a new version",
+    "saveReason": "Save reason card",
+    "reasonSaved": "Reason card v{version} saved",
+    "olderVersions": "Older versions ({count})",
+    "errors": {
+      "failed": "Could not save",
+      "invalid": "Check what you entered",
+      "notStock": "This is an ETF: set it in the order plan's basket",
+      "reason": "Write a reason for the change (at least 3 characters)",
+      "unchanged": "Nothing changed from the latest version",
+      "rateLimited": "Too many saves: try again later",
+      "price": "Fact {n} mentions a price. Write facts only, no prices",
+      "invalidator": "Fill in fact {n} (at most 300 characters)",
+      "why": "Write the reason (3 to 1000 characters)",
+      "checklist": "Keep at least one question (at most 6)"
+    }
+  },
+  "StockReview": {
+    "title": "{symbol} review",
+    "why": "The holding is {pct}% below its average cost. Answer against the reason card you wrote.",
+    "reason": "Reason (v{version}):",
+    "invalidators": "Facts that would make it not hold:",
+    "checklist": "Questions to answer:",
+    "noReason": "This stock has no reason card.",
+    "holds": "The reason still holds",
+    "broken": "The reason no longer holds",
+    "note": "Only your answer is recorded; no new prompt for 30 days.",
+    "failed": "Could not record",
+    "recorded": "Recorded"
   }
 }

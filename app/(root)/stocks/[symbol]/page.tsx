@@ -14,6 +14,8 @@ import { getDividendSummary } from '@/lib/actions/dividends.actions';
 import { hasFinnhubCompanyData } from '@/lib/markets';
 import FocusNotice from '@/components/FocusNotice';
 import { getFocusMode } from '@/lib/actions/behavior.actions';
+import StockPlanPanel from '@/components/stocks/StockPlanPanel';
+import { getStockPanel } from '@/lib/actions/stock-plan.actions';
 import { formatSymbolForTradingView, isChartEmbeddable, tradingViewSymbolUrl } from '@/lib/utils';
 
 const scriptUrl = `https://s3.tradingview.com/external-embedding/embed-widget-`;
@@ -27,6 +29,18 @@ async function Dividends({ symbol }: { symbol: string }) {
     return (
         <Panel title={t('dividendsTitle')} sub={t('viaSource', { source: 'Tiingo' })}>
             <DividendsCard summary={summary} />
+        </Panel>
+    );
+}
+
+// R26: "my plan" at the bottom: the stock plan (part of the investment policy) and the reason card. US stocks only.
+async function MyPlan({ symbol }: { symbol: string }) {
+    if (!hasFinnhubCompanyData(symbol)) return null;
+    const [panel, t] = await Promise.all([getStockPanel(symbol).catch(() => null), getTranslations('StockPlan')]);
+    if (!panel) return null;
+    return (
+        <Panel id="my-plan" title={t('title')} sub={t('sub')}>
+            <StockPlanPanel panel={panel} />
         </Panel>
     );
 }
@@ -111,6 +125,10 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
 
                 <Suspense fallback={null}>
                     <FundamentalsBand symbol={symbol} />
+                </Suspense>
+
+                <Suspense fallback={null}>
+                    <MyPlan symbol={symbol} />
                 </Suspense>
             </div>
         </>

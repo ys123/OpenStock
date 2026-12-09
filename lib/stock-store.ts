@@ -1,0 +1,153 @@
+import 'server-only';
+// R26: what the stock order cards, the stock page's "my plan" panel, the review card and the calendar read. Server
+// only; every read is for one user.
+
+import { connectToDatabase } from '@/database/mongoose';
+import { fillModel } from '@/database/models/ledger.model';
+import { decisionModel } from '@/database/models/decision.model';
+import { calendarEventModel } from '@/database/models/events-calendar.model';
+import { behaviorEventModel } from '@/database/models/behavior-event.model';
+import { policyAt, settingsInForce, type PolicyVersion } from '@/lib/policy';
+import { readPolicyVersions } from '@/lib/policy-store';
+import { readPlanSchedule } from '@/lib/plan-schedule';
+import { addDays, nowInNewYork } from '@/lib/nyse-calendar';
+import { daysAgo, getDailyBarsResult } from '@/lib/market/daily-bars';
+import { lastCompleteIndex } from '@/lib/market/reference';
+import { stockMarkup } from '@/lib/order-calc';
+import type { Freshness } from '@/lib/market/freshness';
+import { HOLDING_EVENTS, investedCost, needsReview, stockStatus, upcomingStockBuys, type HoldingEvent, type PlanFill, type StockPlan, type StockStatus } from '@/lib/stock-plan';
+
+export type ReasonVersion = { version: number; why: string; invalidators: string[]; checklist: string[]; createdAt: string };
+
+export async function readReasons(userId: string, symbol: string): Promise<ReasonVersion[]> {
+    const db = await connectToDatabase();
+    const rows = await decisionModel(db).find({ userId, symbol }).sort({ version: 1 }).lean();
+    return rows.map((r) => ({ version: r.version, why: r.why, invalidators: r.invalidators, checklist: r.checklist, createdAt: new Date(r.createdAt).toISOString() }));
+}
+
+/** Every symbol the user has ever planned or written a reason card for: the stock group of the /ledger entry audit. */
+export async function readStockSymbols(userId: string): Promise<string[]> {
+    const [versions, reasons] = await Promise.all([readPolicyVersions(userId), reasonSymbols(userId)]);
+    return [...new Set([...versions.flatMap((v) => (v.settings.stockPlans ?? []).map((p) => p.symbol)), ...reasons])].sort();
+}
+
+/** Symbols that have a reason card, for the stock group on /plan. */
+async function reasonSymbols(userId: string): Promise<string[]> {
+    const db = await connectToDatabase();
+    return (await decisionModel(db).distinct('symbol', { userId })) as string[];
+}
+
+async function stockFills(userId: string, symbol: string): Promise<(PlanFill & { price: number })[]> {
+    const db = await connectToDatabase();
+    const rows = await fillModel(db).find({ userId, account: 'ibkr', symbol }, { effectiveDate: 1, qty: 1, amountCents: 1, price: 1 }).lean();
+    return rows.map((r) => ({ date: r.effectiveDate, qty: r.qty, amountCents: r.amountCents, price: r.price }));
+}
+
+async function holdingEvents(userId: string, symbol: string, from: string): Promise<HoldingEvent[]> {
+    const db = await connectToDatabase();
+    const rows = await calendarEventModel(db).find({ userId, symbol, type: { $in: [...HOLDING_EVENTS] }, date: { $gte: from } }, { type: 1, date: 1, quote: 1, url: 1 }).sort({ date: 1 }).lean();
+    return rows.map((r) => ({ type: r.type, date: r.date, quote: r.quote, url: r.url }));
+}
+
+export type StockReference = { date: string; closeCents: number; markup: number; newListing: boolean; freshness: Freshness };
+
+async function stockReference(symbol: string, now = new Date()): Promise<StockReference | null> {
+    const daily = await getDailyBarsResult(symbol, daysAgo(186)).catch(() => null);
+    if (!daily?.bars.length) return null;
+    const i = lastCompleteIndex(daily.bars, now);
+    if (i < 0) return null;
+    return { date: daily.bars[i].date, closeCents: Math.round(daily.bars[i].close * 100), markup: stockMarkup(daily.bars, i), newListing: i + 1 < 60, freshness: daily.freshness };
+}
+
+export type StockCard = {
+    symbol: string;
+    plan: StockPlan | null;
+    pending: { version: number; effectiveAt: string; plan: StockPlan | null }[];
+    reason: ReasonVersion | null;
+    status: StockStatus;
+    reference: StockReference | null;
+    upcoming: string[];
+};
+
+function pendingFor(versions: PolicyVersion[], now: Date, symbol: string) {
+    return policyAt(versions, now).pending.map((v) => ({
+        version: v.version, effectiveAt: v.effectiveAt, plan: v.settings.stockPlans.find((p) => p.symbol === symbol) ?? null,
+    }));
+}
+
+/** One stock's card: the plan in force (changes cooling off are listed, never used), the latest reason card, this
+ *  week's status, the reference close and markup, and the buy dates ahead. */
+export async function readStockCard(userId: string, symbol: string, now = new Date(), withReference = true): Promise<StockCard> {
+    const today = nowInNewYork(now).date;
+    const [versions, reasons, fills, events, schedule] = await Promise.all([
+        readPolicyVersions(userId), readReasons(userId, symbol), stockFills(userId, symbol),
+        holdingEvents(userId, symbol, addDays(today, -7)), readPlanSchedule(userId),
+    ]);
+    const plan = settingsInForce(policyAt(versions, now).current).stockPlans.find((p) => p.symbol === symbol) ?? null;
+    const reason = reasons.at(-1) ?? null;
+    const status = stockStatus({ plan, hasReason: !!reason, today, fills, events, closed: schedule.closed });
+    const invested = investedCost(fills);
+    const reference = withReference && (status.kind === 'order' || status.kind === 'eventWeek') ? await stockReference(symbol, now) : null;
+    return {
+        symbol, plan, pending: pendingFor(versions, now, symbol).filter((p) => p.plan || plan), reason, status, reference,
+        upcoming: upcomingStockBuys(status, plan, events, schedule.closed, invested),
+    };
+}
+
+/** Every stock with a plan in force or cooling off, or a reason card: the stock group on /plan. */
+export async function readStockCards(userId: string, now = new Date()): Promise<StockCard[]> {
+    const versions = await readPolicyVersions(userId);
+    const { current, pending } = policyAt(versions, now);
+    const symbols = new Set([
+        ...settingsInForce(current).stockPlans.map((p) => p.symbol),
+        ...pending.flatMap((v) => v.settings.stockPlans.map((p) => p.symbol)),
+        ...(await reasonSymbols(userId)),
+    ]);
+    return Promise.all([...symbols].sort().map((s) => readStockCard(userId, s, now)));
+}
+
+/** Stock buy dates ahead, per date, for the month calendar. */
+export async function readStockBuyDates(userId: string, now = new Date()): Promise<Record<string, string[]>> {
+    const cards = await readStockCards(userId, now).catch(() => []);
+    const out: Record<string, string[]> = {};
+    for (const c of cards) for (const d of c.upcoming) (out[d] ??= []).push(c.symbol);
+    return out;
+}
+
+export type StockReview = { symbol: string; drawdown: number; reason: ReasonVersion | null };
+
+/** Stocks held in IBKR 30% or more under their average cost, not reviewed in the last 30 days (Overview). */
+export async function readStockReviews(userId: string, now = new Date()): Promise<StockReview[]> {
+    const db = await connectToDatabase();
+    const versions = await readPolicyVersions(userId);
+    const symbols = settingsInForce(policyAt(versions, now).current).stockPlans.map((p) => p.symbol);
+    const out: StockReview[] = [];
+    for (const symbol of symbols) {
+        const [fills, last, ref] = await Promise.all([
+            stockFills(userId, symbol),
+            behaviorEventModel(db).findOne({ userId, type: 'stock_review', 'data.symbol': symbol }).sort({ at: -1 }).lean(),
+            stockReference(symbol, now),
+        ]);
+        const hit = needsReview({ fills, closeCents: ref?.closeCents ?? null, lastReviewAt: last ? new Date(last.at) : null, now });
+        if (hit) out.push({ symbol, drawdown: hit.drawdown, reason: (await readReasons(userId, symbol)).at(-1) ?? null });
+    }
+    return out;
+}
+
+/** Every reason-card version and review answer, per stock (the review page). */
+export async function readStockHistory(userId: string): Promise<{ symbol: string; reasons: ReasonVersion[]; reviews: { at: string; verdict: string; decisionVersion: number | null; drawdown: number | null }[] }[]> {
+    const db = await connectToDatabase();
+    const [decisions, reviews] = await Promise.all([
+        decisionModel(db).find({ userId }).sort({ symbol: 1, version: 1 }).lean(),
+        behaviorEventModel(db).find({ userId, type: 'stock_review' }).sort({ at: -1 }).limit(200).lean(),
+    ]);
+    const symbols = [...new Set([...decisions.map((d) => d.symbol), ...reviews.map((r) => String((r.data as { symbol?: string })?.symbol ?? ''))])].filter(Boolean).sort();
+    return symbols.map((symbol) => ({
+        symbol,
+        reasons: decisions.filter((d) => d.symbol === symbol).map((r) => ({ version: r.version, why: r.why, invalidators: r.invalidators, checklist: r.checklist, createdAt: new Date(r.createdAt).toISOString() })),
+        reviews: reviews.filter((r) => (r.data as { symbol?: string })?.symbol === symbol).map((r) => {
+            const d = r.data as { verdict?: string; decisionVersion?: number; drawdown?: number };
+            return { at: new Date(r.at).toISOString(), verdict: d.verdict ?? '', decisionVersion: d.decisionVersion ?? null, drawdown: d.drawdown ?? null };
+        }),
+    }));
+}

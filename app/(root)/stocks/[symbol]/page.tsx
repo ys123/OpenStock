@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { CandlestickChart } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import StockHeader, { StockHeaderSkeleton } from "@/components/stocks/StockHeader";
-import StockChart from "@/components/stocks/StockChart";
+import StockChart, { StockChartSkeleton } from "@/components/stocks/StockChart";
 import Panel from "@/components/Panel";
 import { getEtfProfile, getFinancials, hasFinancialsSource } from '@/lib/actions/fundamentals.actions';
 import { SOURCE_NAMES } from '@/lib/actions/fundamentals.helpers';
@@ -16,7 +16,8 @@ import FocusNotice from '@/components/FocusNotice';
 import { getFocusMode } from '@/lib/actions/behavior.actions';
 import StockPlanPanel from '@/components/stocks/StockPlanPanel';
 import { getStockPanel } from '@/lib/actions/stock-plan.actions';
-import { formatSymbolForTradingView, isChartEmbeddable, tradingViewSymbolUrl } from '@/lib/utils';
+import { getTradingViewExchange } from '@/lib/actions/finnhub.actions';
+import { formatSymbolForTradingView, isChartEmbeddable, qualifyTradingViewSymbol, tradingViewSymbolUrl } from '@/lib/utils';
 
 const scriptUrl = `https://s3.tradingview.com/external-embedding/embed-widget-`;
 
@@ -77,6 +78,14 @@ async function FundamentalsBand({ symbol }: { symbol: string }) {
     );
 }
 
+// A bare US ticker lets TradingView pick the listing itself, and for some tickers it picks another market's
+// instrument, so the chart no longer matches the Finnhub price in the header. Pin it to the venue Finnhub lists
+// (ANT → NASDAQ:ANT, SPY → AMEX:SPY); unknown venues and non-US symbols keep their symbol.
+async function QualifiedStockChart({ symbol, tvSymbol }: { symbol: string; tvSymbol: string }) {
+    const exchange = await getTradingViewExchange(symbol);
+    return <StockChart tvSymbol={qualifyTradingViewSymbol(tvSymbol, exchange)} scriptUrl={`${scriptUrl}advanced-chart.js`} />;
+}
+
 // The stock page holds only what a buy decision needs: the header with the live price, one price chart, dividends,
 // and the fund's holdings or the company's income statement. No technical indicators, sentiment or scored news.
 export default async function StockDetails({ params }: StockDetailsPageProps) {
@@ -102,7 +111,9 @@ export default async function StockDetails({ params }: StockDetailsPageProps) {
 
             <div className="flex flex-col gap-4">
                 {isChartEmbeddable(tvSymbol) ? (
-                    <StockChart tvSymbol={tvSymbol} scriptUrl={`${scriptUrl}advanced-chart.js`} />
+                    <Suspense fallback={<StockChartSkeleton />}>
+                        <QualifiedStockChart symbol={symbol} tvSymbol={tvSymbol} />
+                    </Suspense>
                 ) : (
                     // TradingView refuses this exchange's chart in embeds; say so instead of showing its error
                     <Panel title={t('chartTitle')} sub={t('chartUnavailableSub')}>

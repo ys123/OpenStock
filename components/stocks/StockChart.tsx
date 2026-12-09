@@ -20,3 +20,13 @@ export default function StockChart({ tvSymbol, scriptUrl }: { tvSymbol: string; 
         </Panel>
     );
 }
+
+// Holds the chart's place while the page looks up the listing's exchange (one cached download a day)
+export function StockChartSkeleton() {
+    const t = useTranslations('StockChart');
+    return (
+        <Panel title={t('title')} sub={t('sub')}>
+            <div style={{ height: CHART_HEIGHT }} className="animate-pulse rounded-lg bg-hover/60" aria-busy="true" />
+        </Panel>
+    );
+}

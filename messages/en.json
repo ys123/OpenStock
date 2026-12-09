@@ -533,10 +533,6 @@
     "symbolInvalid": "That is not a symbol we can look up.",
     "listFull": "A list holds up to {max} symbols."
   },
-  "NewsSources": {
-    "companyNews": "Company News",
-    "marketNews": "Market News"
-  },
   "Emails": {
     "resetPassword": {
       "subject": "Reset your Openstock password",
@@ -668,19 +664,7 @@
   },
   "StockChart": {
     "title": "Chart",
-    "sub": "Live from TradingView · switch interval and style in the chart",
-    "indicatorsButton": "Indicators",
-    "keptNote": "Kept on every chart in this browser",
-    "indicators": {
-      "sma": "Moving average (SMA)",
-      "ema": "Exponential MA (EMA)",
-      "bollingerBands": "Bollinger Bands",
-      "vwap": "VWAP",
-      "rsi": "RSI",
-      "macd": "MACD",
-      "stochastic": "Stochastic",
-      "atr": "ATR"
-    }
+    "sub": "TradingView · daily, price only"
   },
   "WatchlistButton": {
     "added": "{symbol} added to watchlist",
@@ -697,9 +681,6 @@
     "addSymbol": "Add symbol",
     "symbolsTitle": "Symbols",
     "symbolsSub": "Click a row for charts, technicals and financials",
-    "newsTitle": "News",
-    "newsSubWatched": "Latest stories for the symbols you watch",
-    "newsSubGeneral": "General market news",
     "alertsTitle": "Alerts",
     "alertsSubActive": "{count} active · checked every 5 minutes",
     "alertsSubPaused": "Paused",
@@ -719,7 +700,8 @@
       "triggered": "Triggered",
       "paused": "Paused",
       "expired": "Expired",
-      "watching": "Watching"
+      "watching": "Watching",
+      "retired": "Retired"
     },
     "removed": "Alert for {symbol} removed",
     "removeFailed": "Couldn’t remove the alert",
@@ -753,22 +735,7 @@
     "setAlert": "Set alert",
     "pausedTitle": "Price alerts are paused",
     "pausedBody": "Nothing checks prices in this version, so new alerts can't be set for now.",
-    "close": "Close",
-    "alertOn": "Alert on",
-    "typePrice": "Price",
-    "typeSma": "Moving average",
-    "smaPeriodLabel": "Period",
-    "smaOption": "SMA {period}",
-    "crossesAbove": "Crosses above",
-    "crossesBelow": "Crosses below",
-    "smaHint": "Simple moving average of daily closes. Fires when the price crosses it; checked every 5 minutes, expires after 90 days.",
-    "createdSma": "Alert set: {symbol} crosses {condition, select, ABOVE {above} other {below}} SMA {period} ({price})",
-    "smaNoHistory": "Not enough price history for SMA {period}",
-    "smaHistoryUnavailable": "Couldn’t load the price history. Try again in a moment."
-  },
-  "NewsList": {
-    "emptyTitle": "No recent news",
-    "emptyBody": "Nothing published in the last few days for these symbols."
+    "close": "Close"
   },
   "NamedLists": {
     "starred": "Starred",
@@ -1051,5 +1018,11 @@
     "mergedNote": "No order on {last}; {d1} places both amounts.",
     "until": "You can change this until {time} (US market open).",
     "locked": "The market has opened on {last}; this can no longer change."
+  },
+  "WhyNote": {
+    "add": "Why buy it?",
+    "placeholder": "One line: why you want to buy it (no prices)",
+    "label": "{symbol}: why buy it",
+    "saveFailed": "Couldn't save the note. Try again."
   }
 }

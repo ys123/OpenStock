@@ -8,10 +8,7 @@ import {
     formatMarketCapValue,
     formatChangePercent,
     getChangeColorClass,
-    calculateNewsDistribution,
     formatNumber,
-    isHttpUrl,
-    validateArticle,
 } from '@/lib/utils';
 
 describe('formatSymbolForTradingView', () => {
@@ -236,22 +233,6 @@ describe('formatNumber', () => {
     });
 });
 
-describe('calculateNewsDistribution', () => {
-    it('returns 3 items per symbol for 1-2 symbols', () => {
-        expect(calculateNewsDistribution(1).itemsPerSymbol).toBe(3);
-        expect(calculateNewsDistribution(2).itemsPerSymbol).toBe(3);
-    });
-
-    it('returns 2 items per symbol for exactly 3', () => {
-        expect(calculateNewsDistribution(3).itemsPerSymbol).toBe(2);
-    });
-
-    it('returns 1 item per symbol for 4+', () => {
-        expect(calculateNewsDistribution(5).itemsPerSymbol).toBe(1);
-        expect(calculateNewsDistribution(10).itemsPerSymbol).toBe(1);
-    });
-});
-
 describe('isChartEmbeddable', () => {
     it('allows exchanges whose candle chart TradingView embeds', () => {
         for (const s of ['AAPL', 'BINANCE:BTCUSDT', 'BSE:RELIANCE', 'XETR:SAP', 'TSX:SHOP', 'PSECZ:CEZ']) expect(isChartEmbeddable(s)).toBe(true);
@@ -304,19 +285,4 @@ describe('qualifyTradingViewSymbol', () => {
     it('passes an empty symbol through', () => {
         expect(qualifyTradingViewSymbol('', 'NASDAQ')).toBe('');
     });
-});
-
-describe('validateArticle', () => {
-    const base = { id: 1, headline: 'H', summary: 'S', datetime: 1_700_000_000, url: 'https://example.com/a' };
-
-    it('accepts http(s) links', () => {
-        expect(validateArticle(base)).toBe(true);
-        expect(validateArticle({ ...base, url: 'http://example.com/a' })).toBe(true);
-    });
-
-    it.each(['javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/html,<script>1</script>', 'vbscript:x', '/relative', 'not a url'])(
-        'rejects %s as a link target', (url) => {
-            expect(validateArticle({ ...base, url })).toBe(false);
-            expect(isHttpUrl(url)).toBe(false);
-        });
 });

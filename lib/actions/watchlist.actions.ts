@@ -5,9 +5,10 @@ import { watchlistModel } from '@/database/models/watchlist.model';
 import { revalidatePath } from 'next/cache';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { getTranslations } from 'next-intl/server';
+import { normalizeNote } from '@/lib/watchlist-note';
 
 // Tickers as Finnhub writes them (AAPL, BRK.B, RELIANCE.NS, M&M.NS, 0700.HK, BINANCE:BTCUSDT). Server actions take
-// untrusted input, and every symbol here becomes Finnhub calls on /watchlist and in the news digest.
+// untrusted input, and every symbol here becomes Finnhub calls on /watchlist.
 const SYMBOL_PATTERN = /^[A-Z0-9][A-Z0-9.&:-]{0,24}$/;
 const MAX_WATCHLIST = 50;
 
@@ -56,6 +57,19 @@ export async function removeFromWatchlist(symbol: string) {
         console.error('Error removing from watchlist:', error);
         throw new Error('Failed to remove from watchlist');
     }
+}
+
+/** R21: saves the "why I want to buy it" line of one starred symbol. Empty clears it. Only the user's own row. */
+export async function setWatchlistNote(symbol: string, note: string): Promise<{ ok: true; note: string } | { ok: false; error: 'invalid' | 'notFound' }> {
+    const userId = await requireUserId();
+    const ticker = String(symbol ?? '').trim().toUpperCase();
+    const text = normalizeNote(note);
+    if (!SYMBOL_PATTERN.test(ticker) || text === null) return { ok: false, error: 'invalid' };
+    const update = text ? { $set: { note: text } } : { $unset: { note: 1 as const } };
+    const res = await watchlistModel(await connectToDatabase()).updateOne({ userId, symbol: ticker }, update);
+    if (!res.matchedCount) return { ok: false, error: 'notFound' };
+    revalidatePath('/watchlist');
+    return { ok: true, note: text };
 }
 
 export async function getUserWatchlist() {

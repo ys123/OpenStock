@@ -18,7 +18,7 @@ export const CANDLE_CHART_WIDGET_CONFIG = (symbol: string, locale: Locale = 'en'
     calendar: false,
     details: true,
     hide_side_toolbar: false, // drawing tools (trend lines, Fibonacci, text); drawings last until reload
-    hide_top_toolbar: false,
+    hide_top_toolbar: true, // R21: the top toolbar holds TradingView's own indicator and interval menus; daily only
     hide_legend: false,
     hide_volume: false,
     hotlist: false,
@@ -34,7 +34,7 @@ export const CANDLE_CHART_WIDGET_CONFIG = (symbol: string, locale: Locale = 'en'
     watchlist: [],
     withdateranges: false,
     compareSymbols: [],
-    studies: [],
+    studies: [], // R21: price only
     width: '100%',
     height: 600,
 });

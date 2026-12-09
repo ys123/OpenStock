@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { deleteAlert } from "@/lib/actions/alert.actions";
 import { alertsEnabled } from "@/lib/market-data";
 import { formatPrice } from "@/lib/utils";
+import { isRetiredAlert } from "@/lib/alerts";
 
 type AlertRow = {
     _id: string;
@@ -22,6 +23,8 @@ type AlertRow = {
 };
 
 const statusOf = (alert: AlertRow) => {
+    // R21: a moving-average alert from before is kept in the list, retired: it never fires
+    if (isRetiredAlert(alert)) return { labelKey: 'retired', className: 'pill' } as const;
     if (alert.triggered) return { labelKey: 'triggered', className: 'pill is-brand' } as const;
     if (!alertsEnabled) return { labelKey: 'paused', className: 'pill' } as const;
     if (alert.expiresAt && new Date(alert.expiresAt) < new Date()) return { labelKey: 'expired', className: 'pill' } as const;
@@ -86,7 +89,7 @@ export default function AlertsPanel({ alerts }: { alerts: AlertRow[] }) {
                                     {alert.target === 'SMA'
                                         ? t(alert.condition === 'ABOVE' ? 'aboveSma' : 'belowSma', { period: alert.smaPeriod ?? 0, price: formatPrice(alert.targetPrice) })
                                         : t(alert.condition === 'ABOVE' ? 'above' : 'below', { price: formatPrice(alert.targetPrice) })}
-                                    {alert.expiresAt && !alert.triggered && ` · ${t('until', { date: format.dateTime(new Date(alert.expiresAt), { month: 'short', day: 'numeric' }) })}`}
+                                    {alert.expiresAt && !alert.triggered && !isRetiredAlert(alert) && ` · ${t('until', { date: format.dateTime(new Date(alert.expiresAt), { month: 'short', day: 'numeric' }) })}`}
                                 </p>
                             </div>
                             <span className={status.className}>{t(`status.${status.labelKey}`)}</span>

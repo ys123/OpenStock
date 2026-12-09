@@ -4,12 +4,11 @@ import { getTranslations } from 'next-intl/server';
 import { getUserWatchlist } from '@/lib/actions/watchlist.actions';
 import { getUserAlerts } from '@/lib/actions/alert.actions';
 import { alertsEnabled } from '@/lib/market-data';
-import { getNews, getWatchlistData } from '@/lib/actions/finnhub.actions';
+import { getWatchlistData } from '@/lib/actions/finnhub.actions';
 import { getWatchlistLists } from '@/lib/actions/watchlist-lists.actions';
 import { getDividendSnapshots } from '@/lib/actions/dividends.actions';
 import WatchlistTable from '@/components/watchlist/WatchlistTable';
 import AlertsPanel from '@/components/watchlist/AlertsPanel';
-import NewsList from '@/components/watchlist/NewsList';
 import NamedListTabs from '@/components/watchlist/NamedListTabs';
 import NamedListTable from '@/components/watchlist/NamedListTable';
 import AddToListButton from '@/components/watchlist/AddToListButton';
@@ -31,13 +30,9 @@ const RowsSkeleton = ({ rows = 4 }: { rows?: number }) => (
     </div>
 );
 
-async function Symbols({ symbols, lists }: { symbols: string[]; lists: { id: string; name: string }[] }) {
+async function Symbols({ symbols, lists, notes }: { symbols: string[]; lists: { id: string; name: string }[]; notes: Record<string, string> }) {
     const [rows, dividends] = await Promise.all([getWatchlistData(symbols), getDividendSnapshots(symbols)]);
-    return <WatchlistTable initialRows={rows} lists={lists} dividends={dividends} />;
-}
-
-async function News({ symbols }: { symbols: string[] }) {
-    return <NewsList news={await getNews(symbols).catch(() => [] as MarketNewsArticle[])} />;
+    return <WatchlistTable initialRows={rows} lists={lists} dividends={dividends} notes={notes} />;
 }
 
 // DB reads render first; everything from Finnhub streams in behind skeletons.
@@ -59,6 +54,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
         getTranslations('WatchlistPage'),
     ]);
     const symbols: string[] = items.map((item: { symbol: string }) => item.symbol);
+    const notes: Record<string, string> = Object.fromEntries(items.filter((i: { note?: string }) => i.note).map((i: { symbol: string; note: string }) => [i.symbol, i.note]));
     const activeAlerts = alerts.filter((a: { triggered?: boolean }) => !a.triggered).length;
     // The selection lives in the URL, so a list is linkable and the table below can be a server component.
     const active = lists.find((list) => list.id === params.list) ?? null;
@@ -94,12 +90,7 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
                 <div className="flex min-w-0 flex-col gap-3">
                     <Panel title={t('symbolsTitle')} sub={t('symbolsSub')}>
                         <Suspense fallback={<RowsSkeleton rows={Math.max(1, Math.min(symbols.length, 6))} />}>
-                            <Symbols symbols={symbols} lists={listOptions} />
-                        </Suspense>
-                    </Panel>
-                    <Panel title={t('newsTitle')} sub={symbols.length ? t('newsSubWatched') : t('newsSubGeneral')}>
-                        <Suspense fallback={<RowsSkeleton />}>
-                            <News symbols={symbols} />
+                            <Symbols symbols={symbols} lists={listOptions} notes={notes} />
                         </Suspense>
                     </Panel>
                 </div>

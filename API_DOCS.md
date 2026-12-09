@@ -27,7 +27,7 @@ OpenStock is a Next.js app with server actions and MongoDB. Every request is han
 <br/>
 
 *   **Base URL:** `https://finnhub.io/api/v1`
-*   **Key Features:** Quotes, search, company profiles, dividend data, market news.
+*   **Key Features:** Quotes, search, company profiles, dividend data.
 *   **Auth:** `FINNHUB_API_KEY`, or several keys comma-separated in `FINNHUB_API_KEYS` (rotated; each adds 60 requests a minute). `NEXT_PUBLIC_FINNHUB_API_KEY` still works as a name. No key is sent to the browser.
 
 </details>

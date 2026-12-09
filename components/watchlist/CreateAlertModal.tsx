@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { createAlert } from "@/lib/actions/alert.actions";
-import { SMA_PERIODS, type SmaPeriod } from "@/lib/sma";
 import { alertsEnabled } from "@/lib/market-data";
 import { formatPrice } from "@/lib/utils";
 import { cn } from "@/lib/utils";
@@ -18,12 +17,13 @@ interface CreateAlertModalProps {
     onAlertCreated?: () => void;
 }
 
+// R21: a price is the only kind of alert; there is no moving-average option
 const CONDITIONS = [
-    { value: 'ABOVE', labelKey: 'risesAbove', smaLabelKey: 'crossesAbove' },
-    { value: 'BELOW', labelKey: 'fallsBelow', smaLabelKey: 'crossesBelow' },
+    { value: 'ABOVE', labelKey: 'risesAbove' },
+    { value: 'BELOW', labelKey: 'fallsBelow' },
 ] as const;
 
-// A row of mutually exclusive choices (condition, target, period): toggle buttons, so Tab and Enter/Space work
+// A row of mutually exclusive choices (the condition): toggle buttons, so Tab and Enter/Space work
 // as announced (a radiogroup would also promise arrow-key navigation)
 function Segmented<T extends string | number>({ label, value, options, onChange }: {
     label: string;
@@ -56,9 +56,6 @@ export default function CreateAlertModal({ symbol, currentPrice, currency = 'USD
     const t = useTranslations('CreateAlertModal');
     const [open, setOpen] = useState(false);
     const [condition, setCondition] = useState<'ABOVE' | 'BELOW'>('ABOVE');
-    const [targetType, setTargetType] = useState<'PRICE' | 'SMA'>('PRICE');
-    const [smaPeriod, setSmaPeriod] = useState<SmaPeriod>(50);
-    const isSma = targetType === 'SMA';
     const [targetPrice, setTargetPrice] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -76,18 +73,8 @@ export default function CreateAlertModal({ symbol, currentPrice, currency = 'USD
         e.preventDefault();
         setLoading(true);
         try {
-            if (isSma) {
-                // The average comes back from the server: it is computed there from daily closes
-                const alert = await createAlert({ symbol, condition, target: 'SMA', smaPeriod });
-                if ('error' in alert) {
-                    toast.error(alert.error === 'notEnoughHistory' ? t('smaNoHistory', { period: smaPeriod }) : t('smaHistoryUnavailable'));
-                    return;
-                }
-                toast.success(t('createdSma', { symbol, condition, period: smaPeriod, price: formatPrice(alert.targetPrice, currency) }));
-            } else {
-                await createAlert({ symbol, targetPrice: target, condition });
-                toast.success(t('created', { symbol, condition, price: formatPrice(target, currency) }));
-            }
+            await createAlert({ symbol, targetPrice: target, condition });
+            toast.success(t('created', { symbol, condition, price: formatPrice(target, currency) }));
             setOpen(false);
             onAlertCreated?.();
         } catch (error) {
@@ -114,30 +101,12 @@ export default function CreateAlertModal({ symbol, currentPrice, currency = 'USD
 
                         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                             <Segmented
-                                label={t('alertOn')}
-                                value={targetType}
-                                options={[{ value: 'PRICE', label: t('typePrice') }, { value: 'SMA', label: t('typeSma') }]}
-                                onChange={setTargetType}
-                            />
-                            <Segmented
                                 label={t('conditionLabel')}
                                 value={condition}
-                                options={CONDITIONS.map(({ value, labelKey, smaLabelKey }) => ({ value, label: t(isSma ? smaLabelKey : labelKey) }))}
+                                options={CONDITIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
                                 onChange={setCondition}
                             />
 
-                            {isSma ? (
-                                <div className="flex flex-col gap-2">
-                                    <span className="form-label">{t('smaPeriodLabel')}</span>
-                                    <Segmented
-                                        label={t('smaPeriodLabel')}
-                                        value={smaPeriod}
-                                        options={SMA_PERIODS.map((period) => ({ value: period, label: t('smaOption', { period }) }))}
-                                        onChange={setSmaPeriod}
-                                    />
-                                    <span className="text-[12.5px] text-faint">{t('smaHint')}</span>
-                                </div>
-                            ) : (
                             <label className="flex flex-col gap-2">
                                 <span className="form-label">{t('targetPrice')}</span>
                                 <span className="flex h-12 items-center gap-2 rounded-[11px] border border-line bg-page px-3 focus-within:border-brand">
@@ -164,9 +133,8 @@ export default function CreateAlertModal({ symbol, currentPrice, currency = 'USD
                                                 : t('nowWithDistance', { price: formatPrice(currentPrice!, currency), distance: `${distance > 0 ? '+' : ''}${distance.toFixed(2)}` })}
                                 </span>
                             </label>
-                            )}
 
-                            <button type="submit" disabled={loading || (!isSma && !(target > 0))} className="btn btn-primary h-11">
+                            <button type="submit" disabled={loading || !(target > 0)} className="btn btn-primary h-11">
                                 {loading ? t('setting') : t('setAlert')}
                             </button>
                         </form>

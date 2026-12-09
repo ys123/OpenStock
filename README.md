@@ -71,14 +71,14 @@
 - Search every exchange Finnhub covers with **⌘K**, and keep stocks open as browser-style tabs.
 
 **Stock pages**
-- TradingView candles with drawing tools (trend lines, Fibonacci, shapes, text) and fullscreen.
-- Pick indicators once (SMA, EMA, Bollinger Bands, VWAP, RSI, MACD, Stochastic, ATR) and they stay on every chart.
+- A daily TradingView price chart with drawing tools (trend lines, Fibonacci, shapes, text) and fullscreen. No indicator menu.
 - Dividend history from Tiingo; for an ETF its holdings and fund facts, for a stock its annual income statement (Alpha Vantage).
 - No technical indicators, sentiment or scored news: nothing that points attention at short-term price moves.
 
 **Watchlist and alerts**
 - A starred watchlist of up to 50 stocks, plus up to 10 named lists of 50, saved to your account. File a stock into a list from any watchlist row or straight from search.
-- Price alerts above or below a target, or when the price crosses its 20, 50, 100 or 200-day moving average. Paused in this version: nothing checks prices, so saved alerts are kept but never fire, and new ones can't be set.
+- A one-line "why I want to buy it" note on each starred stock, saved to your account.
+- Price alerts above or below a target (moving-average alerts saved earlier are listed as retired and never fire). Paused in this version: nothing checks prices, so saved alerts are kept but never fire, and new ones can't be set.
 
 **Accounts**
 - Email and password, plus Google and GitHub sign-in when configured; password reset and a profile page.
@@ -314,7 +314,7 @@ __tests__/        Vitest tests
 
 ## 📡 How it works <a name="data--integrations"></a>
 
-- **Finnhub**: search, quotes, company profiles and news. Responses are cached and shared (for an hour, or 15 seconds in realtime mode), with timeouts and a key pool, so a slow upstream never hangs a page.
+- **Finnhub**: search, quotes and company profiles. Responses are cached and shared (for an hour, or 15 seconds in realtime mode), with timeouts and a key pool, so a slow upstream never hangs a page.
 - **Tiingo**: daily bars and dividends, stored in MongoDB (`market_daily_bars`), and live prices over its IEX WebSocket.
 - **Alpha Vantage**: ETF holdings and annual income statements.
 - **TradingView**: the price chart on stock pages.

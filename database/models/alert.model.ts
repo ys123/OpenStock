@@ -1,14 +1,13 @@
 import { Schema, model, models, type Document, type Model } from 'mongoose';
 import { modelOn, type DbHandle } from '@/database/request-connection';
-import { SMA_PERIODS } from '@/lib/sma';
 
 export interface IAlert extends Document {
     userId: string;
     symbol: string;
     targetPrice: number;
     condition: 'ABOVE' | 'BELOW';
-    // Absent on older alerts, which are all fixed-price ones. For an SMA alert targetPrice holds the average as
-    // last computed (for the list and the email) and lastSide is where the price was at the last check.
+    // Absent on older alerts, which are all fixed-price ones. 'SMA': a moving-average alert saved before R21, kept
+    // for the list only (retired, never fires; see lib/alerts.ts). New alerts are always fixed-price.
     target?: 'PRICE' | 'SMA';
     smaPeriod?: number;
     lastSide?: 'ABOVE' | 'BELOW';
@@ -25,7 +24,7 @@ const AlertSchema = new Schema<IAlert>(
         targetPrice: { type: Number, required: true },
         condition: { type: String, enum: ['ABOVE', 'BELOW'], required: true },
         target: { type: String, enum: ['PRICE', 'SMA'] },
-        smaPeriod: { type: Number, enum: [...SMA_PERIODS] },
+        smaPeriod: { type: Number },
         lastSide: { type: String, enum: ['ABOVE', 'BELOW'] },
         active: { type: Boolean, default: true },
         triggered: { type: Boolean, default: false },

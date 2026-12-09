@@ -1,6 +1,6 @@
 'use server';
 
-import { getDateRange, validateArticle, formatArticle, tradingViewExchangeForMic } from '@/lib/utils';
+import { tradingViewExchangeForMic } from '@/lib/utils';
 import { POPULAR_STOCKS } from '@/lib/constants';
 import { cache } from 'react';
 import { QUOTE_TTL_SECONDS } from '@/lib/market-data';
@@ -8,7 +8,6 @@ import { hasFinnhubCompanyData, hasFinnhubQuotes } from '@/lib/markets';
 import { getSession } from '@/lib/better-auth/auth';
 import { getTiingoQuotes } from '@/lib/market/tiingo';
 import { markFailure, markSuccess } from '@/lib/market/provider-health';
-import { getTranslations } from 'next-intl/server';
 
 const FINNHUB_BASE_URL = 'https://finnhub.io/api/v1';
 // Key pool: each free key has its own 60 req/min, so N keys = N x the quota. Rotated per request.
@@ -316,86 +315,6 @@ export async function getWatchlistData(symbols: string[]) {
     });
 
     return await Promise.all(promises);
-}
-
-
-export async function getNews(symbols?: string[]): Promise<MarketNewsArticle[]> {
-    try {
-        const range = getDateRange(5);
-        if (FINNHUB_KEYS.length === 0) {
-            throw new Error('FINNHUB API key is not configured');
-        }
-        const cleanSymbols = (symbols || [])
-            .map((s) => s?.trim().toUpperCase())
-            .filter((s): s is string => Boolean(s) && hasFinnhubCompanyData(s));
-
-        const maxArticles = 6;
-        // Labels for articles without a source; English if there is no locale to read (e.g. a background job)
-        const t = await getTranslations('NewsSources').catch(() => null);
-        const companySource = t?.('companyNews');
-        const marketSource = t?.('marketNews');
-
-        // If we have symbols, try to fetch company news per symbol and round-robin select
-        if (cleanSymbols.length > 0) {
-            const perSymbolArticles: Record<string, RawNewsArticle[]> = {};
-
-            await Promise.all(
-                cleanSymbols.map(async (sym) => {
-                    try {
-                        const url = `${FINNHUB_BASE_URL}/company-news?symbol=${encodeURIComponent(sym)}&from=${range.from}&to=${range.to}`;
-                        const articles = await fetchJSON<RawNewsArticle[]>(url, 300);
-                        perSymbolArticles[sym] = (articles || []).filter(validateArticle);
-                    } catch (e) {
-                        console.error('Error fetching company news for', sym, e);
-                        perSymbolArticles[sym] = [];
-                    }
-                })
-            );
-
-            const collected: MarketNewsArticle[] = [];
-            // Round-robin up to 6 picks
-            for (let round = 0; round < maxArticles; round++) {
-                for (let i = 0; i < cleanSymbols.length; i++) {
-                    const sym = cleanSymbols[i];
-                    const list = perSymbolArticles[sym] || [];
-                    if (list.length === 0) continue;
-                    const article = list.shift();
-                    if (!article || !validateArticle(article)) continue;
-                    collected.push(formatArticle(article, true, sym, round, companySource));
-                    if (collected.length >= maxArticles) break;
-                }
-                if (collected.length >= maxArticles) break;
-            }
-
-            if (collected.length > 0) {
-                // Sort by datetime desc
-                collected.sort((a, b) => (b.datetime || 0) - (a.datetime || 0));
-                return collected.slice(0, maxArticles);
-            }
-            // If none collected, fall through to general news
-        }
-
-        // General market news fallback or when no symbols provided
-        const generalUrl = `${FINNHUB_BASE_URL}/news?category=general`;
-        const general = await fetchJSON<RawNewsArticle[]>(generalUrl, 300);
-
-        const seen = new Set<string>();
-        const unique: RawNewsArticle[] = [];
-        for (const art of general || []) {
-            if (!validateArticle(art)) continue;
-            const key = `${art.id}-${art.url}-${art.headline}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            unique.push(art);
-            if (unique.length >= 20) break; // cap early before final slicing
-        }
-
-        const formatted = unique.slice(0, maxArticles).map((a, idx) => formatArticle(a, false, undefined, idx, marketSource));
-        return formatted;
-    } catch (err) {
-        console.error('getNews error:', err);
-        throw new Error('Failed to fetch news');
-    }
 }
 
 export const searchStocks = cache(async (query?: string): Promise<StockWithWatchlistStatus[]> => {

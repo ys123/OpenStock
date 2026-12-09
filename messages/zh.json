@@ -133,7 +133,8 @@
     "secEmailTitle": "SEC 联系邮箱",
     "fundingTitle": "定投设置",
     "dataSourcesTitle": "数据源状态",
-    "dataSourcesSub": "价格数据从哪里来、最近一次响应和存储的日线"
+    "dataSourcesSub": "价格数据从哪里来、最近一次响应和存储的日线",
+    "chartCredit": "图表绘制使用"
   },
   "LedgerPage": {
     "metaTitle": "账本",

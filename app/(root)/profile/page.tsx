@@ -22,6 +22,7 @@ export default async function ProfilePage() {
     const session = await getSession();
     if (!session?.user) redirect('/sign-in');
     const { user } = session;
+    const t = await getTranslations('ProfilePage');
 
     const [accounts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail, funding, ibkr, withholding, focusHidesMarket] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
@@ -56,6 +57,13 @@ export default async function ProfilePage() {
                 name: user.name, linked: [...linked], policy, funding, withholding, ledger: ledgerSummary, ibkr,
                 apiKeys: apiKeyStatus, marketData: marketDataStatus, focusMode, focusHidesMarket, secEmail,
             }} />
+
+            {/* The chart library's licence (Apache-2.0, see THIRD_PARTY_NOTICES): its NOTICE and a link to
+                tradingview.com on a page every user can open, in place of the logo on each chart */}
+            <p className="px-1 pb-2 text-[11.5px] text-faint" data-chart-credit>
+                {t('chartCredit')} <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" className="underline">TradingView Lightweight Charts™</a>
+                {' · '}Copyright (с) 2025 TradingView, Inc.
+            </p>
         </>
     );
 }

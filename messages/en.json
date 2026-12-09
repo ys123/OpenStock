@@ -133,7 +133,8 @@
     "secEmailTitle": "SEC contact email",
     "fundingTitle": "Buying settings",
     "dataSourcesTitle": "Data sources",
-    "dataSourcesSub": "Where price data comes from, when each source last answered, and the stored daily bars"
+    "dataSourcesSub": "Where price data comes from, when each source last answered, and the stored daily bars",
+    "chartCredit": "Charts are drawn with"
   },
   "LedgerPage": {
     "metaTitle": "Ledger",

@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { connectToDatabase } from '@/database/mongoose';
 import { cashFlowModel, fillModel } from '@/database/models/ledger.model';
 import { marketDailyBarModel } from '@/database/models/market-daily-bar.model';
@@ -116,7 +117,9 @@ async function basketReturns(userId: string, basket: readonly EtfTarget[], from:
     return out;
 }
 
-export async function readAnnualEntries(userId: string): Promise<AnnualEntry[]> {
+/** Every fill and cash flow of the user. Wrapped in React's cache: /performance reads it for both the cycle and the
+ *  yearly review in one request. */
+export const readAnnualEntries = cache(async (userId: string): Promise<AnnualEntry[]> => {
     const db = await connectToDatabase();
     const [fills, flows] = await Promise.all([
         fillModel(db).find({ userId }, { account: 1, symbol: 1, effectiveDate: 1, qty: 1, amountCents: 1, note: 1 }).lean(),
@@ -126,7 +129,7 @@ export async function readAnnualEntries(userId: string): Promise<AnnualEntry[]> 
         ...fills.map((f) => ({ account: f.account as LedgerAccount, kind: 'fill' as const, date: f.effectiveDate, amountCents: f.amountCents, symbol: f.symbol.toUpperCase(), qty: f.qty, note: f.note })),
         ...flows.map((c) => ({ account: c.account as LedgerAccount, kind: 'cash_flow' as const, date: c.effectiveDate, amountCents: c.amountCents, symbol: (c.symbol ?? '').toUpperCase(), type: c.type, action: c.action })),
     ];
-}
+});
 
 /** Close on or before a date, from bars sorted oldest first. */
 export function closeLookup(bars: Readonly<Record<string, readonly CycleBar[]>>): CloseLookup {

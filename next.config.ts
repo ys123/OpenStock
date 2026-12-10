@@ -3,15 +3,17 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
-// Security headers on every response (R35). Everything the browser loads comes from this origin: fonts are self-hosted
-// by next/font, charts draw on canvas, live prices arrive over /api/quotes/stream. Next.js and next-themes put inline
+// Security headers on every response (R35). Everything the browser loads comes from this origin (fonts are self-hosted
+// by next/font, charts draw on canvas, live prices arrive over /api/quotes/stream), except the company logos Finnhub's
+// profile2 returns: plain <img> tags on the watchlist and stock header pointing at FINNHUB_LOGO_HOST. Next.js and next-themes put inline
 // scripts and styles in the page, hence 'unsafe-inline'; the dev server also needs 'unsafe-eval' for fast refresh.
 const isDev = process.env.NODE_ENV === 'development';
+export const FINNHUB_LOGO_HOST = 'https://static2.finnhub.io';
 export const CONTENT_SECURITY_POLICY = [
     "default-src 'self'",
     `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
+    `img-src 'self' data: ${FINNHUB_LOGO_HOST}`,
     "font-src 'self' data:",
     `connect-src 'self'${isDev ? ' ws:' : ''}`,
     "frame-ancestors 'none'",

@@ -113,6 +113,13 @@ describe('cycle review (R36)', () => {
         expect(r.feesCents).toBe(100);
     });
 
+    it('an IBKR buy off the Schwab buy dates is not an off-plan buy (R10)', () => {
+        const c = cycleBounds(2026, 12, DEFAULT_SCHEDULE);
+        const bars: CycleBar[] = [{ date: c.d1, open: 50, close: 50, splitFactor: 1 }];
+        const fill = { account: 'ibkr' as const, symbol: 'QQQI', date: '2026-12-10', qty: 2, amountCents: -10_000, feesCents: 0 };
+        expect(reviewOneCycle(c, 'ibkr', 'QQQI', [fill], bars, DEFAULT_SCHEDULE, '2027-02-01').offPlan).toBe(0);
+    });
+
     it('B116: the running cycle says so and gives no verdict (fixed clock)', () => {
         const c = cycleBounds(2026, 12, DEFAULT_SCHEDULE);
         const r = reviewOneCycle(c, 'schwab', 'QQQI', [{ account: 'schwab', symbol: 'QQQI', date: '2026-12-09', qty: 4, amountCents: -20_000, feesCents: 0 }], [], DEFAULT_SCHEDULE, '2026-12-10');

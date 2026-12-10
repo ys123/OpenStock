@@ -9,6 +9,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: "node",
+    // download mongod once, before workers race for it
+    globalSetup: ["__tests__/helpers/mongod-binary.setup.ts"],
     coverage: {
       provider: "v8",
       reporter: ["text-summary", "text", "json-summary"],

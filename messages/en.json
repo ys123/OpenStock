@@ -378,7 +378,12 @@
     "boundaryLocked": "The market has opened: the boundary week's choice can no longer change",
     "calMerged": "{date}: merged into {d1}, no order this day",
     "calMergedFrom": "(includes {last}, merged)",
-    "notesTitle": "Notes"
+    "notesTitle": "Notes",
+    "noCopy": "Cash short: no copy buttons",
+    "importStale": "The ledger is more than 35 days old ({days} days since the last import). Import the Schwab CSV first, then the limit and quantity show.",
+    "importStaleLink": "Import on /ledger",
+    "importNever": "No Schwab CSV imported yet: cash and fills can't be checked; the amount is the one typed above.",
+    "cashShort": "Frozen {reserved} is more than the account cash {cash}"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

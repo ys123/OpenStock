@@ -36,16 +36,18 @@ export default function DecisionChart({ data, stockLimit, rates }: { data: Chart
     useEffect(() => { setCardLimits(limitsFor(readCardLimits(), data.symbol, nowInNewYork().date)); }, [data.symbol]);
     const limits = useMemo(() => (stockLimit !== null ? [stockLimit] : cardLimits), [stockLimit, cardLimits]);
     const w = Math.round(data.withholding * 100);
+    // R47: ex-dates the ledger paid on use what was actually kept; the legend says how many
+    const postLabel = data.keptCount > 0 ? t('trPostLedger', { n: data.keptCount, w }) : t('trPost', { w });
 
     const spec = useMemo(() => decisionSpec(data, {
         range, basis, limits,
         labels: {
-            trPost: t('trPost', { w }), trPre: t('trPre'), price: t('price'), avgCost: t('avgCost'),
+            trPost: postLabel, trPre: t('trPre'), price: t('price'), avgCost: t('avgCost'),
             limit: (i, n) => (n > 1 ? t('limitLeg', { leg: i }) : t('limit')),
             buy: (n) => t('buys', { n }), dividend: t('dividend'), split: (r) => t('split', { ratio: r }),
             event: (type) => t(`events.${type as 'lockup_expiry'}`), earnings: t('earnings'),
         },
-    }), [data, range, basis, limits, t, w]);
+    }), [data, range, basis, limits, t, postLabel]);
 
     // Hovering a week with buys lists them: date, shares, price, account
     const details = useMemo(() => {
@@ -84,7 +86,7 @@ export default function DecisionChart({ data, stockLimit, rates }: { data: Chart
                 </div>
             </div>
             <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-faint" aria-label={t('legend')}>
-                <li><span className="me-1 inline-block h-0.5 w-4 align-middle" style={{ background: basis === 'post' ? '#5fd3be' : '#8fb4e8' }} />{basis === 'post' ? t('trPost', { w }) : t('trPre')}</li>
+                <li><span className="me-1 inline-block h-0.5 w-4 align-middle" style={{ background: basis === 'post' ? '#5fd3be' : '#8fb4e8' }} />{basis === 'post' ? postLabel : t('trPre')}</li>
                 <li><span className="me-1 inline-block h-px w-4 align-middle" style={{ background: '#d8d4ca' }} />{t('price')}</li>
                 {data.avgCost && <li>{t('avgCostAt', { price: data.avgCost.toFixed(2) })}</li>}
                 {limits.length > 0 && <li data-limit>{t('limitAt', { prices: limits.map((l) => `$${l.toFixed(2)}`).join(' / ') })}</li>}
@@ -96,7 +98,7 @@ export default function DecisionChart({ data, stockLimit, rates }: { data: Chart
                 {spec.band && <p data-band>{spec.band.estimated ? t('bandEstimated') : t('band')}</p>}
                 {rateLine && <p>{rateLine}</p>}
                 {since && (
-                    <p className="num" data-held>{t('heldSince', { date: since.from, price: pct(since.price), tr: pct(since.trPost), w, dist: usd(data.distributionsNetCents) })}</p>
+                    <p className="num" data-held>{t('heldSince', { date: since.from, price: pct(since.price), tr: pct(since.trPost), basis: data.keptCount > 0 ? t('basisLedger', { n: data.keptCount, w }) : t('basisAssumed', { w }), dist: usd(data.distributionsNetCents) })}</p>
                 )}
                 {data.withholdingCheck && (
                     <p className="text-warn" data-withholding-check>

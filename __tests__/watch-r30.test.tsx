@@ -51,7 +51,7 @@ const monthly = (i: number) => i > 0 && days[i - 1].slice(0, 7) !== days[i].slic
 const qqqiBars: SeriesBar[] = days.map((d, i) => ({ date: d, open: 50, high: 51, low: 49, close: 50 + 3 * Math.sin(i / 40), divCash: monthly(i) ? 0.6 : 0, splitFactor: 1 }));
 const qqqBars: SeriesBar[] = days.slice(200).map((d, i) => ({ date: d, open: 300, high: 301, low: 299, close: 300 * (1 + i / 1500) + 10 * Math.sin(i / 25), divCash: monthly(i + 200) && ['03', '06', '09', '12'].includes(d.slice(5, 7)) ? 0.5 : 0, splitFactor: 1 }));
 const watch = (symbol: string, bars: SeriesBar[]): WatchData => ({
-    symbol, isFund: true, points: buildSeries(bars, 0.3), withholding: 0.3,
+    symbol, isFund: true, points: buildSeries(bars, 0.3), withholding: 0.3, keptCount: 0,
     dividends: bars.filter((b) => b.divCash > 0).map((b) => ({ date: b.date, amount: b.divCash })), splits: [], events: [], earnings: [],
     source: 'tiingo', lastDate: bars.at(-1)!.date, fetchedAt: '2026-12-09T00:00:00Z', stale: false,
 });

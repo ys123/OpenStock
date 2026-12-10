@@ -918,7 +918,11 @@
     "yearSells": "卖出和理由",
     "sinceOpen": "开户以来",
     "ytd": "今年至今（已年化）",
-    "yearHow": "每个完整年份：年初市值（上一年最后一个交易日收盘估值，开户当年没有）为负，年内入金和取出，年末市值为正。市值 = 持仓 × 收盘价 + 账本现金。"
+    "yearHow": "每个完整年份：年初市值（上一年最后一个交易日收盘估值，开户当年没有）为负，年内入金和取出，年末市值为正。市值 = 持仓 × 收盘价 + 账本现金。",
+    "yearDistGross": "分配总额",
+    "yearWithheld": "实际预扣",
+    "yearWithheldRate": "实际预扣率",
+    "year1042": "年度数字以券商的 1042-S 为准，收到后核对一次。实际预扣含同代码的年底 NRA Tax Adj 调整（正数是退回）。"
   },
   "FocusMode": {
     "label": "专注模式",
@@ -1255,8 +1259,8 @@
     },
     "band": "阴影：过去一年波动下 90% 的 4 周范围，不是预测。",
     "bandEstimated": "阴影：过去一年波动下 90% 的 4 周范围（历史不足一年，按 QQQ 的波动率换算，估计），不是预测。",
-    "heldSince": "持有以来（{date} 起）：价格 {price} · 税后总回报 {tr}（{w}% 预扣）· 已到账分配 {dist}（税后，来自账本）",
-    "withholdingCheck": "账本里 {symbol} 最近 12 个月实际预扣约 {actual}%，设置是 {setting}%。",
+    "heldSince": "持有以来（{date} 起）：价格 {price} · 税后总回报 {tr}（{basis}）· 已到账分配 {dist}（税后，来自账本）",
+    "withholdingCheck": "账本里 {symbol} 最近 12 个月实际预扣约 {actual}%，设置是 {setting}%。设置只用于没有账本数据的区间。",
     "withholdingLink": "去个人资料核对",
     "source": "Tiingo 日线 · 截至 {date} 收盘",
     "sourceStale": "Tiingo 日线 · 截至 {date} 收盘（落后于最近一个交易日）",
@@ -1301,7 +1305,10 @@
       "unavailable": "暂时取不到盘中数据（需要 Tiingo key；Starter 每小时额度用完时也会这样）。",
       "starterNote": "Tiingo Starter：盘中 5 分钟线最多每 15 分钟重新取一次，最新价来自实时数据流。",
       "session": "{date} 常规时段 09:30–16:00（美东）"
-    }
+    },
+    "trPostLedger": "税后总回报：持有期间 {n} 笔按账本实际到账，其余按预扣率 {w}% 假设",
+    "basisAssumed": "{w}% 预扣",
+    "basisLedger": "{n} 笔按账本实际到账，其余按 {w}% 预扣"
   },
   "Market": {
     "metaTitle": "看盘",

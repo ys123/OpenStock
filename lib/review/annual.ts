@@ -38,6 +38,10 @@ export type AnnualRow = {
     depositsCents: number;              // net money in during the year (both accounts)
     endValueCents: number | null;       // both accounts at the year's last session (or the valuation date)
     distributionsNetCents: number;      // distributions after withholding
+    // R47: what the ledger shows was paid and withheld in the year, year-end adjustments included
+    distributionsGrossCents: number;
+    withheldCents: number;              // positive = withheld (a refund lowers it)
+    withheldRate: number | null;        // withheld ÷ gross
     sells: { date: string; symbol: string; qty: number; reason: string }[];
 };
 
@@ -127,12 +131,22 @@ export function annualReview(input: {
             year: y, ytd, xirr: xirrBy,
             depositsCents: inYear.filter(isDeposit).reduce((s, e) => s + e.amountCents, 0),
             endValueCents: valueAt(entries, to, input.close),
-            distributionsNetCents: inYear
-                .filter((e) => e.kind === 'cash_flow' && (e.type === 'distribution' || (!!e.symbol && isWithholding(e.action ?? ''))))
-                .reduce((s, e) => s + e.amountCents, 0),
+            ...distributionsOf(inYear),
             sells: inYear.filter((e) => e.kind === 'fill' && (e.qty ?? 0) < 0)
                 .map((e) => ({ date: e.date, symbol: e.symbol ?? '', qty: -(e.qty ?? 0), reason: e.note ?? '' })),
         });
     }
     return { valuationDate, sinceOpen, years };
+}
+
+/** A year's distributions: paid, withheld (same-day and adjustments, by the same rule as R27's check) and net. */
+function distributionsOf(inYear: readonly AnnualEntry[]) {
+    let gross = 0;
+    let withheld = 0;
+    for (const e of inYear) {
+        if (e.kind !== 'cash_flow') continue;
+        if (e.type === 'distribution') gross += e.amountCents;
+        else if (e.symbol && isWithholding(e.action ?? '')) withheld -= e.amountCents;
+    }
+    return { distributionsNetCents: gross - withheld, distributionsGrossCents: gross, withheldCents: withheld, withheldRate: gross > 0 ? withheld / gross : null };
 }

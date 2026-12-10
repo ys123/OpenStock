@@ -83,7 +83,7 @@ function sessions(from: string, n: number): string[] {
 const days = sessions('2022-12-01', 1000);
 const bars: SeriesBar[] = days.map((d, i) => ({ date: d, open: 80, high: 81, low: 79, close: 80 + Math.cos(i / 30), divCash: i > 0 && days[i - 1].slice(0, 7) !== d.slice(0, 7) && d.slice(5, 7) === '03' ? 0.7 : 0, splitFactor: 1 }));
 const data: WatchData = {
-    symbol: 'SCHD', isFund: true, points: buildSeries(bars, 0.3), withholding: 0.3,
+    symbol: 'SCHD', isFund: true, points: buildSeries(bars, 0.3), withholding: 0.3, keptCount: 0,
     dividends: bars.filter((b) => b.divCash > 0).map((b) => ({ date: b.date, amount: b.divCash })), splits: [], events: [], earnings: [],
     source: 'tiingo', lastDate: days.at(-1)!, fetchedAt: '2026-12-09T00:00:00Z', stale: false,
 };

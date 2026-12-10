@@ -79,11 +79,14 @@ describe('default view (B81)', () => {
     });
     it('renders the legend, the range note, since-held and the source line', () => {
         const data: ChartData = {
-            symbol: 'QQQI', isFund: true, ...input, events: [{ date: days[400], type: 'index_add', quote: 'q', url: 'https://www.sec.gov/x' }], heldQty: 27, distributionsNetCents: 4200, withholdingCheck: { actual: 0.15, payments: 6 },
+            symbol: 'QQQI', isFund: true, ...input, events: [{ date: days[400], type: 'index_add', quote: 'q', url: 'https://www.sec.gov/x' }], keptCount: 11, heldQty: 27, distributionsNetCents: 4200, withholdingCheck: { actual: 0.15, payments: 6 },
             source: 'tiingo', lastDate: days.at(-1)!, fetchedAt: '2026-12-08T22:00:00Z', stale: false,
         };
         const html = render(<DecisionChart data={data} stockLimit={null} rates={null} />);
-        expect(html).toContain('税后总回报（分配按 30% 预扣后再投资）');
+        // B155: with ledger payments the legend says how many were taken as actually received
+        expect(html).toContain('税后总回报：持有期间 11 笔按账本实际到账，其余按预扣率 30% 假设');
+        expect(html).toContain('（11 笔按账本实际到账，其余按 30% 预扣）');
+        expect(render(<DecisionChart data={{ ...data, keptCount: 0 }} stockLimit={null} rates={null} />)).toContain('税后总回报（分配按 30% 预扣后再投资）');
         expect(html).toContain('平均成本 $50.00');
         expect(html).toContain('data-band');
         expect(html).toContain('不是预测');

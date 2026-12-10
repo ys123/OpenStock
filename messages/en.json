@@ -918,7 +918,11 @@
     "yearSells": "Sells and reasons",
     "sinceOpen": "Since opening",
     "ytd": "Year to date (annualised)",
-    "yearHow": "Each full year: the value at the previous year’s last session (none in the opening year) is negative, money in and out during the year, the year-end value positive. Value = shares × close + ledger cash."
+    "yearHow": "Each full year: the value at the previous year’s last session (none in the opening year) is negative, money in and out during the year, the year-end value positive. Value = shares × close + ledger cash.",
+    "yearDistGross": "Distributions",
+    "yearWithheld": "Withheld",
+    "yearWithheldRate": "Withheld %",
+    "year1042": "The broker's 1042-S is the final word on the year's numbers: check once it arrives. Withheld includes the symbol's year-end NRA Tax Adj (a positive one is a refund)."
   },
   "FocusMode": {
     "label": "Focus mode",
@@ -1255,8 +1259,8 @@
     },
     "band": "Shaded: the 90% four-week range of last year's volatility, not a forecast.",
     "bandEstimated": "Shaded: the 90% four-week range of last year's volatility (under a year of history, scaled from QQQ: an estimate), not a forecast.",
-    "heldSince": "Since held ({date}): price {price} · after-tax total return {tr} ({w}% withholding) · distributions received {dist} (after tax, from the ledger)",
-    "withholdingCheck": "In the ledger, {symbol}'s last 12 months had about {actual}% withheld; the setting is {setting}%.",
+    "heldSince": "Since held ({date}): price {price} · after-tax total return {tr} ({basis}) · distributions received {dist} (after tax, from the ledger)",
+    "withholdingCheck": "In the ledger, {symbol}'s last 12 months had about {actual}% withheld; the setting is {setting}%. The setting only applies where the ledger has no data.",
     "withholdingLink": "Check in Profile",
     "source": "Tiingo daily · through the {date} close",
     "sourceStale": "Tiingo daily · through the {date} close (behind the last session)",
@@ -1301,7 +1305,10 @@
       "unavailable": "No intraday data right now (needs a Tiingo key; also when the Starter hourly allowance is used up).",
       "starterNote": "Tiingo Starter: the 5-minute bars are fetched again at most every 15 minutes; the latest price comes from the live stream.",
       "session": "{date} regular hours 09:30–16:00 (New York)"
-    }
+    },
+    "trPostLedger": "After-tax total return: {n} payments as actually received per the ledger, the rest assuming {w}% withholding",
+    "basisAssumed": "{w}% withholding",
+    "basisLedger": "{n} payments as received per the ledger, the rest at {w}% withholding"
   },
   "Market": {
     "metaTitle": "Watch",

@@ -6,17 +6,13 @@ import { requireUserIdForRead } from '@/lib/better-auth/auth';
 import { getBaseRates } from '@/lib/market/base-rates';
 import { REFERENCE_SYMBOL } from '@/lib/base-rates';
 import { addDays, nowInNewYork } from '@/lib/nyse-calendar';
-import { planBuyDates } from '@/lib/plan-dates';
 import { readPlanSchedule } from '@/lib/plan-schedule';
-import { policyAt, settingsInForce } from '@/lib/policy';
-import { readPolicyVersions } from '@/lib/policy-store';
-import { cycleTotals, ladderReview, reviewCycles, type CycleBar, type CycleFill, type CycleRow, type CycleTotals, type LadderReview } from '@/lib/review/cycle';
+import { cycleTotals, reviewCycles, type CycleBar, type CycleFill, type CycleRow, type CycleTotals } from '@/lib/review/cycle';
 import type { LedgerAccount } from '@/lib/ledger/types';
 
 export type CycleReview = {
     rows: CycleRow[];
     totals: CycleTotals;
-    ladder: LadderReview | null;
     /** "about 80% of buys fall below their price within a month": the symbol's own base rate, else QQQ's */
     touch21: { symbol: string; rate: number } | null;
 };
@@ -42,7 +38,7 @@ export async function readReviewFills(userId: string): Promise<CycleFill[]> {
 /** /performance → "Each cycle" (R36). */
 export async function getCycleReview(): Promise<CycleReview> {
     const userId = await requireUserIdForRead();
-    const [fills, schedule, versions] = await Promise.all([readReviewFills(userId), readPlanSchedule(userId), readPolicyVersions(userId).catch(() => [])]);
+    const [fills, schedule] = await Promise.all([readReviewFills(userId), readPlanSchedule(userId)]);
     const today = nowInNewYork().date;
     const buys = fills.filter((f) => f.qty > 0);
     const symbols = [...new Set(buys.map((f) => f.symbol))];
@@ -51,16 +47,10 @@ export async function getCycleReview(): Promise<CycleReview> {
     const bars = await readStoredBars(symbols, addDays(from, -40));
     const rows = reviewCycles(fills, bars, schedule, today);
 
-    // Ladder weeks: past buy dates whose policy (at that day's New York open) said 'ladder'
-    const weeks = planBuyDates(today, schedule)
-        .filter((d) => d < today && settingsInForce(policyAt(versions, new Date(`${d}T14:30:00Z`)).current).orderType === 'ladder')
-        .flatMap((d) => symbols.map((symbol) => ({ date: d, symbol })));
-    const ladder = weeks.length ? ladderReview(weeks, fills, bars) : null;
-
     let touch21: CycleReview['touch21'] = null;
     for (const s of [...new Set([...(rows[0] ? [rows[0].symbol] : []), REFERENCE_SYMBOL])]) {
         const r = await getBaseRates(s).catch(() => null);
         if (r?.touch21 != null) { touch21 = { symbol: s, rate: r.touch21 }; break; }
     }
-    return { rows, totals: cycleTotals(rows), ladder: ladder && ladder.weeks.length ? ladder : null, touch21 };
+    return { rows, totals: cycleTotals(rows), touch21 };
 }

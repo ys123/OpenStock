@@ -898,8 +898,6 @@
     "cycleIncomplete": "日线不全",
     "cycleBelowNote": "样本里约 {rate}% 的买入在之后一个月内会跌破买入价（{symbol}），跌破不等于买错。",
     "cycleHow": "择时差 = (A − B) × 股数，正数 = 比每天平均买贵了；分周 vs 一次 = (d1 开盘价 − A) × 股数，正数 = 分周买省了。价格按拆股调整，不做分红调整。",
-    "ladderTooFew": "保底阶梯：已有 {weeks} 周，累计不足 {min} 周，样本不足。",
-    "ladderResult": "保底阶梯：{weeks} 周，阶梯均价比当周第一天开盘价平均 {diff}。",
     "accounts": {
       "schwab": "嘉信",
       "ibkr": "IBKR"

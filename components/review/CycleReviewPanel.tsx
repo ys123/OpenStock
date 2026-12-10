@@ -1,6 +1,5 @@
 import { getTranslations } from 'next-intl/server';
 import Panel from '@/components/Panel';
-import { LADDER_MIN_WEEKS } from '@/lib/review/cycle';
 import type { CycleReview } from '@/lib/review/store';
 
 const usd = (x: number | null) => (x === null ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}$${Math.abs(x).toFixed(2)}`);
@@ -59,13 +58,6 @@ export default async function CycleReviewPanel({ review }: { review: CycleReview
                         </tbody>
                     </table>
                 </div>
-            )}
-            {review?.ladder && (
-                <p className="px-3.5 pt-2 text-[12px] text-faint" data-ladder-review>
-                    {review.ladder.enough && review.ladder.meanDiffPct !== null
-                        ? t('ladderResult', { weeks: review.ladder.weeks.length, diff: `${review.ladder.meanDiffPct > 0 ? '+' : ''}${(review.ladder.meanDiffPct * 100).toFixed(2)}%` })
-                        : t('ladderTooFew', { weeks: review.ladder.weeks.length, min: LADDER_MIN_WEEKS })}
-                </p>
             )}
             <p className="px-3.5 pb-3 pt-2 text-[12px] text-faint" data-below-note>
                 {t('cycleBelowNote', { rate: Math.round((review?.touch21?.rate ?? 0.8) * 100), symbol: review?.touch21?.symbol ?? 'QQQ' })}

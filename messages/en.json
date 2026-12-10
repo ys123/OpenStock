@@ -898,8 +898,6 @@
     "cycleIncomplete": "Daily bars incomplete",
     "cycleBelowNote": "In the sample about {rate}% of buys fall below their price within the following month ({symbol}); falling below is not a mistake.",
     "cycleHow": "Timing gap = (A − B) × shares, positive = paid more than buying every day; weekly vs once = (d1 open − A) × shares, positive = weekly buying saved money. Prices split-adjusted, not dividend-adjusted.",
-    "ladderTooFew": "Floor ladder: {weeks} weeks so far, fewer than {min}: too few to tell.",
-    "ladderResult": "Floor ladder: {weeks} weeks, ladder average vs the week’s first open: {diff} on average.",
     "accounts": {
       "schwab": "Schwab",
       "ibkr": "IBKR"

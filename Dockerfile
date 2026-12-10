@@ -1,38 +1,44 @@
-# Node 22 LTS (Node 20 reached end of life in April 2026)
-FROM node:22-alpine
+# Multi-stage build for the router (NanoPi R5S, arm64): the final image holds only the Next.js standalone server,
+# its static files and the two ops scripts, runs as the unprivileged `node` user, and has no dev dependencies.
 
-# Set working directory
+# --- deps: exactly what package-lock.json pins -----------------------------------------------------------------
+FROM node:22-alpine AS deps
 WORKDIR /app
-
-# Copy package.json and package-lock.json to leverage Docker cache
 COPY package*.json ./
-# Uncomment the next line if you use pnpm and have pnpm-lock.yaml
-# COPY pnpm-lock.yaml ./
+RUN npm ci --no-audit --no-fund
 
-# Install exactly what package-lock.json pins (choose npm or pnpm)
-RUN npm ci
-# If using pnpm, replace with:
-# RUN npm install -g pnpm && pnpm install
-
-# Copy all project files
+# --- build -------------------------------------------------------------------------------------------------------
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-
 # The build needs no secrets or database: pass every variable at runtime (FINNHUB_API_KEY, not NEXT_PUBLIC_*,
 # which Next.js freezes at build time and would record in the image layers).
 # The one setting the browser needs at build time, and not a secret: "cached" (hourly quotes, the default) or
 # "realtime" (every 15 seconds). docker compose passes it from .env.
 ARG NEXT_PUBLIC_OPENSTOCK_DATA_MODE=cached
 ENV NEXT_PUBLIC_OPENSTOCK_DATA_MODE=$NEXT_PUBLIC_OPENSTOCK_DATA_MODE
-
-# Build the Next.js application
+ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
-# Or if using pnpm:
-# RUN pnpm run build
 
-# Expose the port Next.js runs on
+# --- runner ------------------------------------------------------------------------------------------------------
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+# The standalone server (server.js + the node_modules it traced), then the files it serves as they are
+COPY --from=build --chown=node:node /app/.next/standalone ./
+COPY --from=build --chown=node:node /app/.next/static ./.next/static
+COPY --from=build --chown=node:node /app/public ./public
+# Ops scripts run with `docker exec openstock node scripts/<name>` (README). Plain .mjs, no build step: they import
+# only node: built-ins, lib/market/tiingo-check.mjs and packages the standalone server already traced (mongodb).
+COPY --from=build --chown=node:node /app/scripts/check-tiingo.mjs ./scripts/
+COPY --from=build --chown=node:node /app/lib/market/tiingo-check.mjs ./lib/market/tiingo-check.mjs
+USER node
 EXPOSE 3000
-
-# Start the Next.js production server
-CMD ["npm", "start"]
-# Or if using pnpm:
-# CMD ["pnpm", "start"]
+# /api/health answers 200 without touching the database, so a slow MongoDB start doesn't mark the app unhealthy
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+    CMD wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1
+CMD ["node", "server.js"]

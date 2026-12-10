@@ -156,29 +156,3 @@ export function cycleTotals(rows: readonly CycleRow[]): CycleTotals {
         meanSplitVsLumpUsd: done.length ? splitVsLumpUsd / done.length : null,
     };
 }
-
-// --- Floor ladder (§3.7, §10): each ladder week's average price vs that week's first open ------------------------
-
-export const LADDER_MIN_WEEKS = 26;
-
-export type LadderWeek = { start: string; symbol: string; avg: number; firstOpen: number; diffPct: number };
-export type LadderReview = { weeks: LadderWeek[]; enough: boolean; meanDiffPct: number | null };
-
-/**
- * `weeks`: the buy dates whose week ran the ladder (the policy in force said so), one per Monday–Friday week. A week's
- * buys are the fills from its buy date to the Friday. diffPct > 0: the ladder paid more than that day's open.
- */
-export function ladderReview(weeks: readonly { date: string; symbol: string }[], fills: readonly CycleFill[], barsBySymbol: Readonly<Record<string, readonly CycleBar[]>>): LadderReview {
-    const out: LadderWeek[] = [];
-    for (const w of weeks) {
-        const friday = addDays(w.date, (5 - new Date(`${w.date}T12:00:00Z`).getUTCDay() + 7) % 7);
-        const inWeek = fills.filter((f) => f.qty > 0 && f.symbol.toUpperCase() === w.symbol && f.date >= w.date && f.date <= friday);
-        const qty = inWeek.reduce((s, f) => s + f.qty, 0);
-        const bar = (barsBySymbol[w.symbol] ?? []).find((b) => b.date === w.date);
-        if (!qty || !bar) continue;
-        const avg = inWeek.reduce((s, f) => s + grossCents(f), 0) / 100 / qty;
-        out.push({ start: w.date, symbol: w.symbol, avg, firstOpen: bar.open, diffPct: avg / bar.open - 1 });
-    }
-    const enough = out.length >= LADDER_MIN_WEEKS;
-    return { weeks: out, enough, meanDiffPct: enough ? out.reduce((s, w) => s + w.diffPct, 0) / out.length : null };
-}

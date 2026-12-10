@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cycleBounds, cycleOf, cycleTotals, ladderReview, reviewCycles, reviewOneCycle, type CycleBar, type CycleFill } from '@/lib/review/cycle';
+import { cycleBounds, cycleOf, cycleTotals, reviewCycles, reviewOneCycle, type CycleBar, type CycleFill } from '@/lib/review/cycle';
 import { DEFAULT_SCHEDULE, type PlanSchedule } from '@/lib/plan-dates';
 import { boundaryWeeks } from '@/lib/boundary';
 import { planBuyDates } from '@/lib/plan-dates';
@@ -140,14 +140,5 @@ describe('cycle review (R36)', () => {
         expect(adjusted.qty).toBe(2);
         expect(adjusted.avgB!).toBeCloseTo(plain.avgB!, 9);
         expect(adjusted.p1!).toBeCloseTo(plain.p1!, 9);
-    });
-
-    it('ladder weeks: under 26 weeks only says the sample is too small', () => {
-        const weeks = [{ date: '2026-03-09', symbol: 'QQQ' }];
-        const r = ladderReview(weeks, fills, { QQQ: bars });
-        expect(r.weeks).toHaveLength(1);
-        expect(r.weeks[0].firstOpen).toBe(OPEN['2026-03-09']);
-        expect(r.enough).toBe(false);
-        expect(r.meanDiffPct).toBeNull();
     });
 });

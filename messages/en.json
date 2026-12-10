@@ -921,7 +921,11 @@
     "yearReminders": "Reminders",
     "sinceOpen": "Since opening",
     "ytd": "Year to date (annualised)",
-    "yearHow": "Each full year: the value at the previous year’s last session (none in the opening year) is negative, money in and out during the year, the year-end value positive. Value = shares × close + ledger cash."
+    "yearHow": "Each full year: the value at the previous year’s last session (none in the opening year) is negative, money in and out during the year, the year-end value positive. Value = shares × close + ledger cash.",
+    "shadowValueDiff": "Real − shadow value",
+    "shadowXirrDiff": "XIRR gap (points)",
+    "shadowSame": "No stock bought yet: the shadow portfolio is the real one.",
+    "shadowHow": "Shadow portfolio: the same money, all in ETFs. Deposits and ETF buys as in reality; stock money buys the basket’s ETFs at that day’s close (by their market value then), a stock sell sells the same amount of ETFs; distributions at what the real account got per share. Positive = buying stocks earned more than ETFs would have."
   },
   "FocusMode": {
     "label": "Focus mode",

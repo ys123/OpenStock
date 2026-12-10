@@ -40,9 +40,18 @@ export type AnnualRow = {
     distributionsNetCents: number;      // distributions after withholding
     sells: { date: string; symbol: string; qty: number; reason: string }[];
     reminders: number;
+    /** R38: real minus shadow (the same money all in ETFs), both accounts together; absent without stock fills */
+    shadow?: { valueDiffCents: number | null; xirrDiff: number | null };
 };
 
-export type AnnualReview = { valuationDate: string; sinceOpen: Record<Scope, Period | null>; years: AnnualRow[] };
+export type AnnualReview = {
+    valuationDate: string;
+    sinceOpen: Record<Scope, Period | null>;
+    years: AnnualRow[];
+    /** R38: whether any fill is a stock (otherwise the shadow is the real portfolio and no columns are shown) */
+    hasStocks?: boolean;
+    sinceOpenShadow?: { valueDiffCents: number | null; xirrDiff: number | null };
+};
 
 /** The last NYSE session on or before `date`. */
 export function lastSessionOnOrBefore(date: string, closed: ReadonlySet<string> = new Set()): string {
@@ -99,6 +108,8 @@ export function annualReview(input: {
     today: string;              // New York date
     closed?: ReadonlySet<string>;
     reminderDates?: readonly string[];
+    /** R38: the shadow portfolio's value (cents) at the end of a date; given only when there are stock fills */
+    shadowValue?: (date: string) => number | null;
 }): AnnualReview {
     const closed = input.closed ?? new Set<string>();
     const valuationDate = lastSessionOnOrBefore(addDays(input.today, -1), closed);
@@ -110,6 +121,19 @@ export function annualReview(input: {
     }
     if (!entries.length) return { valuationDate, sinceOpen, years: [] };
 
+    // Real minus shadow over one period of both accounts together: the same deposits, the shadow's own start and end
+    const shadowDiff = (from: string | null, to: string, real: Period | null) => {
+        if (!input.shadowValue || !real) return undefined;
+        const start = from ? input.shadowValue(from) : null;
+        const end = input.shadowValue(to);
+        const sx = end === null || (from !== null && start === null) ? null : xirr(periodFlows(entries, from, to, start, end));
+        return {
+            valueDiffCents: real.endCents !== null && end !== null ? real.endCents - end : null,
+            xirrDiff: real.xirr !== null && sx !== null ? real.xirr - sx : null,
+        };
+    };
+    const sinceOpenShadow = shadowDiff(null, valuationDate, sinceOpen.all);
+
     const firstYear = Number(entries[0].date.slice(0, 4));
     const lastYear = Number(valuationDate.slice(0, 4));
     const years: AnnualRow[] = [];
@@ -118,12 +142,17 @@ export function annualReview(input: {
         const to = ytd ? valuationDate : lastSessionOnOrBefore(`${y}-12-31`, closed);
         const prevEnd = lastSessionOnOrBefore(`${y - 1}-12-31`, closed);
         const xirrBy = {} as Record<Scope, number | null>;
+        let allPeriod: Period | null = null;
+        let allFrom: string | null = null;
         for (const s of SCOPES) {
             const mine = entries.filter((e) => inScope(e, s));
             if (!mine.length || mine[0].date > to) { xirrBy[s] = null; continue; }
             const opened = Number(mine[0].date.slice(0, 4)) === y;
-            xirrBy[s] = period(mine, opened ? null : prevEnd, to, input.close).xirr;
+            const p = period(mine, opened ? null : prevEnd, to, input.close);
+            xirrBy[s] = p.xirr;
+            if (s === 'all') { allPeriod = p; allFrom = opened ? null : prevEnd; }
         }
+        const shadow = shadowDiff(allFrom, to, allPeriod);
         const inYear = entries.filter((e) => e.date.slice(0, 4) === String(y));
         years.push({
             year: y, ytd, xirr: xirrBy,
@@ -135,7 +164,8 @@ export function annualReview(input: {
             sells: inYear.filter((e) => e.kind === 'fill' && (e.qty ?? 0) < 0)
                 .map((e) => ({ date: e.date, symbol: e.symbol ?? '', qty: -(e.qty ?? 0), reason: e.note ?? '' })),
             reminders: (input.reminderDates ?? []).filter((d) => d.slice(0, 4) === String(y)).length,
+            ...(shadow ? { shadow } : {}),
         });
     }
-    return { valuationDate, sinceOpen, years };
+    return { valuationDate, sinceOpen, years, hasStocks: !!input.shadowValue, ...(sinceOpenShadow ? { sinceOpenShadow } : {}) };
 }

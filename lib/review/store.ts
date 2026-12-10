@@ -14,6 +14,9 @@ import { readPolicyVersions } from '@/lib/policy-store';
 import { cycleTotals, ladderReview, reviewCycles, type CycleBar, type CycleFill, type CycleRow, type CycleTotals, type LadderReview } from '@/lib/review/cycle';
 import type { LedgerAccount } from '@/lib/ledger/types';
 import { annualReview, type AnnualEntry, type AnnualReview, type CloseLookup } from '@/lib/review/annual';
+import { hasStockFills, shadowValueAt, type ShadowInput } from '@/lib/review/shadow-portfolio';
+import { readWithholding } from '@/lib/chart/store';
+import { basketOf } from '@/lib/policy';
 
 export type CycleReview = {
     rows: CycleRow[];
@@ -32,6 +35,16 @@ export async function readStoredBars(symbols: readonly string[], from: string): 
         .sort({ date: 1 }).lean();
     const out: Record<string, CycleBar[]> = {};
     for (const r of rows) (out[r.symbol] ??= []).push({ date: r.date, open: r.open, close: r.close, splitFactor: r.splitFactor });
+    return out;
+}
+
+/** Ex-dates and divCash from stored bars (R38: the shadow's ETFs the real ledger never paid on). */
+export async function readStoredDividends(symbols: readonly string[], from: string): Promise<Record<string, { date: string; perShare: number }[]>> {
+    if (!symbols.length) return {};
+    const db = await connectToDatabase();
+    const rows = await marketDailyBarModel(db).find({ symbol: { $in: [...symbols] }, date: { $gte: from }, divCash: { $gt: 0 } }, { _id: 0, symbol: 1, date: 1, divCash: 1 }).sort({ date: 1 }).lean();
+    const out: Record<string, { date: string; perShare: number }[]> = {};
+    for (const r of rows) (out[r.symbol] ??= []).push({ date: r.date, perShare: r.divCash });
     return out;
 }
 
@@ -100,16 +113,32 @@ export function closeLookup(bars: Readonly<Record<string, readonly CycleBar[]>>)
 export async function getAnnualReview(): Promise<AnnualReview> {
     const userId = await requireUserIdForRead();
     const db = await connectToDatabase();
-    const [entries, schedule, reminders] = await Promise.all([
+    const [entries, schedule, reminders, versions, withholding] = await Promise.all([
         readAnnualEntries(userId),
         readPlanSchedule(userId),
         behaviorEventModel(db).find({ userId, type: 'reminder' }, { date: 1, at: 1 }).lean(),
+        readPolicyVersions(userId).catch(() => []),
+        readWithholding(userId).catch(() => 0.3),
     ]);
     const first = entries.reduce((m, e) => (e.date < m ? e.date : m), '9999-12-31');
-    const symbols = [...new Set(entries.filter((e) => e.kind === 'fill' && e.symbol).map((e) => e.symbol!))];
+    // ETFs: every symbol any policy version's basket named, and everything bought at Schwab (ETF only, R7)
+    const etfs = new Set<string>([
+        ...versions.flatMap((v) => basketOf(v.settings)).map((s) => s.toUpperCase()),
+        ...entries.filter((e) => e.kind === 'fill' && e.account === 'schwab' && e.symbol).map((e) => e.symbol!),
+    ]);
+    const isEtf = (s: string) => etfs.has(s);
+    const basketAt = (date: string) => settingsInForce(policyAt(versions, new Date(`${date}T21:00:00Z`)).current).etfTargets;
+    const symbols = [...new Set([...entries.filter((e) => e.kind === 'fill' && e.symbol).map((e) => e.symbol!), ...etfs])];
     const bars = await readStoredBars(symbols, addDays(first, -10));
+    const close = closeLookup(bars);
+    let shadowValue: ((date: string) => number | null) | undefined;
+    if (hasStockFills(entries, isEtf)) {
+        const divs = await readStoredDividends([...etfs], addDays(first, -10));
+        const shadow: ShadowInput = { entries, isEtf, close, dividends: (s) => divs[s] ?? [], basketAt, withholding };
+        shadowValue = (date) => shadowValueAt(shadow, date);
+    }
     return annualReview({
-        entries, close: closeLookup(bars), today: nowInNewYork().date, closed: schedule.closed,
+        entries, close, today: nowInNewYork().date, closed: schedule.closed, shadowValue,
         reminderDates: reminders.map((r) => r.date ?? new Date(r.at).toISOString().slice(0, 10)),
     });
 }

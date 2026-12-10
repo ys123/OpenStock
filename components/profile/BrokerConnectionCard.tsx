@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Building2 } from 'lucide-react';
 import type { IbkrStatus } from '@/lib/actions/ibkr.actions';
 import IbkrConnectionForm from '@/components/ibkr/IbkrConnectionForm';
+import type { AuditRow } from '@/lib/audit';
 
 // The brokers only (R16): IBKR (R10) is pulled every day through the Flex Web Service, its row holds the token form,
 // the last pull and "Pull now" (setup steps folded). Schwab has no usable API: its row says how data gets in (CSV
@@ -10,7 +11,7 @@ import IbkrConnectionForm from '@/components/ibkr/IbkrConnectionForm';
 // daily bars are system status and live in DataSourcesCard, in the right column.
 export type LedgerSummary = { lastImportAt: string | null; reconciled: boolean | null };
 
-export default function BrokerConnectionCard({ ledger, ibkr }: { ledger: LedgerSummary; ibkr: IbkrStatus }) {
+export default function BrokerConnectionCard({ ledger, ibkr, audit = [] }: { ledger: LedgerSummary; ibkr: IbkrStatus; audit?: AuditRow[] }) {
     const t = useTranslations('BrokerConnectionCard');
     const locale = useLocale();
     const when = (iso: string) => new Date(iso).toLocaleString(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -39,6 +40,25 @@ export default function BrokerConnectionCard({ ledger, ibkr }: { ledger: LedgerS
                 </div>
                 {ledger.reconciled !== null && (
                     <span className={`pill ${ledger.reconciled ? 'is-up' : 'is-down'}`}>{ledger.reconciled ? t('reconciledOk') : t('reconciledBad')}</span>
+                )}
+            </li>
+            {/* R35: saving, replacing, removing and testing a token or key; never the secret itself */}
+            <li className="px-3.5 py-3" data-audit>
+                <p className="text-[12px] font-semibold">{t('auditTitle')}</p>
+                {audit.length === 0 ? (
+                    <p className="text-[12px] text-faint">{t('auditNone')}</p>
+                ) : (
+                    <ul className="mt-1 space-y-0.5 text-[12px] text-faint">
+                        {audit.map((a, i) => (
+                            <li key={`${a.at}-${i}`} className="flex flex-wrap gap-x-2">
+                                <span className="tabular-nums">{when(a.at)}</span>
+                                <span>{t(`auditTarget.${a.target}`)}</span>
+                                <span>{t(`auditOp.${a.op}`)}</span>
+                                <span className={a.result === 'ok' ? '' : 'text-down'}>{a.result === 'ok' ? t('auditOk') : a.result}</span>
+                                {a.last4 && <span className="tabular-nums">…{a.last4}</span>}
+                            </li>
+                        ))}
+                    </ul>
                 )}
             </li>
         </ul>

@@ -16,6 +16,7 @@ import type { MarketDataStatus } from '@/lib/market/data-status';
 import type { IbkrStatus } from '@/lib/actions/ibkr.actions';
 import type { PolicyState } from '@/lib/actions/policy.actions';
 import type { FundingState } from '@/lib/actions/funding.actions';
+import type { AuditRow } from '@/lib/audit';
 
 export type ProfileData = {
     name: string;
@@ -30,6 +31,8 @@ export type ProfileData = {
     focusMode: ComponentProps<typeof FocusModeCard>['initial'];
     focusHidesMarket: boolean;
     secEmail: ComponentProps<typeof SecEmailCard>['initial'];
+    /** Last five secret operations (R35) */
+    audit: AuditRow[];
 };
 
 // Profile's two independent columns (R11, R16), one under the other on narrow screens. Left: the plan and the brokers
@@ -50,7 +53,7 @@ export default function ProfileColumns({ data }: { data: ProfileData }) {
                     <WithholdingCard initial={data.withholding} />
                 </Panel>
                 <Panel id="broker-connection" title={t('brokerConnectionTitle')} sub={t('brokerConnectionSub')}>
-                    <BrokerConnectionCard ledger={data.ledger} ibkr={data.ibkr} />
+                    <BrokerConnectionCard ledger={data.ledger} ibkr={data.ibkr} audit={data.audit} />
                 </Panel>
                 <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')}>
                     <ApiKeysCard status={data.apiKeys} />

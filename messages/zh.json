@@ -134,7 +134,9 @@
     "fundingTitle": "定投设置",
     "dataSourcesTitle": "数据源状态",
     "dataSourcesSub": "价格数据从哪里来、最近一次响应和存储的日线",
-    "chartCredit": "图表绘制使用"
+    "chartCredit": "图表绘制使用",
+    "basedOn": "基于 OpenStock",
+    "sourceCode": "源代码"
   },
   "LedgerPage": {
     "metaTitle": "账本",
@@ -415,6 +417,21 @@
       "rateLimited": "429 请求过多",
       "network": "网络",
       "invalidKey": "key 无效"
+    },
+    "auditTitle": "最近操作（令牌和 API key）",
+    "auditNone": "还没有记录",
+    "auditOk": "成功",
+    "auditTarget": {
+      "ibkr": "IBKR 令牌",
+      "tiingo": "Tiingo key",
+      "alphavantage": "Alpha Vantage key"
+    },
+    "auditOp": {
+      "save": "保存",
+      "replace": "更换",
+      "update": "修改 Query ID / 到期日",
+      "delete": "删除",
+      "test": "测试"
     }
   },
   "ProfileForm": {

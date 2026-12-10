@@ -134,7 +134,9 @@
     "fundingTitle": "Buying settings",
     "dataSourcesTitle": "Data sources",
     "dataSourcesSub": "Where price data comes from, when each source last answered, and the stored daily bars",
-    "chartCredit": "Charts are drawn with"
+    "chartCredit": "Charts are drawn with",
+    "basedOn": "Based on OpenStock",
+    "sourceCode": "Source code"
   },
   "LedgerPage": {
     "metaTitle": "Ledger",
@@ -415,6 +417,21 @@
       "rateLimited": "429 too many requests",
       "network": "network",
       "invalidKey": "invalid key"
+    },
+    "auditTitle": "Recent operations (tokens and API keys)",
+    "auditNone": "Nothing recorded yet",
+    "auditOk": "OK",
+    "auditTarget": {
+      "ibkr": "IBKR token",
+      "tiingo": "Tiingo key",
+      "alphavantage": "Alpha Vantage key"
+    },
+    "auditOp": {
+      "save": "Saved",
+      "replace": "Replaced",
+      "update": "Changed Query ID / expiry",
+      "delete": "Removed",
+      "test": "Tested"
     }
   },
   "ProfileForm": {

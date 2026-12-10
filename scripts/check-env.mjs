@@ -140,6 +140,14 @@ if (finnhubKey) {
     state.missing.push({ key: finnhubKeyNames.join(' or '), description: 'Finnhub API key (free at finnhub.io)', severity: 'critical', hint: 'Get a free key at finnhub.io → Dashboard → API, then set FINNHUB_API_KEY (or several, comma-separated, in FINNHUB_API_KEYS)' });
 }
 
+// 1b'. A private instance should close sign-up once its owner's account exists (R35): a warning, not an error
+if (process.env.DISABLE_SIGNUP?.trim().toLowerCase() !== 'true') {
+    state.notices.push({
+        key: 'DISABLE_SIGNUP',
+        message: 'Not "true": anyone who can reach the app can create an account. Once your own account exists, set DISABLE_SIGNUP=true.',
+    });
+}
+
 // 1c. SECRETS_ENCRYPTION_KEY is optional, but when set it must be 32 bytes of base64
 const secretsKey = process.env.SECRETS_ENCRYPTION_KEY?.trim();
 if (!secretsKey) {

@@ -1,6 +1,7 @@
 import 'server-only';
 import { connectToDatabase } from '@/database/mongoose';
-import { fillModel } from '@/database/models/ledger.model';
+import { cashFlowModel, fillModel } from '@/database/models/ledger.model';
+import { behaviorEventModel } from '@/database/models/behavior-event.model';
 import { marketDailyBarModel } from '@/database/models/market-daily-bar.model';
 import { requireUserIdForRead } from '@/lib/better-auth/auth';
 import { getBaseRates } from '@/lib/market/base-rates';
@@ -12,6 +13,7 @@ import { policyAt, settingsInForce } from '@/lib/policy';
 import { readPolicyVersions } from '@/lib/policy-store';
 import { cycleTotals, ladderReview, reviewCycles, type CycleBar, type CycleFill, type CycleRow, type CycleTotals, type LadderReview } from '@/lib/review/cycle';
 import type { LedgerAccount } from '@/lib/ledger/types';
+import { annualReview, type AnnualEntry, type AnnualReview, type CloseLookup } from '@/lib/review/annual';
 
 export type CycleReview = {
     rows: CycleRow[];
@@ -63,4 +65,51 @@ export async function getCycleReview(): Promise<CycleReview> {
         if (r?.touch21 != null) { touch21 = { symbol: s, rate: r.touch21 }; break; }
     }
     return { rows, totals: cycleTotals(rows), ladder: ladder && ladder.weeks.length ? ladder : null, touch21 };
+}
+
+export async function readAnnualEntries(userId: string): Promise<AnnualEntry[]> {
+    const db = await connectToDatabase();
+    const [fills, flows] = await Promise.all([
+        fillModel(db).find({ userId }, { account: 1, symbol: 1, effectiveDate: 1, qty: 1, amountCents: 1, note: 1 }).lean(),
+        cashFlowModel(db).find({ userId }, { account: 1, symbol: 1, effectiveDate: 1, type: 1, amountCents: 1, action: 1 }).lean(),
+    ]);
+    return [
+        ...fills.map((f) => ({ account: f.account as LedgerAccount, kind: 'fill' as const, date: f.effectiveDate, amountCents: f.amountCents, symbol: f.symbol.toUpperCase(), qty: f.qty, note: f.note })),
+        ...flows.map((c) => ({ account: c.account as LedgerAccount, kind: 'cash_flow' as const, date: c.effectiveDate, amountCents: c.amountCents, symbol: (c.symbol ?? '').toUpperCase(), type: c.type, action: c.action })),
+    ];
+}
+
+/** Close on or before a date, from bars sorted oldest first. */
+export function closeLookup(bars: Readonly<Record<string, readonly CycleBar[]>>): CloseLookup {
+    return (symbol, date) => {
+        const list = bars[symbol];
+        if (!list?.length) return null;
+        let lo = 0;
+        let hi = list.length - 1;
+        if (list[0].date > date) return null;
+        while (lo < hi) {
+            const mid = (lo + hi + 1) >> 1;
+            if (list[mid].date <= date) lo = mid;
+            else hi = mid - 1;
+        }
+        return list[lo].close;
+    };
+}
+
+/** /performance → "Each year" (R37). */
+export async function getAnnualReview(): Promise<AnnualReview> {
+    const userId = await requireUserIdForRead();
+    const db = await connectToDatabase();
+    const [entries, schedule, reminders] = await Promise.all([
+        readAnnualEntries(userId),
+        readPlanSchedule(userId),
+        behaviorEventModel(db).find({ userId, type: 'reminder' }, { date: 1, at: 1 }).lean(),
+    ]);
+    const first = entries.reduce((m, e) => (e.date < m ? e.date : m), '9999-12-31');
+    const symbols = [...new Set(entries.filter((e) => e.kind === 'fill' && e.symbol).map((e) => e.symbol!))];
+    const bars = await readStoredBars(symbols, addDays(first, -10));
+    return annualReview({
+        entries, close: closeLookup(bars), today: nowInNewYork().date, closed: schedule.closed,
+        reminderDates: reminders.map((r) => r.date ?? new Date(r.at).toISOString().slice(0, 10)),
+    });
 }

@@ -1,7 +1,6 @@
 import 'server-only';
 import { connectToDatabase } from '@/database/mongoose';
 import { cashFlowModel, fillModel } from '@/database/models/ledger.model';
-import { behaviorEventModel } from '@/database/models/behavior-event.model';
 import { marketDailyBarModel } from '@/database/models/market-daily-bar.model';
 import { requireUserIdForRead } from '@/lib/better-auth/auth';
 import { getBaseRates } from '@/lib/market/base-rates';
@@ -89,17 +88,11 @@ export function closeLookup(bars: Readonly<Record<string, readonly CycleBar[]>>)
 /** /performance → "Each year" (R37). */
 export async function getAnnualReview(): Promise<AnnualReview> {
     const userId = await requireUserIdForRead();
-    const db = await connectToDatabase();
-    const [entries, schedule, reminders] = await Promise.all([
-        readAnnualEntries(userId),
-        readPlanSchedule(userId),
-        behaviorEventModel(db).find({ userId, type: 'reminder' }, { date: 1, at: 1 }).lean(),
-    ]);
+    const [entries, schedule] = await Promise.all([readAnnualEntries(userId), readPlanSchedule(userId)]);
     const first = entries.reduce((m, e) => (e.date < m ? e.date : m), '9999-12-31');
     const symbols = [...new Set(entries.filter((e) => e.kind === 'fill' && e.symbol).map((e) => e.symbol!))];
     const bars = await readStoredBars(symbols, addDays(first, -10));
     return annualReview({
         entries, close: closeLookup(bars), today: nowInNewYork().date, closed: schedule.closed,
-        reminderDates: reminders.map((r) => r.date ?? new Date(r.at).toISOString().slice(0, 10)),
     });
 }

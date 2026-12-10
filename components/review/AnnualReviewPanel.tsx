@@ -6,7 +6,7 @@ const pct = (x: number | null | undefined) => (x == null ? '—' : `${x > 0 ? '+
 const money = (c: number | null) => (c === null ? '—' : `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 
 // /performance → "Each year" (R37): XIRR per account and together, money in, year-end value, distributions after
-// withholding, sells with their reasons, reminders. Formulas: lib/review/annual.ts, lib/review/xirr.ts.
+// withholding, sells with their reasons. Formulas: lib/review/annual.ts, lib/review/xirr.ts.
 export default async function AnnualReviewPanel({ review }: { review: AnnualReview | null }) {
     const t = await getTranslations('Performance');
     const scopes: Scope[] = ['schwab', 'ibkr', 'all'];
@@ -24,12 +24,11 @@ export default async function AnnualReviewPanel({ review }: { review: AnnualRevi
                                 <th className="px-3.5 py-2 text-end font-medium">{t('yearEnd')}</th>
                                 <th className="px-3.5 py-2 text-end font-medium">{t('yearDistributions')}</th>
                                 <th className="px-3.5 py-2 text-start font-medium">{t('yearSells')}</th>
-                                <th className="px-3.5 py-2 text-end font-medium">{t('yearReminders')}</th>
                             </tr>
                             <tr className="border-t border-line font-semibold" data-since-open>
                                 <td className="px-3.5 py-2">{t('sinceOpen')}</td>
                                 {scopes.map((s) => <td key={s} className="px-3.5 py-2 text-end">{pct(review?.sinceOpen[s]?.xirr)}</td>)}
-                                <td className="px-3.5 py-2" colSpan={5} />
+                                <td className="px-3.5 py-2" colSpan={4} />
                             </tr>
                         </thead>
                         <tbody>
@@ -50,7 +49,6 @@ export default async function AnnualReviewPanel({ review }: { review: AnnualRevi
                                             </>
                                         )}
                                     </td>
-                                    <td className="px-3.5 py-2 text-end">{y.reminders}</td>
                                 </tr>
                             ))}
                         </tbody>

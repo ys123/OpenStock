@@ -96,10 +96,9 @@ describe('annual review (R37)', () => {
 
     it('B122: a manual sell with its reason shows in that year', () => {
         const sell: AnnualEntry = { account: 'schwab', kind: 'fill', date: '2026-09-01', symbol: 'QQQI', qty: -5, amountCents: cents(5 * 52), note: '再平衡：超过参考比例' };
-        const r = annualReview({ entries: [...base, sell], close, today, reminderDates: ['2026-03-11', '2026-12-01', '2025-08-01'] });
+        const r = annualReview({ entries: [...base, sell], close, today });
         const y2026 = r.years.find((y) => y.year === 2026)!;
         expect(y2026.sells).toEqual([{ date: '2026-09-01', symbol: 'QQQI', qty: 5, reason: '再平衡：超过参考比例' }]);
-        expect(y2026.reminders).toBe(2);
         expect(r.years.find((y) => y.year === 2025)!.sells).toEqual([]);
     });
 

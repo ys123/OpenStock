@@ -39,7 +39,6 @@ export type AnnualRow = {
     endValueCents: number | null;       // both accounts at the year's last session (or the valuation date)
     distributionsNetCents: number;      // distributions after withholding
     sells: { date: string; symbol: string; qty: number; reason: string }[];
-    reminders: number;
 };
 
 export type AnnualReview = { valuationDate: string; sinceOpen: Record<Scope, Period | null>; years: AnnualRow[] };
@@ -98,7 +97,6 @@ export function annualReview(input: {
     close: CloseLookup;
     today: string;              // New York date
     closed?: ReadonlySet<string>;
-    reminderDates?: readonly string[];
 }): AnnualReview {
     const closed = input.closed ?? new Set<string>();
     const valuationDate = lastSessionOnOrBefore(addDays(input.today, -1), closed);
@@ -134,7 +132,6 @@ export function annualReview(input: {
                 .reduce((s, e) => s + e.amountCents, 0),
             sells: inYear.filter((e) => e.kind === 'fill' && (e.qty ?? 0) < 0)
                 .map((e) => ({ date: e.date, symbol: e.symbol ?? '', qty: -(e.qty ?? 0), reason: e.note ?? '' })),
-            reminders: (input.reminderDates ?? []).filter((d) => d.slice(0, 4) === String(y)).length,
         });
     }
     return { valuationDate, sinceOpen, years };

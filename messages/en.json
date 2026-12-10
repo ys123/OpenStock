@@ -916,7 +916,6 @@
     "yearEnd": "Year-end value",
     "yearDistributions": "Distributions (after tax)",
     "yearSells": "Sells and reasons",
-    "yearReminders": "Reminders",
     "sinceOpen": "Since opening",
     "ytd": "Year to date (annualised)",
     "yearHow": "Each full year: the value at the previous year’s last session (none in the opening year) is negative, money in and out during the year, the year-end value positive. Value = shares × close + ledger cash."

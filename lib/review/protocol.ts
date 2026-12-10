@@ -1,0 +1,164 @@
+// R49: the review protocol, registered now for the review on REVIEW_DATE. Constants only, on purpose (like
+// lib/shadow/gates.ts): no setting and no screen can change them, and a test pins them. Changing one means a new
+// protocol version: lib/review/protocol-store.ts snapshots every version in behavior_events, and /performance lists them.
+//
+// Five questions, each with its metric, its criterion and what follows:
+//   1 timing      per cycle (A − B) ÷ B (R36). 95% interval holds 0 → weekly timing has no measurable effect: keep buying weekly.
+//   2 splitVsLump per cycle (p1 − A) ÷ A (R36). Only when the whole interval is below 0 (weekly buying cost more) AND
+//                 off-plan fills = 0 AND mean regret ≤ REGRET_MAX does "buy once a month" become an option to discuss
+//                 (still through the cooling-off period, the user decides).
+//   3 focus       T10's alternating trial: at least FOCUS_MIN_BLOCKS finished four-week blocks with focus on and as many
+//                 with it off (two quarters), then compare off-plan fills, page views and regret.
+//   4 withholding the ledger's actual withholding rate (R47) against the setting: more than WITHHOLDING_GAP apart →
+//                 set it to the ledger's rate (a correction of fact, no cooling-off).
+//   5 idle        average days deposits and distributions wait before they are spent (R50): over IDLE_DAYS_LIMIT →
+//                 look for the cause (a missed order, a wrong funding day); the rule stays.
+//
+// Interval: mean ± t(0.975, n−1) × sd ÷ √n, nothing under MIN_N. Smallest detectable difference (80% power, two-sided
+// 5%): MDE ≈ MDE_FACTOR × sd ÷ √n. A question whose interval is wider than PRECISION_PCT on either side gets
+// "too few cycles: do not change a rule on this".
+
+export const PROTOCOL_VERSION = 1;
+export const REVIEW_DATE = '2027-06-07';
+export const MDE_FACTOR = 2.8;
+export const MIN_N = 3;
+/** Half-width of the 95% interval (percent) a cycle question needs before it can say anything. Tentative. */
+export const PRECISION_PCT = 0.5;
+export const WITHHOLDING_GAP = 0.02;
+export const IDLE_DAYS_LIMIT = 7;
+export const REGRET_MAX = 2;
+export const FOCUS_MIN_BLOCKS = 3;
+
+export const QUESTION_IDS = ['timing', 'splitVsLump', 'focus', 'withholding', 'idle'] as const;
+export type QuestionId = (typeof QUESTION_IDS)[number];
+
+/** Every constant of this version, as one object: the snapshot written to behavior_events. */
+export const PROTOCOL = {
+    reviewDate: REVIEW_DATE,
+    mdeFactor: MDE_FACTOR,
+    minN: MIN_N,
+    precisionPct: PRECISION_PCT,
+    withholdingGap: WITHHOLDING_GAP,
+    idleDaysLimit: IDLE_DAYS_LIMIT,
+    regretMax: REGRET_MAX,
+    focusMinBlocks: FOCUS_MIN_BLOCKS,
+    questions: [
+        { id: 'timing', metric: '(A-B)/B per cycle, %', criterion: '95% interval contains 0', then: 'keep buying weekly' },
+        { id: 'splitVsLump', metric: '(p1-A)/A per cycle, %', criterion: 'interval entirely below 0 and off-plan fills = 0 and mean regret <= 2', then: 'monthly lump buy becomes an option to discuss (cooling-off applies)' },
+        { id: 'focus', metric: 'off-plan fills, page views, regret per 4-week block, focus on vs off', criterion: '>= 3 finished blocks in each state', then: 'compare and decide on focus mode' },
+        { id: 'withholding', metric: 'ledger withholding rate vs setting', criterion: 'gap > 2 percentage points', then: 'set the rate to the ledger value (no cooling-off)' },
+        { id: 'idle', metric: 'average days cash waits before it is spent', criterion: '> 7 days', then: 'look for the cause; the rule stays' },
+    ] as { id: QuestionId; metric: string; criterion: string; then: string }[],
+} as const;
+export type ProtocolConstants = typeof PROTOCOL;
+
+// Student t, 97.5th percentile. df ≤ 12 match reference/review_checks.py's table; up to 30 the usual three-decimal table;
+// past 30 the Cornish-Fisher expansion around z (error under 1e-3).
+const T975: Record<number, number> = {
+    1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447, 7: 2.365, 8: 2.306, 9: 2.262, 10: 2.228, 11: 2.201, 12: 2.179,
+    13: 2.160, 14: 2.145, 15: 2.131, 16: 2.120, 17: 2.110, 18: 2.101, 19: 2.093, 20: 2.086, 21: 2.080, 22: 2.074, 23: 2.069,
+    24: 2.064, 25: 2.060, 26: 2.056, 27: 2.052, 28: 2.048, 29: 2.045, 30: 2.042,
+};
+const Z975 = 1.959964;
+
+export function t975(df: number): number {
+    if (df < 1) return Infinity;
+    if (T975[df]) return T975[df];
+    const z = Z975;
+    return z + (z ** 3 + z) / (4 * df) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df ** 2);
+}
+
+export const mde = (sd: number, n: number): number => (n > 0 ? (MDE_FACTOR * sd) / Math.sqrt(n) : Infinity);
+
+export type Sample = { n: number; mean: number | null; sd: number | null; lo: number | null; hi: number | null; mde: number | null; enough: boolean };
+
+/** Mean, sample sd, 95% t interval and MDE of a sample (percent in, percent out). Under MIN_N: counts only. */
+export function summarizeSample(xs: readonly number[]): Sample {
+    const n = xs.length;
+    if (n < MIN_N) return { n, mean: n ? xs.reduce((s, x) => s + x, 0) / n : null, sd: null, lo: null, hi: null, mde: null, enough: false };
+    const mean = xs.reduce((s, x) => s + x, 0) / n;
+    const sd = Math.sqrt(xs.reduce((s, x) => s + (x - mean) ** 2, 0) / (n - 1));
+    const half = (t975(n - 1) * sd) / Math.sqrt(n);
+    return { n, mean, sd, lo: mean - half, hi: mean + half, mde: mde(sd, n), enough: true };
+}
+
+/** Whole months from `today` to REVIEW_DATE: about how many more cycles each series gets. */
+export function cyclesUntilReview(today: string, reviewDate = REVIEW_DATE): number {
+    if (today >= reviewDate) return 0;
+    const [y1, m1, d1] = today.split('-').map(Number);
+    const [y2, m2, d2] = reviewDate.split('-').map(Number);
+    return Math.max(0, (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0));
+}
+
+export type QuestionStatus = 'running' | 'insufficient' | 'met';
+
+export type CycleQuestion = {
+    id: 'timing' | 'splitVsLump';
+    sample: Sample;
+    projectedN: number;          // about this many cycles by REVIEW_DATE
+    projectedMde: number | null; // at today's sd
+    status: QuestionStatus;
+    option: boolean;             // splitVsLump only: "buy once a month" may be discussed
+};
+
+export type FocusQuestion = { id: 'focus'; onBlocks: number; offBlocks: number; on: { offPlanFills: number | null; pageViews: number | null; regretMean: number | null }; off: { offPlanFills: number | null; pageViews: number | null; regretMean: number | null }; status: QuestionStatus };
+export type WithholdingQuestion = { id: 'withholding'; actual: number | null; setting: number; gap: number | null; status: QuestionStatus };
+export type IdleQuestion = { id: 'idle'; waitDays: number | null; status: QuestionStatus };
+export type ProtocolQuestion = CycleQuestion | FocusQuestion | WithholdingQuestion | IdleQuestion;
+
+export type ProtocolInput = {
+    today: string;
+    /** One value per finished cycle, percent */
+    timingPct: number[];
+    splitVsLumpPct: number[];
+    /** Distinct account × symbol series the cycles come from (each adds one cycle a month) */
+    series: number;
+    offPlanFills: number;
+    regretMean: number | null;
+    focus: { on: FocusQuestion['on'] & { blocks: number }; off: FocusQuestion['off'] & { blocks: number } };
+    withholding: { actual: number | null; setting: number };
+    idle: { waitDays: number | null };
+};
+
+function cycleQuestion(id: CycleQuestion['id'], xs: number[], input: ProtocolInput): CycleQuestion {
+    const sample = summarizeSample(xs);
+    const projectedN = sample.n + cyclesUntilReview(input.today) * Math.max(1, input.series);
+    const projectedMde = sample.sd !== null ? mde(sample.sd, projectedN) : null;
+    const precise = sample.enough && sample.lo !== null && sample.hi !== null && (sample.hi - sample.lo) / 2 <= PRECISION_PCT;
+    let status: QuestionStatus = !precise ? 'insufficient' : 'running';
+    let option = false;
+    if (precise && id === 'timing' && sample.lo! <= 0 && sample.hi! >= 0) status = 'met';
+    if (precise && id === 'splitVsLump' && sample.hi! < 0 && input.offPlanFills === 0 && input.regretMean !== null && input.regretMean <= REGRET_MAX) {
+        status = 'met';
+        option = true;
+    }
+    return { id, sample, projectedN, projectedMde, status, option };
+}
+
+/** The five rows of the protocol panel. Pure. */
+export function evaluateProtocol(input: ProtocolInput): ProtocolQuestion[] {
+    const { on, off } = input.focus;
+    const focusEnough = on.blocks >= FOCUS_MIN_BLOCKS && off.blocks >= FOCUS_MIN_BLOCKS;
+    const { actual, setting } = input.withholding;
+    const gap = actual === null ? null : actual - setting;
+    const wait = input.idle.waitDays;
+    return [
+        cycleQuestion('timing', input.timingPct, input),
+        cycleQuestion('splitVsLump', input.splitVsLumpPct, input),
+        {
+            id: 'focus', onBlocks: on.blocks, offBlocks: off.blocks,
+            on: { offPlanFills: on.offPlanFills, pageViews: on.pageViews, regretMean: on.regretMean },
+            off: { offPlanFills: off.offPlanFills, pageViews: off.pageViews, regretMean: off.regretMean },
+            status: focusEnough ? 'met' : 'insufficient',
+        },
+        { id: 'withholding', actual, setting, gap, status: gap === null ? 'insufficient' : Math.abs(gap) > WITHHOLDING_GAP + 1e-12 ? 'met' : 'running' },
+        { id: 'idle', waitDays: wait, status: wait === null ? 'insufficient' : wait > IDLE_DAYS_LIMIT ? 'met' : 'running' },
+    ];
+}
+
+/** Stable text of a constants object, for comparing snapshots. */
+export function protocolKey(c: unknown): string {
+    const sort = (v: unknown): unknown => Array.isArray(v) ? v.map(sort)
+        : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, sort((v as Record<string, unknown>)[k])])) : v;
+    return JSON.stringify(sort(c));
+}

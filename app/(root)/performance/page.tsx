@@ -14,6 +14,8 @@ import { getStockHistory } from '@/lib/actions/stock-plan.actions';
 import { getAnnualReview, getCycleReview } from '@/lib/review/store';
 import AnnualReviewPanel from '@/components/review/AnnualReviewPanel';
 import CycleReviewPanel from '@/components/review/CycleReviewPanel';
+import ProtocolPanel from '@/components/review/ProtocolPanel';
+import { getReviewProtocol } from '@/lib/review/protocol-store';
 
 export async function generateMetadata() {
     const t = await getTranslations('Performance');
@@ -26,6 +28,7 @@ const pct = (x: number | null, digits = 2) => (x === null ? '—' : `${x > 0 ? '
 export default async function PerformancePage() {
     const t = await getTranslations('Performance');
     const [cycles, annual, progress, behavior, policy, fundingChanges, boundary, stocks] = await Promise.all([getCycleReview().catch(() => null), getAnnualReview().catch(() => null), getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges(), getBoundaryReview().catch(() => null), getStockHistory()]);
+    const protocol = await getReviewProtocol({ cycles, annual, behavior }).catch(() => null);
     const tp = await getTranslations('PolicyCard');
     const fieldValue = (field: Exclude<PolicyChange['field'], 'etfTargets' | 'stockPlans'>, value: string | number) =>
         field === 'orderType' ? tp(`orderTypes.${value as 'single' | 'ladder'}`)
@@ -46,6 +49,7 @@ export default async function PerformancePage() {
     const num = (x: number | null, d = 1) => (x === null ? '—' : x.toFixed(d));
     return (
         <div className="mx-auto flex w-full max-w-[900px] flex-col gap-3">
+            <ProtocolPanel view={protocol} />
             <CycleReviewPanel review={cycles} />
             <AnnualReviewPanel review={annual} />
             <Panel title={t('shadowTitle')} sub={t('shadowSub', { weeks: MIN_WEEKS, edge: (MIN_EDGE * 100).toFixed(1), tests: SHADOW_TESTS })}>

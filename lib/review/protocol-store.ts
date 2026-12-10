@@ -1,0 +1,78 @@
+import 'server-only';
+import { connectToDatabase } from '@/database/mongoose';
+import { behaviorEventModel } from '@/database/models/behavior-event.model';
+import { requireUserIdForRead } from '@/lib/better-auth/auth';
+import type { BehaviorReview } from '@/lib/behavior-review';
+import { readWithholding } from '@/lib/chart/store';
+import { nowInNewYork } from '@/lib/nyse-calendar';
+import type { AnnualReview } from '@/lib/review/annual';
+import { evaluateProtocol, PROTOCOL, PROTOCOL_VERSION, protocolKey, REVIEW_DATE, type ProtocolConstants, type ProtocolQuestion } from '@/lib/review/protocol';
+import type { CycleReview } from '@/lib/review/store';
+
+export type ProtocolVersion = { version: number; at: string; constants: ProtocolConstants; changed: string[] };
+export type ProtocolView = { reviewDate: string; version: number; questions: ProtocolQuestion[]; versions: ProtocolVersion[] };
+
+const SETTING = 'reviewProtocol';
+
+/** Top-level constants that differ between two snapshots. */
+function changedKeys(a: unknown, b: unknown): string[] {
+    const x = (a ?? {}) as Record<string, unknown>;
+    const y = (b ?? {}) as Record<string, unknown>;
+    return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => protocolKey(x[k]) !== protocolKey(y[k])).sort();
+}
+
+/**
+ * Records the protocol in force: a rule_change event with every constant (ref review-protocol:v<n>). The first time
+ * writes v1; when the constants differ from the latest snapshot a new version follows. Nothing else ever writes it.
+ */
+export async function syncProtocolSnapshot(userId: string, constants: unknown = PROTOCOL, now = new Date()): Promise<ProtocolVersion[]> {
+    const db = await connectToDatabase();
+    const Events = behaviorEventModel(db);
+    const read = async () => (await Events.find({ userId, type: 'rule_change', 'data.setting': SETTING }, { at: 1, data: 1 }).sort({ at: 1 }).lean())
+        .map((r) => {
+            const d = r.data as { version: number; constants: ProtocolConstants };
+            return { version: d.version, at: new Date(r.at).toISOString(), constants: d.constants, changed: [] as string[] };
+        })
+        .sort((a, b) => a.version - b.version)
+        .map((v, i, all) => (i === 0 ? v : { ...v, changed: changedKeys(all[i - 1].constants, v.constants) }));
+    const versions = await read();
+    const last = versions.at(-1);
+    if (last && protocolKey(last.constants) === protocolKey(constants)) return versions;
+    const version = (last?.version ?? 0) + 1;
+    try {
+        await Events.create({ userId, type: 'rule_change', at: now, ref: `review-protocol:v${version}`, data: { setting: SETTING, version, constants } });
+    } catch (e) {
+        // Two page loads at once: the unique (userId, type, ref) index lets one of them write
+        if ((e as { code?: number }).code !== 11000) throw e;
+    }
+    return read();
+}
+
+/** /performance → "Review protocol" (R49), from the numbers the page has already read. */
+export async function getReviewProtocol(input: { cycles: CycleReview | null; annual: AnnualReview | null; behavior: BehaviorReview | null }): Promise<ProtocolView> {
+    const userId = await requireUserIdForRead();
+    const [versions, setting] = await Promise.all([syncProtocolSnapshot(userId), readWithholding(userId)]);
+
+    const done = (input.cycles?.rows ?? []).filter((r) => r.status === 'done' && r.avgA !== null && r.avgB !== null && r.p1 !== null && r.avgA > 0 && r.avgB > 0);
+    const years = input.annual?.years ?? [];
+    const gross = years.reduce((s, y) => s + y.distributionsGrossCents, 0);
+    const withheld = years.reduce((s, y) => s + y.withheldCents, 0);
+    const blocks = input.behavior?.blocks ?? [];
+    const scored = blocks.filter((b) => b.regretCount > 0);
+    const scores = scored.reduce((s, b) => s + b.regretCount, 0);
+    const summary = input.behavior?.summary;
+    const side = (s: NonNullable<typeof summary>['on'] | undefined) => ({ blocks: s?.blocks ?? 0, offPlanFills: s?.offPlanFills ?? null, pageViews: s?.pageViews ?? null, regretMean: s?.regretMean ?? null });
+
+    const questions = evaluateProtocol({
+        today: nowInNewYork().date,
+        timingPct: done.map((r) => ((r.avgA! - r.avgB!) / r.avgB!) * 100),
+        splitVsLumpPct: done.map((r) => ((r.p1! - r.avgA!) / r.avgA!) * 100),
+        series: new Set(done.map((r) => `${r.account}:${r.symbol}`)).size,
+        offPlanFills: done.reduce((s, r) => s + r.offPlan, 0),
+        regretMean: scores ? scored.reduce((s, b) => s + (b.regretMean ?? 0) * b.regretCount, 0) / scores : null,
+        focus: { on: side(summary?.on), off: side(summary?.off) },
+        withholding: { actual: gross > 0 ? withheld / gross : null, setting },
+        idle: { waitDays: null },
+    });
+    return { reviewDate: REVIEW_DATE, version: versions.at(-1)?.version ?? PROTOCOL_VERSION, questions, versions };
+}

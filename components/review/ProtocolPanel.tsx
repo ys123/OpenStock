@@ -1,0 +1,87 @@
+import { getTranslations } from 'next-intl/server';
+import Panel from '@/components/Panel';
+import { FOCUS_MIN_BLOCKS, IDLE_DAYS_LIMIT, MDE_FACTOR, MIN_N, PRECISION_PCT, REGRET_MAX, WITHHOLDING_GAP, type ProtocolQuestion } from '@/lib/review/protocol';
+import type { ProtocolView } from '@/lib/review/protocol-store';
+
+const signed = (x: number | null, d = 3) => (x === null ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}%`);
+const rate = (x: number | null) => (x === null ? '—' : `${(x * 100).toFixed(1)}%`);
+const num = (x: number | null, d = 1) => (x === null ? '—' : x.toFixed(d));
+
+// /performance → "Review protocol (2027-06-07)" (R49). Read only: the questions, criteria and constants live in
+// lib/review/protocol.ts and nothing on any screen changes them.
+export default async function ProtocolPanel({ view }: { view: ProtocolView | null }) {
+    const t = await getTranslations('Performance');
+    if (!view) return null;
+    const statusClass = (s: ProtocolQuestion['status']) => (s === 'met' ? 'text-up' : s === 'insufficient' ? 'text-faint' : '');
+    const params = { gap: +(WITHHOLDING_GAP * 100).toFixed(2), days: IDLE_DAYS_LIMIT, regret: REGRET_MAX, blocks: FOCUS_MIN_BLOCKS };
+    return (
+        <Panel title={t('protocolTitle', { date: view.reviewDate })} sub={t('protocolSub', { date: view.reviewDate, version: view.version })}>
+            <div className="overflow-x-auto">
+                <table className="w-full min-w-[760px] text-[13px] tabular-nums" data-protocol>
+                    <thead className="text-[12px] text-faint">
+                        <tr>
+                            <th className="px-3.5 py-2 text-start font-medium">{t('protocolQuestion')}</th>
+                            <th className="px-3.5 py-2 text-end font-medium">n</th>
+                            <th className="px-3.5 py-2 text-end font-medium">{t('protocolEstimate')}</th>
+                            <th className="px-3.5 py-2 text-end font-medium">{t('protocolInterval')}</th>
+                            <th className="px-3.5 py-2 text-end font-medium">MDE</th>
+                            <th className="px-3.5 py-2 text-start font-medium">{t('status')}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {view.questions.map((q, i) => (
+                            <tr key={q.id} className="border-t border-line align-top" data-question={q.id} data-status={q.status}>
+                                <td className="px-3.5 py-2.5">
+                                    <b>{i + 1}. {t(`protocolQ.${q.id}`)}</b>
+                                    <div className="text-[12px] text-faint">{t(`protocolCriterion.${q.id}`, params)}</div>
+                                    {(q.id === 'timing' || q.id === 'splitVsLump') && q.sample.sd !== null && q.projectedMde !== null && (
+                                        <div className="text-[12px] text-faint">{t('protocolProjection', { date: view.reviewDate, n: q.projectedN, mde: q.projectedMde.toFixed(2) })}</div>
+                                    )}
+                                    {q.id === 'focus' && q.status === 'met' && (
+                                        <div className="text-[12px] text-faint">{t('protocolFocusCompare', {
+                                            onOff: num(q.on.offPlanFills), offOff: num(q.off.offPlanFills),
+                                            onViews: num(q.on.pageViews), offViews: num(q.off.pageViews),
+                                            onRegret: num(q.on.regretMean, 2), offRegret: num(q.off.regretMean, 2),
+                                        })}</div>
+                                    )}
+                                </td>
+                                {q.id === 'timing' || q.id === 'splitVsLump' ? (
+                                    <>
+                                        <td className="px-3.5 py-2.5 text-end">{q.sample.n}</td>
+                                        <td className="px-3.5 py-2.5 text-end">{signed(q.sample.enough ? q.sample.mean : null)}</td>
+                                        <td className="px-3.5 py-2.5 text-end">{q.sample.enough ? `[${signed(q.sample.lo)}, ${signed(q.sample.hi)}]` : '—'}</td>
+                                        <td className="px-3.5 py-2.5 text-end">{q.sample.mde === null ? '—' : `${q.sample.mde.toFixed(3)}%`}</td>
+                                    </>
+                                ) : q.id === 'focus' ? (
+                                    <>
+                                        <td className="px-3.5 py-2.5 text-end">{q.onBlocks} / {q.offBlocks}</td>
+                                        <td className="px-3.5 py-2.5 text-end text-faint" colSpan={3}>{t('protocolBlocks', { on: q.onBlocks, off: q.offBlocks, min: FOCUS_MIN_BLOCKS })}</td>
+                                    </>
+                                ) : q.id === 'withholding' ? (
+                                    <>
+                                        <td className="px-3.5 py-2.5 text-end">—</td>
+                                        <td className="px-3.5 py-2.5 text-end" colSpan={3}>{t('protocolWithholding', { actual: rate(q.actual), setting: rate(q.setting) })}</td>
+                                    </>
+                                ) : q.id === 'idle' ? (
+                                    <>
+                                        <td className="px-3.5 py-2.5 text-end">—</td>
+                                        <td className="px-3.5 py-2.5 text-end" colSpan={3}>{q.waitDays === null ? t('protocolIdlePending') : t('protocolIdle', { days: q.waitDays.toFixed(1) })}</td>
+                                    </>
+                                ) : null}
+                                <td className="px-3.5 py-2.5">
+                                    <span className={statusClass(q.status)}>{t(`protocolStatus.${q.status}`)}</span>
+                                    {q.status === 'insufficient' && (q.id === 'timing' || q.id === 'splitVsLump') && <div className="text-[12px] text-faint">{t('protocolNoChange')}</div>}
+                                    {q.status === 'met' && <div className="text-[12px]">{t(`protocolThen.${q.id}`, params)}</div>}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            <p className="px-3.5 pb-2 pt-2 text-[12px] text-faint">{t('protocolHow', { factor: MDE_FACTOR, min: MIN_N, precision: PRECISION_PCT })}</p>
+            <ul className="px-3.5 pb-3 text-[12px] text-faint" data-protocol-versions>
+                {view.versions.map((v) => <li key={v.version} data-protocol-version={v.version}>{t('protocolVersion', { version: v.version, date: v.at.slice(0, 10) })}{v.changed.length > 0 && ` · ${t('protocolChanged', { keys: v.changed.join(', ') })}`}</li>)}
+            </ul>
+        </Panel>
+    );
+}

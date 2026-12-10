@@ -95,6 +95,9 @@ const endOf = (y: number, m: number, extraClosed?: ReadonlySet<string>, funding?
     return afterDay(ny, nm, fundingDayFor(cycleKey(y, m), funding), extraClosed);
 };
 
+/** Where cycle y-m ends: the next cycle's d1 (exclusive). With cycleStart, the cycle is [d1, next). */
+export const cycleEnd = (y: number, m: number, extraClosed?: ReadonlySet<string>, funding?: FundingSchedule) => endOf(y, m, extraClosed, funding);
+
 /** d1 of cycle y-m: the first trading day after its funding day, and never before the previous cycle's end. */
 export function cycleStart(y: number, m: number, extraClosed?: ReadonlySet<string>, funding?: FundingSchedule): string {
     const own = afterDay(y, m, fundingDayFor(cycleKey(y, m), funding), extraClosed);

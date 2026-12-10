@@ -52,7 +52,7 @@ export async function getLedger(account: LedgerAccount = 'schwab'): Promise<Ledg
     const userId = await requireUserIdForRead();
     const { db, fills, flows } = await loadEntries(userId, account);
     // Imports saved before R10 carry no account: they were all Schwab CSV files
-    const importFilter = account === 'schwab' ? { userId, account: { $ne: 'ibkr' } } : { userId, account };
+    const importFilter = account === 'schwab' ? { userId, account: { $ne: 'ibkr' as const } } : { userId, account };
     const [lastImport, statement, rules] = await Promise.all([
         ledgerImportModel(db).findOne(importFilter).sort({ createdAt: -1 }).lean(),
         ledgerStatementModel(db).findOne({ userId, account }).sort({ asOf: -1, createdAt: -1 }).lean(),

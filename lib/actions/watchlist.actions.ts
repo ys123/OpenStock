@@ -36,7 +36,7 @@ export async function addToWatchlist(symbol: string, company: string) {
                 company: name,
                 addedAt: new Date()
             },
-            { upsert: true, new: true }
+            { upsert: true, returnDocument: 'after' }
         );
 
         revalidatePath('/', 'layout'); // sidebar lists the watchlist on every page

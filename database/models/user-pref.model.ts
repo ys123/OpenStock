@@ -6,6 +6,7 @@ import { modelOn, type DbHandle } from '@/database/request-connection';
 // fundingSchedule (R9): the monthly funding day and its changes, each from a cycle on ('YYYY-MM'); empty = the 8th.
 // withholdingRate (R27): US withholding on distributions for the after-tax total-return line, 0 to 0.3; unset = 0.3.
 // focusHidesMarket (R30): focus mode hides /market and the watch view too. watchPromptAt: when /market last asked.
+// stockShareTarget (R39): the reference stock share of the portfolio (0 < s < 1), for the /plan reminder; unset = none.
 export interface IUserPref {
     userId: string;
     focusMode: boolean;
@@ -14,6 +15,7 @@ export interface IUserPref {
     withholdingRate?: number;
     focusHidesMarket?: boolean;
     watchPromptAt?: Date;
+    stockShareTarget?: number | null;
 }
 
 const UserPrefSchema = new Schema<IUserPref>(
@@ -25,6 +27,7 @@ const UserPrefSchema = new Schema<IUserPref>(
         withholdingRate: { type: Number, min: 0, max: 0.3 },
         focusHidesMarket: { type: Boolean },
         watchPromptAt: { type: Date },
+        stockShareTarget: { type: Number, min: 0.01, max: 0.99, default: undefined },
     },
     { collection: 'user_prefs', versionKey: false, timestamps: true }
 );

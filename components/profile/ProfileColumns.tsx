@@ -11,6 +11,7 @@ import PolicyCard from '@/components/profile/PolicyCard';
 import SecEmailCard from '@/components/profile/SecEmailCard';
 import FundingDayCard from '@/components/profile/FundingDayCard';
 import WithholdingCard from '@/components/profile/WithholdingCard';
+import StockShareCard from '@/components/profile/StockShareCard';
 import type { ComponentProps } from 'react';
 import type { MarketDataStatus } from '@/lib/market/data-status';
 import type { IbkrStatus } from '@/lib/actions/ibkr.actions';
@@ -24,6 +25,8 @@ export type ProfileData = {
     policy: PolicyState;
     funding: FundingState;
     withholding: number;
+    /** Reference stock share (R39), 0-1; null = not set */
+    stockShareTarget: number | null;
     ledger: LedgerSummary;
     ibkr: IbkrStatus;
     apiKeys: ComponentProps<typeof ApiKeysCard>['status'];
@@ -51,6 +54,7 @@ export default function ProfileColumns({ data }: { data: ProfileData }) {
                 <Panel id="funding-day" title={t('fundingTitle')}>
                     <FundingDayCard state={data.funding} />
                     <WithholdingCard initial={data.withholding} />
+                    <StockShareCard initial={data.stockShareTarget} />
                 </Panel>
                 <Panel id="broker-connection" title={t('brokerConnectionTitle')} sub={t('brokerConnectionSub')}>
                     <BrokerConnectionCard ledger={data.ledger} ibkr={data.ibkr} audit={data.audit} />

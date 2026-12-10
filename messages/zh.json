@@ -378,7 +378,14 @@
     "boundaryLocked": "已开盘，交界周的选择不能再改",
     "calMerged": "{date}：已并入 {d1}，这天不下单",
     "calMergedFrom": "（含并入的 {last}）",
-    "notesTitle": "说明"
+    "notesTitle": "说明",
+    "noCopy": "现金不足：不提供复制",
+    "importStale": "账本超过 35 天没更新（距上次导入 {days} 天），先导入嘉信 CSV，再看限价和股数。",
+    "importStaleLink": "去 /ledger 导入",
+    "importNever": "还没导入过嘉信 CSV：现金和成交没法核对，金额按上面手动填的算。",
+    "cashShort": "冻结 {reserved} 超过账户现金 {cash}",
+    "unfilled": "{date} 的一笔（{amount}）还没成交：按今天的前收重算限价再下",
+    "sweepDue": "今天开盘前撤掉没成交的档，按前收 × 1.005 补买剩下的钱：{amount}（本周已成交 {filled}）"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -1325,5 +1332,23 @@
       "yes": "是",
       "no": "不用"
     }
+  },
+  "StockShare": {
+    "title": "股票占比",
+    "line": "股票占比 {share}（参考 {target}，不含现金）：股票 {stock} / 合计 {total}",
+    "ok": "偏离 {points} 个百分点，在 5 个百分点以内。",
+    "overEtf": "比参考高 {points} 个百分点：只买 ETF 约需 {months, plural, other {# 个月}}调回。",
+    "overStock": "比参考低 {points} 个百分点：只买股票约需 {months, plural, other {# 个月}}调回。",
+    "noMonth": "偏离 {points} 个百分点；还没有月投入金额，算不出调回所需月数。",
+    "assume": "按每月投入 {amount}（{month}）、价格不变估算。",
+    "missing": "缺少 {symbols} 的价格，暂时算不出占比。",
+    "empty": "还没有持仓，暂时算不出占比。",
+    "help": "参考股票占比：股票市值占全部持仓市值（不含现金）的比例。可不填；偏离超过 5 个百分点时 /plan 会提醒。用户偏好，不走冷静期。",
+    "label": "参考股票占比 %",
+    "save": "保存",
+    "clear": "清除",
+    "saved": "已保存",
+    "invalid": "请填 1 到 99 的整数",
+    "failed": "保存失败"
   }
 }

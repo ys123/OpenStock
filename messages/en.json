@@ -378,7 +378,14 @@
     "boundaryLocked": "The market has opened: the boundary week's choice can no longer change",
     "calMerged": "{date}: merged into {d1}, no order this day",
     "calMergedFrom": "(includes {last}, merged)",
-    "notesTitle": "Notes"
+    "notesTitle": "Notes",
+    "noCopy": "Cash short: no copy buttons",
+    "importStale": "The ledger is more than 35 days old ({days} days since the last import). Import the Schwab CSV first, then the limit and quantity show.",
+    "importStaleLink": "Import on /ledger",
+    "importNever": "No Schwab CSV imported yet: cash and fills can't be checked; the amount is the one typed above.",
+    "cashShort": "Frozen {reserved} is more than the account cash {cash}",
+    "unfilled": "The {date} buy ({amount}) hasn't filled: place it again with the limit worked out from today's At Close",
+    "sweepDue": "Before today's open, cancel the unfilled legs and buy the rest at the At Close × 1.005: {amount} ({filled} filled this week)"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",
@@ -1325,5 +1332,23 @@
       "yes": "Yes",
       "no": "No"
     }
+  },
+  "StockShare": {
+    "title": "Stock share",
+    "line": "Stock share {share} (reference {target}, no cash): stocks {stock} / total {total}",
+    "ok": "{points} points off, within 5 points.",
+    "overEtf": "{points} points above the reference: about {months, plural, one {# month} other {# months}} of buying only ETFs brings it back.",
+    "overStock": "{points} points below the reference: about {months, plural, one {# month} other {# months}} of buying only stocks brings it back.",
+    "noMonth": "{points} points off; no monthly amount yet, so no estimate of the months to bring it back.",
+    "assume": "Assumes {amount} a month ({month}) and unchanged prices.",
+    "missing": "No price for {symbols}: the share can't be worked out yet.",
+    "empty": "Nothing held yet: no share to work out.",
+    "help": "Reference stock share: stocks' market value as a share of all holdings (no cash). Optional; /plan reminds you when it is more than 5 points off. A preference: no cooling-off.",
+    "label": "Reference stock share %",
+    "save": "Save",
+    "clear": "Clear",
+    "saved": "Saved",
+    "invalid": "Enter a whole number from 1 to 99",
+    "failed": "Couldn't save"
   }
 }

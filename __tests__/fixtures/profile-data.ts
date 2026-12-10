@@ -24,6 +24,7 @@ export const profileData: ProfileData = {
     },
     funding: { schedule: [], current: 8, next: 8, nextFrom: null },
     withholding: 0.3,
+    stockShareTarget: 0.2,
     ledger: { lastImportAt: at, reconciled: true },
     ibkr: {
         connected: true, unreadable: false, last4: 'ab12', queryId: '1234567', expiresOn: '2027-12-01',

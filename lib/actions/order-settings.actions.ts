@@ -3,7 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import { connectToDatabase } from '@/database/mongoose';
 import { behaviorEventModel } from '@/database/models/behavior-event.model';
-import { cashFlowModel, fillModel } from '@/database/models/ledger.model';
+import { cashFlowModel, fillModel, ledgerImportModel } from '@/database/models/ledger.model';
+import { importState, orderingBuyDates, unfilledBuy } from '@/lib/reminders';
 import { orderSettingsModel } from '@/database/models/order-settings.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { readPlanSchedule } from '@/lib/plan-schedule';
@@ -39,11 +40,17 @@ export type OrderGuide = {
     buyDate: string | null;   // this week's buy
     placed: boolean;          // step 2: the user said the order is placed
     filled: boolean;          // step 3: a fill of the card's symbol in the ledger that week
+    // R39: what the reminders and the card's guards need
+    weekFilledCents: number;  // what the card's symbol has filled for this week's buy (the ladder sweep subtracts it)
+    unfilled: { date: string; next: string | null } | null; // an earlier buy still without a fill, unless re-placed today
+    lastImport: string | null; // the last Schwab CSV import, New York date
+    importState: ReturnType<typeof importState>;
+    cashCents: number | null; // Schwab cash in the ledger; null with nothing in it
 };
 
 /** The three steps on /plan (R12) and the amount suggestion for a cycle with none yet. */
 export async function getOrderGuide(symbol: string): Promise<OrderGuide> {
-    const empty: OrderGuide = { cycleKey: null, prefill: null, buyDate: null, placed: false, filled: false };
+    const empty: OrderGuide = { cycleKey: null, prefill: null, buyDate: null, placed: false, filled: false, weekFilledCents: 0, unfilled: null, lastImport: null, importState: { state: 'never', days: null }, cashCents: null };
     try {
         const userId = await requireUserIdForRead();
         const sym = SYMBOL_RE.test(String(symbol)) ? String(symbol) : 'QQQI';
@@ -64,16 +71,30 @@ export async function getOrderGuide(symbol: string): Promise<OrderGuide> {
         }
         let placed = false;
         let filled = false;
+        let weekFilledCents = 0;
         if (buyDate) {
             const weekEnd = addDays(buyDate, 7 - ((new Date(`${buyDate}T00:00:00Z`).getUTCDay() + 6) % 7));
-            const [mark, fill] = await Promise.all([
+            const [mark, fills] = await Promise.all([
                 behaviorEventModel(db).exists({ userId, type: 'order_placed', ref: buyDate }),
-                fillModel(db).exists({ userId, account: 'schwab', symbol: sym, qty: { $gt: 0 }, effectiveDate: { $gte: buyDate, $lt: weekEnd } }),
+                fillModel(db).find({ userId, account: 'schwab', symbol: sym, qty: { $gt: 0 }, effectiveDate: { $gte: buyDate, $lt: weekEnd } }, { amountCents: 1 }).lean(),
             ]);
-            filled = !!fill;
+            filled = fills.length > 0;
+            weekFilledCents = fills.reduce((s, f) => s + Math.max(0, -f.amountCents), 0);
             placed = !!mark || filled;
         }
-        return { cycleKey: cyc?.key ?? null, prefill, buyDate, placed, filled };
+        // R39: the last buy that should have filled by now (requirements §8.5: same account and symbol, from its buy
+        // date up to the next one); re-placed today = not shown again today
+        const dates = orderingBuyDates(today, closed, funding, choices);
+        const from = dates.find((d) => d >= addDays(today, -45)) ?? today;
+        const [recentFills, lastImportRow, cash] = await Promise.all([
+            fillModel(db).find({ userId, account: 'schwab', symbol: sym, qty: { $gt: 0 }, effectiveDate: { $gte: from } }, { effectiveDate: 1 }).lean(),
+            ledgerImportModel(db).findOne({ userId, account: { $ne: 'ibkr' as const }, source: 'schwab_csv' }, { createdAt: 1 }).sort({ createdAt: -1 }).lean(),
+            schwabCash(db, userId),
+        ]);
+        let unfilled = unfilledBuy({ buyDates: dates, fillDates: recentFills.map((f) => f.effectiveDate), today, closed });
+        if (unfilled && await behaviorEventModel(db).exists({ userId, type: 'order_placed', ref: `reorder:${unfilled.date}:${today}` })) unfilled = null;
+        const lastImport = lastImportRow ? nowInNewYork(new Date(lastImportRow.createdAt)).date : null;
+        return { cycleKey: cyc?.key ?? null, prefill, buyDate, placed, filled, weekFilledCents, unfilled, lastImport, importState: importState(lastImport, today), cashCents: cash };
     } catch {
         return empty;
     }
@@ -94,4 +115,16 @@ export async function markOrderPlaced(buyDate: string, symbol: string): Promise<
     );
     revalidatePath('/plan');
     return { ok: true };
+}
+
+/** Schwab cash in the ledger: every fill and cash flow summed (lib/ledger/derive), or null with nothing in it. */
+async function schwabCash(db: Awaited<ReturnType<typeof connectToDatabase>>, userId: string): Promise<number | null> {
+    const sum = (rows: { _id: null; total: number; n: number }[]) => rows[0] ?? { total: 0, n: 0 };
+    const [f, c] = await Promise.all([
+        fillModel(db).aggregate<{ _id: null; total: number; n: number }>([{ $match: { userId, account: 'schwab' } }, { $group: { _id: null, total: { $sum: '$amountCents' }, n: { $sum: 1 } } }]),
+        cashFlowModel(db).aggregate<{ _id: null; total: number; n: number }>([{ $match: { userId, account: 'schwab' } }, { $group: { _id: null, total: { $sum: '$amountCents' }, n: { $sum: 1 } } }]),
+    ]);
+    const a = sum(f);
+    const b = sum(c);
+    return a.n + b.n === 0 ? null : a.total + b.total;
 }

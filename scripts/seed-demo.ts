@@ -80,9 +80,11 @@ export function demoData(userId: string, now: Date) {
         ?? bars.filter((b) => b.symbol === symbol && b.date <= date).at(-1)?.close ?? START_PRICE.QQQI;
     const stamp = { userId, createdAt: now, updatedAt: now };
 
-    // Two months: deposits on the 8th (funding day), weekly buys of QQQI from the first trading day after it
+    // Two months: deposits on the 8th (funding day), weekly buys of QQQI from the first trading day after it; this
+    // month's deposit too once the 8th has passed, so the ledger's cash covers this week's order (R39)
     const months = [shiftMonth(y, m, -2), shiftMonth(y, m, -1)];
-    const cashFlows = months.map(([cy, cm]) => {
+    const deposits = ymd(y, m, 8) <= today ? [...months, [y, m] as [number, number]] : months;
+    const cashFlows = deposits.map(([cy, cm]) => {
         const date = ymd(cy, cm, 8);
         return { ...stamp, account: 'schwab', postedDate: date, effectiveDate: date, type: 'deposit', symbol: '', amountCents: MONTHLY_CENTS, action: 'MoneyLink Deposit', description: 'DEMO DEPOSIT', sourceRef: `demo:deposit:${date}`, source: 'manual' };
     });
@@ -122,7 +124,9 @@ export function demoData(userId: string, now: Date) {
     const eventDate = bars.filter((b) => b.symbol === 'QQQI').at(-30)!.date;
     const events = [{ userId, symbol: 'QQQI', type: 'index_add', date: eventDate, quote: 'DEMO: an example confirmed event, shown as a marker on the chart.', url: 'https://example.com/demo-event', candidateId: 'demo-event-1', confirmedAt: now }];
     const barStatus = DEMO_SYMBOLS.map((symbol) => ({ symbol, lastAttemptAt: now, lastSuccessAt: now, lastError: null, lastErrorAt: null }));
-    return { bars, fills, cashFlows, statements, watchlist, policy, orderSettings, prefs, barStatus, events };
+    // The last Schwab CSV import, two days ago: the order card's 35-day guard (R39) sees an up-to-date ledger
+    const imports = [{ userId, account: 'schwab', source: 'schwab_csv', fileName: 'demo.csv', fileSha256: 'demo', added: fills.length + cashFlows.length, skipped: 0, warnings: [], createdAt: new Date(now.getTime() - 2 * 86_400_000) }];
+    return { bars, fills, cashFlows, statements, watchlist, policy, orderSettings, prefs, barStatus, events, imports };
 }
 
 /** Creates the demo user through Better Auth itself (the same records sign-up writes) and fills the database. */
@@ -142,6 +146,7 @@ export async function seedDemo(db: Db, now = new Date()): Promise<{ userId: stri
     await db.collection('order_settings').insertMany(d.orderSettings);
     await db.collection('user_prefs').insertMany(d.prefs);
     await db.collection('events_calendar').insertMany(d.events);
+    await db.collection('ledger_imports').insertMany(d.imports);
     return { userId };
 }
 

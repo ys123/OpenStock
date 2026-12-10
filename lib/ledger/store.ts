@@ -43,11 +43,11 @@ export async function writeImport(userId: string, input: {
 }
 
 /** What the broker shows at a date, to reconcile against: IBKR's Open Positions and Cash Report. */
-export async function writeStatement(userId: string, account: LedgerAccount, source: 'manual' | 'ibkr_flex', s: { asOf: string; positions: Record<string, number>; cashCents: number }) {
+export async function writeStatement(userId: string, account: LedgerAccount, source: 'manual' | 'ibkr_flex', s: { asOf: string; positions: Record<string, number>; cashCents: number; marks?: Record<string, number> }) {
     const db = await connectToDatabase();
     await ledgerStatementModel(db).updateOne(
         { userId, account, source, asOf: s.asOf },
-        { $set: { positions: Object.entries(s.positions).map(([symbol, qty]) => ({ symbol, qty })), cashCents: s.cashCents }, $setOnInsert: { createdAt: new Date() } },
+        { $set: { positions: Object.entries(s.positions).map(([symbol, qty]) => (s.marks?.[symbol] ? { symbol, qty, markPrice: s.marks[symbol] } : { symbol, qty })), cashCents: s.cashCents }, $setOnInsert: { createdAt: new Date() } },
         { upsert: true },
     );
 }

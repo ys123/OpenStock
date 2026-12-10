@@ -29,3 +29,9 @@ export function mongooseModuleMock() {
         isWorkersRuntime: () => false,
     };
 }
+
+/** The running server's URI with a database name, for code that connects by itself (scripts run as a child process). */
+export function memoryDbUri(db = 'openstock-test'): string {
+    if (!server) throw new Error('memory db not started');
+    return server.getUri(db);
+}

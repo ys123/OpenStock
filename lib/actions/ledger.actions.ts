@@ -8,7 +8,10 @@ import {
 } from '@/database/models/ledger.model';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { parseSchwabCsv, type ActionRules } from '@/lib/ledger/schwab-csv';
-import { deriveHoldings, reconcile, type Holdings, type ReconcileResult } from '@/lib/ledger/derive';
+import { deriveHoldings, type Holdings, type ReconcileResult } from '@/lib/ledger/derive';
+import { marketDailyBarModel } from '@/database/models/market-daily-bar.model';
+import { markGaps, reconcileAt, reconcileHistory, reconciledThisMonth, HISTORY_ROWS, type HistoryRow, type MarkGap, type StatementRecord } from '@/lib/ledger/reconcile-history';
+import { nowInNewYork } from '@/lib/nyse-calendar';
 import { isCashFlowType, isLedgerAccount, type CashFlowType, type FillRow, type CashFlowRow, type LedgerAccount } from '@/lib/ledger/types';
 import { parseCents } from '@/lib/ledger/money';
 import { writeImport } from '@/lib/ledger/store';
@@ -28,6 +31,10 @@ export type LedgerView = {
     lastImport: { at: string; fileName: string; added: number; skipped: number; warnings: string[] } | null;
     statement: { asOf: string; positions: Record<string, number>; cashCents: number; createdAt: string } | null;
     reconcile: ReconcileResult | null;
+    /** R41: the last 12 reconciliations, newest first; statement prices off the stored close; this month's status */
+    history: HistoryRow[];
+    markGaps: MarkGap[];
+    reconciledThisMonth: boolean;
     rules: { action: string; type: CashFlowType }[];
 };
 
@@ -53,9 +60,11 @@ export async function getLedger(account: LedgerAccount = 'schwab'): Promise<Ledg
     const { db, fills, flows } = await loadEntries(userId, account);
     // Imports saved before R10 carry no account: they were all Schwab CSV files
     const importFilter = account === 'schwab' ? { userId, account: { $ne: 'ibkr' as const } } : { userId, account };
-    const [lastImport, statement, rules] = await Promise.all([
+    const monthStart = new Date(`${nowInNewYork().date.slice(0, 7)}-01T00:00:00Z`);
+    const [lastImport, statements, importsThisMonth, rules] = await Promise.all([
         ledgerImportModel(db).findOne(importFilter).sort({ createdAt: -1 }).lean(),
-        ledgerStatementModel(db).findOne({ userId, account }).sort({ asOf: -1, createdAt: -1 }).lean(),
+        ledgerStatementModel(db).find({ userId, account }).sort({ asOf: -1, createdAt: -1 }).limit(HISTORY_ROWS).lean(),
+        ledgerImportModel(db).countDocuments({ ...importFilter, createdAt: { $gte: monthStart } }),
         actionRuleModel(db).find({ userId, action: account === 'ibkr' ? /^ibkr:/ : { $not: /^ibkr:/ } }).sort({ action: 1 }).lean(),
     ]);
     const entries: LedgerEntry[] = [
@@ -71,12 +80,24 @@ export async function getLedger(account: LedgerAccount = 'schwab'): Promise<Ledg
         })),
     ].sort((a, b) => (a.postedDate < b.postedDate ? 1 : a.postedDate > b.postedDate ? -1 : 0));
     const holdings = deriveHoldings(entries);
-    const stmt = statement && {
-        asOf: statement.asOf,
-        positions: Object.fromEntries(statement.positions.map((p) => [p.symbol, p.qty])),
-        cashCents: statement.cashCents,
-        createdAt: new Date(statement.createdAt).toISOString(),
-    };
+    const records: StatementRecord[] = statements.map((s) => ({
+        asOf: s.asOf,
+        createdAt: new Date(s.createdAt).toISOString(),
+        positions: Object.fromEntries(s.positions.map((p) => [p.symbol, p.qty])),
+        cashCents: s.cashCents,
+        marks: Object.fromEntries(s.positions.filter((p) => typeof p.markPrice === 'number' && p.markPrice > 0).map((p) => [p.symbol, p.markPrice!])),
+    }));
+    const latest = records[0] ?? null;
+    const stmt = latest && { asOf: latest.asOf, positions: latest.positions, cashCents: latest.cashCents, createdAt: latest.createdAt };
+    // The statement's prices against the stored close of its date (or the session before), never a fetch
+    const closes: Record<string, number> = {};
+    if (latest && Object.keys(latest.marks).length) {
+        const Bars = marketDailyBarModel(db);
+        await Promise.all(Object.keys(latest.marks).map(async (symbol) => {
+            const bar = await Bars.findOne({ symbol, date: { $lte: latest.asOf } }, { _id: 0, close: 1 }).sort({ date: -1 }).lean();
+            if (bar?.close) closes[symbol] = bar.close;
+        }));
+    }
     return {
         account,
         holdings,
@@ -86,18 +107,21 @@ export async function getLedger(account: LedgerAccount = 'schwab'): Promise<Ledg
             added: lastImport.added, skipped: lastImport.skipped, warnings: lastImport.warnings,
         },
         statement: stmt,
-        reconcile: stmt ? reconcile(holdings, stmt) : null,
+        reconcile: stmt ? reconcileAt(entries, stmt) : null,
+        history: reconcileHistory(records, entries),
+        markGaps: latest ? markGaps(latest.marks, (sym) => closes[sym] ?? null) : [],
+        reconciledThisMonth: importsThisMonth > 0 || reconciledThisMonth(records.flatMap((r) => [r.asOf, r.createdAt.slice(0, 10)]), nowInNewYork().date),
         rules: rules.map((r) => ({ action: r.action, type: r.type })),
     };
 }
 
 // For the Profile card: when the last import happened and whether the ledger matched the latest statement.
-export async function getLedgerSummary(): Promise<{ lastImportAt: string | null; reconciled: boolean | null }> {
+export async function getLedgerSummary(): Promise<{ lastImportAt: string | null; reconciled: boolean | null; lastReconciledAsOf: string | null }> {
     try {
         const view = await getLedger();
-        return { lastImportAt: view.lastImport?.at ?? null, reconciled: view.reconcile ? view.reconcile.ok : null };
+        return { lastImportAt: view.lastImport?.at ?? null, reconciled: view.reconcile ? view.reconcile.ok : null, lastReconciledAsOf: view.statement?.asOf ?? null };
     } catch {
-        return { lastImportAt: null, reconciled: null };
+        return { lastImportAt: null, reconciled: null, lastReconciledAsOf: null };
     }
 }
 

@@ -44,3 +44,6 @@ next-env.d.ts
 
 # R24 screenshots (npm run e2e:screens)
 /screens/
+
+# editors
+.idea/

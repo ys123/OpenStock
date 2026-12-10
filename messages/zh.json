@@ -963,7 +963,12 @@
     "protocolIdlePending": "还没有现金闲置的数据",
     "protocolHow": "区间 = 均值 ± t(0.975, n−1) × sd ÷ √n，n < {min} 时只显示样本不足；MDE（最小可分辨差，80% 把握、双侧 5%）≈ {factor} × sd ÷ √n。区间半宽超过 {precision}% 时标样本不足，不据此改规则。",
     "protocolVersion": "复盘协议 v{version}，{date} 生效",
-    "protocolChanged": "改动：{keys}"
+    "protocolChanged": "改动：{keys}",
+    "cycleIdle": "平均闲置现金",
+    "cycleWait": "平均等待天数",
+    "cycleOpportunity": "估算机会成本",
+    "cycleNoBuys": "这个周期没有买入",
+    "cycleIdleHow": "现金闲置按账户算：每天收盘时账本里的现金（负数按 0，周末沿用前一个交易日），平均闲置 = 美元·天 ÷ 天数；等待天数 = 每笔入金或分配到账后到被买入用掉的天数，先进先出、按金额加权，算在到账的那个周期；机会成本是估算，假设这些钱当天就买入篮子（{basket}）的税后总回报。不到 1 股的零头属于规则内的闲置，照算。"
   },
   "FocusMode": {
     "label": "专注模式",

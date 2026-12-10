@@ -1,22 +1,44 @@
 import { getTranslations } from 'next-intl/server';
 import Panel from '@/components/Panel';
 import type { CycleReview } from '@/lib/review/store';
+import type { CycleRow, IdleRow } from '@/lib/review/cycle';
 
 const usd = (x: number | null) => (x === null ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}$${Math.abs(x).toFixed(2)}`);
 const price = (x: number | null) => (x === null ? '—' : x.toFixed(2));
+const cash = (cents: number | null) => (cents === null ? '—' : `$${(cents / 100).toFixed(2)}`);
+const days = (x: number | null) => (x === null ? '—' : x.toFixed(1));
+
+type Group = { key: string; account: CycleRow['account']; rows: CycleRow[]; idle: IdleRow | null };
+
+/** One group per cycle and account: its buy rows and (R50) its idle cash, which is per account, not per symbol. */
+function groupsOf(rows: readonly CycleRow[], idle: readonly IdleRow[]): Group[] {
+    const map = new Map<string, Group>();
+    const get = (key: string, account: CycleRow['account']) => {
+        const id = `${key}:${account}`;
+        let g = map.get(id);
+        if (!g) map.set(id, (g = { key, account, rows: [], idle: null }));
+        return g;
+    };
+    for (const r of rows) get(r.key, r.account).rows.push(r);
+    for (const i of idle) get(i.key, i.account).idle = i;
+    return [...map.values()].sort((a, b) => b.key.localeCompare(a.key) || a.account.localeCompare(b.account));
+}
 
 // /performance → "Each cycle" (R36): one row per cycle, account and symbol, newest first. Sums and means of the finished
-// cycles sit under the header. Formulas: lib/review/cycle.ts (requirements §10).
+// cycles sit under the header. Formulas: lib/review/cycle.ts (requirements §10). R50 adds idle cash per cycle and
+// account (spanning that account's symbol rows), and cycles with cash but no buy.
 export default async function CycleReviewPanel({ review }: { review: CycleReview | null }) {
     const t = await getTranslations('Performance');
     const rows = review?.rows ?? [];
     const totals = review?.totals;
+    const groups = groupsOf(rows, review?.idle ?? []);
+    const idleTotals = review?.idleTotals ?? { cycles: 0, avgIdleCents: null, waitDays: null, opportunityUsd: 0 };
     return (
         <Panel title={t('cycleTitle')} sub={t('cycleSub')}>
-            {rows.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('cycleNone')}</p> : (
+            {groups.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('cycleNone')}</p> : (
                 <div className="overflow-x-auto">
-                    <table className="w-full min-w-[680px] text-[13px] tabular-nums" data-cycle-review>
-                        <thead className="text-[12px] text-faint">
+                    <table className="w-full min-w-[980px] text-[13px] tabular-nums" data-cycle-review>
+                        <thead className="whitespace-nowrap text-[12px] text-faint">
                             <tr>
                                 <th className="px-3.5 py-2 text-start font-medium">{t('cycle')}</th>
                                 <th className="px-3.5 py-2 text-start font-medium">{t('cycleSymbol')}</th>
@@ -26,35 +48,63 @@ export default async function CycleReviewPanel({ review }: { review: CycleReview
                                 <th className="px-3.5 py-2 text-end font-medium">{t('cycleTiming')}</th>
                                 <th className="px-3.5 py-2 text-end font-medium">{t('cycleSplit')}</th>
                                 <th className="px-3.5 py-2 text-end font-medium">{t('cycleFees')}</th>
+                                <th className="px-3.5 py-2 text-end font-medium">{t('cycleIdle')}</th>
+                                <th className="px-3.5 py-2 text-end font-medium">{t('cycleWait')}</th>
+                                <th className="px-3.5 py-2 text-end font-medium">{t('cycleOpportunity')}</th>
                             </tr>
-                            {totals && totals.cycles > 0 && (
+                            {((totals && totals.cycles > 0) || idleTotals.cycles > 0) && (
                                 <tr className="border-t border-line font-semibold" data-cycle-totals>
-                                    <td className="px-3.5 py-2" colSpan={5}>{t('cycleTotals', { count: totals.cycles })}</td>
-                                    <td className="px-3.5 py-2 text-end">{usd(totals.timingUsd)}<div className="text-[11.5px] font-normal text-faint">{t('cycleMean', { value: usd(totals.meanTimingUsd) })}</div></td>
-                                    <td className="px-3.5 py-2 text-end">{usd(totals.splitVsLumpUsd)}<div className="text-[11.5px] font-normal text-faint">{t('cycleMean', { value: usd(totals.meanSplitVsLumpUsd) })}</div></td>
-                                    <td className="px-3.5 py-2 text-end">${(totals.feesCents / 100).toFixed(2)}</td>
+                                    <td className="px-3.5 py-2" colSpan={5}>{t('cycleTotals', { count: totals?.cycles ?? 0 })}</td>
+                                    <td className="px-3.5 py-2 text-end">{usd(totals?.timingUsd ?? null)}<div className="text-[11.5px] font-normal text-faint">{t('cycleMean', { value: usd(totals?.meanTimingUsd ?? null) })}</div></td>
+                                    <td className="px-3.5 py-2 text-end">{usd(totals?.splitVsLumpUsd ?? null)}<div className="text-[11.5px] font-normal text-faint">{t('cycleMean', { value: usd(totals?.meanSplitVsLumpUsd ?? null) })}</div></td>
+                                    <td className="px-3.5 py-2 text-end">{cash(totals?.feesCents ?? 0)}</td>
+                                    <td className="px-3.5 py-2 text-end" data-idle-total>{cash(idleTotals.avgIdleCents)}</td>
+                                    <td className="px-3.5 py-2 text-end">{days(idleTotals.waitDays)}</td>
+                                    <td className="px-3.5 py-2 text-end">{idleTotals.cycles ? usd(idleTotals.opportunityUsd) : '—'}</td>
                                 </tr>
                             )}
                         </thead>
                         <tbody>
-                            {rows.map((r) => (
-                                <tr key={`${r.key}-${r.account}-${r.symbol}`} className="border-t border-line align-top" data-cycle-row={r.key} data-status={r.status}>
-                                    <td className="px-3.5 py-2">{r.key}<div className="text-[11.5px] text-faint">{r.d1} – {r.next}</div></td>
-                                    <td className="px-3.5 py-2"><b className="mono">{r.symbol}</b> <span className="text-[12px] text-faint">{t(`accounts.${r.account}`)}</span></td>
-                                    <td className="px-3.5 py-2 text-end">{r.buys}{r.offPlan > 0 && <div className="text-[11.5px] text-down">{t('cycleOffPlan', { count: r.offPlan })}</div>}</td>
-                                    <td className="px-3.5 py-2 text-end">{price(r.avgA)}</td>
-                                    {r.status === 'done' ? (
-                                        <>
-                                            <td className="px-3.5 py-2 text-end">{price(r.avgB)}</td>
-                                            <td className="px-3.5 py-2 text-end">{usd(r.timingUsd)}</td>
-                                            <td className="px-3.5 py-2 text-end">{usd(r.splitVsLumpUsd)}</td>
-                                        </>
-                                    ) : (
-                                        <td className="px-3.5 py-2 text-end text-faint" colSpan={3}>{t(r.status === 'running' ? 'cycleRunning' : 'cycleIncomplete')}</td>
-                                    )}
-                                    <td className="px-3.5 py-2 text-end">${(r.feesCents / 100).toFixed(2)}</td>
-                                </tr>
-                            ))}
+                            {groups.map((g) => {
+                                const span = Math.max(1, g.rows.length);
+                                const idleCells = (
+                                    <>
+                                        <td rowSpan={span} className="px-3.5 py-2 text-end" data-idle>{g.idle ? cash(g.idle.avgIdleCents) : '—'}</td>
+                                        <td rowSpan={span} className="px-3.5 py-2 text-end">{g.idle ? days(g.idle.waitDays) : '—'}</td>
+                                        <td rowSpan={span} className="px-3.5 py-2 text-end">
+                                            {g.idle ? usd(g.idle.opportunityUsd) : '—'}
+                                            {g.idle?.status === 'running' && <div className="text-[11.5px] text-faint">{t('cycleRunning')}</div>}
+                                        </td>
+                                    </>
+                                );
+                                if (!g.rows.length) return (
+                                    <tr key={`${g.key}-${g.account}`} className="border-t border-line align-top" data-cycle-row={g.key} data-status="no-buys">
+                                        <td className="px-3.5 py-2">{g.key}{g.idle && <div className="text-[11.5px] text-faint">{g.idle.d1} – {g.idle.next}</div>}</td>
+                                        <td className="px-3.5 py-2"><span className="text-[12px] text-faint">{t(`accounts.${g.account}`)}</span></td>
+                                        <td className="px-3.5 py-2 text-end text-faint" colSpan={6}>{t('cycleNoBuys')}</td>
+                                        {idleCells}
+                                    </tr>
+                                );
+                                return g.rows.map((r, i) => (
+                                    <tr key={`${r.key}-${r.account}-${r.symbol}`} className="border-t border-line align-top" data-cycle-row={r.key} data-status={r.status}>
+                                        <td className="px-3.5 py-2">{r.key}<div className="text-[11.5px] text-faint">{r.d1} – {r.next}</div></td>
+                                        <td className="px-3.5 py-2"><b className="mono">{r.symbol}</b> <span className="text-[12px] text-faint">{t(`accounts.${r.account}`)}</span></td>
+                                        <td className="px-3.5 py-2 text-end">{r.buys}{r.offPlan > 0 && <div className="text-[11.5px] text-down">{t('cycleOffPlan', { count: r.offPlan })}</div>}</td>
+                                        <td className="px-3.5 py-2 text-end">{price(r.avgA)}</td>
+                                        {r.status === 'done' ? (
+                                            <>
+                                                <td className="px-3.5 py-2 text-end">{price(r.avgB)}</td>
+                                                <td className="px-3.5 py-2 text-end">{usd(r.timingUsd)}</td>
+                                                <td className="px-3.5 py-2 text-end">{usd(r.splitVsLumpUsd)}</td>
+                                            </>
+                                        ) : (
+                                            <td className="px-3.5 py-2 text-end text-faint" colSpan={3}>{t(r.status === 'running' ? 'cycleRunning' : 'cycleIncomplete')}</td>
+                                        )}
+                                        <td className="px-3.5 py-2 text-end">{cash(r.feesCents)}</td>
+                                        {i === 0 && idleCells}
+                                    </tr>
+                                ));
+                            })}
                         </tbody>
                     </table>
                 </div>
@@ -63,6 +113,7 @@ export default async function CycleReviewPanel({ review }: { review: CycleReview
                 {t('cycleBelowNote', { rate: Math.round((review?.touch21?.rate ?? 0.8) * 100), symbol: review?.touch21?.symbol ?? 'QQQ' })}
             </p>
             <p className="px-3.5 pb-3 text-[11.5px] text-faint">{t('cycleHow')}</p>
+            <p className="px-3.5 pb-3 text-[11.5px] text-faint" data-idle-note>{t('cycleIdleHow', { basket: review?.basket.length ? review.basket.join(' / ') : '—' })}</p>
         </Panel>
     );
 }

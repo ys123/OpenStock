@@ -18,7 +18,7 @@ export default async function ProtocolPanel({ view }: { view: ProtocolView | nul
         <Panel title={t('protocolTitle', { date: view.reviewDate })} sub={t('protocolSub', { date: view.reviewDate, version: view.version })}>
             <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-[13px] tabular-nums" data-protocol>
-                    <thead className="text-[12px] text-faint">
+                    <thead className="whitespace-nowrap text-[12px] text-faint">
                         <tr>
                             <th className="px-3.5 py-2 text-start font-medium">{t('protocolQuestion')}</th>
                             <th className="px-3.5 py-2 text-end font-medium">n</th>
@@ -54,7 +54,7 @@ export default async function ProtocolPanel({ view }: { view: ProtocolView | nul
                                     </>
                                 ) : q.id === 'focus' ? (
                                     <>
-                                        <td className="px-3.5 py-2.5 text-end">{q.onBlocks} / {q.offBlocks}</td>
+                                        <td className="whitespace-nowrap px-3.5 py-2.5 text-end">{q.onBlocks} / {q.offBlocks}</td>
                                         <td className="px-3.5 py-2.5 text-end text-faint" colSpan={3}>{t('protocolBlocks', { on: q.onBlocks, off: q.offBlocks, min: FOCUS_MIN_BLOCKS })}</td>
                                     </>
                                 ) : q.id === 'withholding' ? (

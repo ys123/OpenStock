@@ -12,7 +12,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text-summary", "text", "json-summary"],
-      include: ["lib/**", "app/**", "components/**", "database/**", "scripts/**"],
+      include: ["{lib,app,components,database,scripts}/**/*.{ts,tsx,mjs,js}"],
       exclude: ["**/*.d.ts", "**/*.json"],
     },
   },

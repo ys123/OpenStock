@@ -28,6 +28,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
+      # __tests__/profile-layout.test.tsx measures the Profile columns in a real browser (R16)
+      - name: Chromium for the layout test
+        run: npx playwright install --with-deps chromium
       - name: Type check
         run: npx tsc --noEmit
       - name: Lint

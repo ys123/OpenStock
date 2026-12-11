@@ -19,7 +19,8 @@ export type ShadowProgress = GateResult & {
     suggestion: { buyDate: string; ladder: LadderLeg[] } | null;
 };
 
-const BARS_FROM = '2026-08-01'; // enough sessions before the first buy date for the 60-gap markup
+// Enough sessions before every buy date for the markup window in force (R55: MARKUP_WINDOW gaps from MARKUP_WINDOW_SINCE)
+const BARS_FROM = '2024-08-01';
 
 // Called when /performance is read (no cron): records the prediction for every buy week once the session before it
 // has closed, and settles weeks that have ended. The buy dates follow the user's schedule (R15); a week already

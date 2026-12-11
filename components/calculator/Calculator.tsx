@@ -1,6 +1,6 @@
 'use client';
 
-import InfoTip from '@/components/ui/info-tip';
+import InfoTip, { TipText } from '@/components/ui/info-tip';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -16,7 +16,7 @@ import { compareLive, FINNHUB_POLL_MS, isRegularHours, shouldPollFinnhub, STREAM
 import type { Reference } from '@/lib/market/reference';
 import type { BaseRates } from '@/lib/base-rates';
 import type { ExposureView } from '@/lib/market/exposure';
-import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
+import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, MARKUP_WINDOW, MARKUP_WINDOW_BEFORE, MARKUP_WINDOW_SINCE, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
 import { currentCycle, dayOfWeek, fundingDayFor, holidayOn, isTradingDay, nowInNewYork, ymd, type Cycle, type FundingSchedule } from '@/lib/nyse-calendar';
 import { cardGate, type CardGate } from '@/lib/order-guard';
 import { cn } from '@/lib/utils';
@@ -508,8 +508,13 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                 ) : null}
                 <p className="flex flex-wrap items-center gap-2 text-faint" aria-live="polite">
                     {manual ? t('sourceManual', { symbol: sym }) : r === 'loading' ? t('sourceLoading', { symbol: sym }) : fetched
-                        ? t('source', { symbol: sym, date: fmt(fetched.date, { month: 'numeric', day: 'numeric' }), markup: (fetched.markup * 100).toFixed(1), source: 'Tiingo' })
+                        ? t('source', { symbol: sym, date: fmt(fetched.date, { month: 'numeric', day: 'numeric' }), markup: (fetched.markup * 100).toFixed(1), gaps: fetched.gaps, source: 'Tiingo' })
                         : t('sourceFailed', { symbol: sym })}
+                    {fetched && !manual && r !== 'loading' ? (
+                        <InfoTip label={t('markupInfoLabel')} guide="markup-window">
+                            <TipText>{t('markupInfo', { window: fetched.window ?? MARKUP_WINDOW, gaps: fetched.gaps, since: MARKUP_WINDOW_SINCE, before: MARKUP_WINDOW_BEFORE })}</TipText>
+                        </InfoTip>
+                    ) : null}
                     <button type="button" className="btn btn-ghost h-7" onClick={() => { const m = { ...st.manual }; delete m[sym]; update({ manual: m }); load1(sym); }}>
                         <RefreshCw className="size-3.5" /> {t('refresh')}
                     </button>

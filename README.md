@@ -70,6 +70,11 @@
    docker exec openstock node scripts/check-total-return.mjs QQQI
    ```
 
+5. **限价加价窗口回测**（R55，只读数据库，不调 Tiingo）：对每个代码比较 60 / 120 / 250 / 500 个交易日的窗口（当天成交率、成交价对开盘、加价每周变化），并按写死的规则给出该选哪个（QQQ 取最近 10 年，其他代码取全部已存历史）：
+   ```sh
+   docker exec openstock node scripts/markup-window-check.mjs QQQI QQQ
+   ```
+
 ## 定时任务（crontab 两条）<a name="cron"></a>
 
 两个脚本都是 POSIX sh，可以在 OpenWrt 的 BusyBox 下运行，不依赖 `scripts/` 里的其他文件。`CRON_SECRET` 从 compose 目录的 `.env` 读，不出现在命令行和 crontab 里。把脚本拷到 compose 目录旁边，`crontab -e`（OpenWrt 是 `/etc/crontabs/root`）加两行，然后 `/etc/init.d/cron restart`。时间按路由器的时区写；下面是新加坡时间，路由器是 UTC 时把小时减 8。

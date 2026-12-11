@@ -38,7 +38,9 @@ export async function syncProtocolSnapshot(userId: string, constants: unknown = 
     const versions = await read();
     const last = versions.at(-1);
     if (last && protocolKey(last.constants) === protocolKey(constants)) return versions;
-    const version = (last?.version ?? 0) + 1;
+    // The first snapshot of a user takes the protocol's own number; later changes count on from the last one
+    const own = (constants as { version?: unknown } | null)?.version;
+    const version = last ? last.version + 1 : typeof own === 'number' && own >= 1 ? own : 1;
     try {
         await Events.create({ userId, type: 'rule_change', at: now, ref: `review-protocol:v${version}`, data: { setting: SETTING, version, constants } });
     } catch (e) {

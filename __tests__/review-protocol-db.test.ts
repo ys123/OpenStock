@@ -13,24 +13,27 @@ afterAll(stopMemoryDb);
 beforeEach(clearMemoryDb);
 
 describe('protocol snapshots (B163)', () => {
-    it('writes v1 once, then v2 when a constant changes; both are listed', async () => {
-        const v1 = await syncProtocolSnapshot('user-a', PROTOCOL, new Date('2026-12-10T12:00:00Z'));
+    it('a user who had v1 gets v2 when a constant changes; both are listed (R55: the markup window)', async () => {
+        const v1Constants = Object.fromEntries(Object.entries(PROTOCOL).filter(([k]) => k !== 'version' && k !== 'markupWindow'));
+        const v1 = await syncProtocolSnapshot('user-a', v1Constants, new Date('2026-12-10T12:00:00Z'));
         expect(v1.map((v) => v.version)).toEqual([1]);
         expect(v1[0].constants.reviewDate).toBe('2027-06-07');
         // a second page load changes nothing
-        expect((await syncProtocolSnapshot('user-a', PROTOCOL)).map((v) => v.version)).toEqual([1]);
+        expect((await syncProtocolSnapshot('user-a', v1Constants)).map((v) => v.version)).toEqual([1]);
 
-        const changed = { ...PROTOCOL, idleDaysLimit: 10 };
-        const both = await syncProtocolSnapshot('user-a', changed, new Date('2027-01-05T12:00:00Z'));
-        expect(both.map((v) => [v.version, v.at.slice(0, 10), v.changed])).toEqual([[1, '2026-12-10', []], [2, '2027-01-05', ['idleDaysLimit']]]);
-        expect(both[1].constants.idleDaysLimit).toBe(10);
-        // another user starts at v1
-        expect((await syncProtocolSnapshot('user-b', PROTOCOL)).map((v) => v.version)).toEqual([1]);
+        const both = await syncProtocolSnapshot('user-a', PROTOCOL, new Date('2026-12-14T12:00:00Z'));
+        expect(both.map((v) => [v.version, v.at.slice(0, 10), v.changed])).toEqual([[1, '2026-12-10', []], [2, '2026-12-14', ['markupWindow', 'version']]]);
+        expect(both[1].constants.markupWindow).toMatchObject({ before: 60, since: '2026-12-14' });
+        // a later change counts on
+        const later = await syncProtocolSnapshot('user-a', { ...PROTOCOL, idleDaysLimit: 10 }, new Date('2027-01-05T12:00:00Z'));
+        expect(later.map((v) => [v.version, v.changed])).toEqual([[1, []], [2, ['markupWindow', 'version']], [3, ['idleDaysLimit']]]);
+        // a user with no snapshot yet starts at the protocol's own version
+        expect((await syncProtocolSnapshot('user-b', PROTOCOL)).map((v) => v.version)).toEqual([2]);
     });
 
-    it('two loads at once still give one v1', async () => {
+    it('two loads at once still give one snapshot', async () => {
         await Promise.all([syncProtocolSnapshot('user-a'), syncProtocolSnapshot('user-a'), syncProtocolSnapshot('user-a')]);
-        expect((await syncProtocolSnapshot('user-a')).map((v) => v.version)).toEqual([1]);
+        expect((await syncProtocolSnapshot('user-a')).map((v) => v.version)).toEqual([2]);
     });
 
     it('the panel view: five questions, the ledger withholding rate against the setting', async () => {

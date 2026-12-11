@@ -13,7 +13,7 @@ import { readPlanSchedule } from '@/lib/plan-schedule';
 import { addDays, nowInNewYork } from '@/lib/nyse-calendar';
 import { daysAgo, getDailyBarsResult } from '@/lib/market/daily-bars';
 import { lastCompleteIndex } from '@/lib/market/reference';
-import { stockMarkup } from '@/lib/order-calc';
+import { gapsFromBars, markupWindowOn, MARKUP_HISTORY_DAYS, NEW_LISTING_SESSIONS, stockMarkup } from '@/lib/order-calc';
 import type { Freshness } from '@/lib/market/freshness';
 import { HOLDING_EVENTS, averageCost, investedCost, needsReview, stockStatus, upcomingStockBuys, type HoldingEvent, type PlanFill, type StockPlan, type StockStatus } from '@/lib/stock-plan';
 
@@ -56,14 +56,18 @@ async function holdingEvents(userId: string, symbol: string, from: string): Prom
     return rows.map((r) => ({ type: r.type, date: r.date, quote: r.quote, url: r.url }));
 }
 
-export type StockReference = { date: string; closeCents: number; markup: number; newListing: boolean; freshness: Freshness };
+export type StockReference = { date: string; closeCents: number; markup: number; newListing: boolean; gaps: number; window: number; freshness: Freshness };
 
 async function stockReference(symbol: string, now = new Date()): Promise<StockReference | null> {
-    const daily = await getDailyBarsResult(symbol, daysAgo(186)).catch(() => null);
+    const daily = await getDailyBarsResult(symbol, daysAgo(MARKUP_HISTORY_DAYS)).catch(() => null);
     if (!daily?.bars.length) return null;
     const i = lastCompleteIndex(daily.bars, now);
     if (i < 0) return null;
-    return { date: daily.bars[i].date, closeCents: Math.round(daily.bars[i].close * 100), markup: stockMarkup(daily.bars, i), newListing: i + 1 < 60, freshness: daily.freshness };
+    const window = markupWindowOn(nowInNewYork(now).date);
+    return {
+        date: daily.bars[i].date, closeCents: Math.round(daily.bars[i].close * 100), markup: stockMarkup(daily.bars, i, window),
+        newListing: i + 1 < NEW_LISTING_SESSIONS, gaps: gapsFromBars(daily.bars, i, window).length, window, freshness: daily.freshness,
+    };
 }
 
 export type StockCard = {

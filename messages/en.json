@@ -922,7 +922,48 @@
     "yearDistGross": "Distributions",
     "yearWithheld": "Withheld",
     "yearWithheldRate": "Withheld %",
-    "year1042": "The broker's 1042-S is the final word on the year's numbers: check once it arrives. Withheld includes the symbol's year-end NRA Tax Adj (a positive one is a refund)."
+    "year1042": "The broker's 1042-S is the final word on the year's numbers: check once it arrives. Withheld includes the symbol's year-end NRA Tax Adj (a positive one is a refund).",
+    "protocolTitle": "Review protocol ({date})",
+    "protocolSub": "The questions, metrics and criteria for {date}, written down beforehand and not changed afterwards. Now v{version}; read only.",
+    "protocolQuestion": "Question",
+    "protocolEstimate": "Estimate",
+    "protocolInterval": "95% interval",
+    "protocolQ": {
+      "timing": "Does timing within the week matter (timing gap ÷ daily average B)",
+      "splitVsLump": "Cost of buying weekly (weekly vs lump ÷ cycle average A)",
+      "focus": "Does focus mode help",
+      "withholding": "Actual withholding rate",
+      "idle": "Idle cash"
+    },
+    "protocolCriterion": {
+      "timing": "Criterion: the interval contains 0 → timing within the week has no measurable effect; keep buying weekly.",
+      "splitVsLump": "Criterion: the whole interval below 0 (weekly buying cost more), and off-plan fills = 0 and mean regret ≤ {regret}.",
+      "focus": "Criterion: the alternating trial, at least {blocks} finished four-week blocks with focus on and with it off (two quarters), then compare.",
+      "withholding": "Criterion: the ledger's actual rate is more than {gap} percentage points from the setting.",
+      "idle": "Criterion: deposits and distributions wait more than {days} days on average."
+    },
+    "protocolThen": {
+      "timing": "No measurable effect of timing within the week: keep buying weekly.",
+      "splitVsLump": "\"Buy once a month\" may be discussed as an option (cooling-off still applies; you decide).",
+      "focus": "Off-plan fills, page views and regret can be compared between the two states.",
+      "withholding": "Set the rate to the ledger's actual value (a correction of fact, no cooling-off).",
+      "idle": "Look for the cause (a missed order, a wrong funding day); the rule stays."
+    },
+    "protocolStatus": {
+      "running": "Running",
+      "insufficient": "Too few",
+      "met": "Criterion met"
+    },
+    "protocolNoChange": "Do not change a rule on this",
+    "protocolProjection": "At today's volatility, by {date} there will be about {n} cycles, enough to tell apart differences above {mde}%.",
+    "protocolFocusCompare": "Per four weeks: off-plan fills on {onOff} / off {offOff}; page views on {onViews} / off {offViews}; regret on {onRegret} / off {offRegret}",
+    "protocolBlocks": "Finished blocks: on {on}, off {off} ({min} each needed)",
+    "protocolWithholding": "Ledger {actual} · setting {setting}",
+    "protocolIdle": "Average wait {days} days",
+    "protocolIdlePending": "No idle-cash numbers yet",
+    "protocolHow": "Interval = mean ± t(0.975, n−1) × sd ÷ √n; under n = {min} only \"too few\". MDE (smallest detectable difference, 80% power, two-sided 5%) ≈ {factor} × sd ÷ √n. An interval wider than {precision}% on either side is marked too few: no rule changes on it.",
+    "protocolVersion": "Review protocol v{version}, in force from {date}",
+    "protocolChanged": "Changed: {keys}"
   },
   "FocusMode": {
     "label": "Focus mode",

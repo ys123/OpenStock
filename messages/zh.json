@@ -922,7 +922,48 @@
     "yearDistGross": "分配总额",
     "yearWithheld": "实际预扣",
     "yearWithheldRate": "实际预扣率",
-    "year1042": "年度数字以券商的 1042-S 为准，收到后核对一次。实际预扣含同代码的年底 NRA Tax Adj 调整（正数是退回）。"
+    "year1042": "年度数字以券商的 1042-S 为准，收到后核对一次。实际预扣含同代码的年底 NRA Tax Adj 调整（正数是退回）。",
+    "protocolTitle": "复盘协议（{date}）",
+    "protocolSub": "事先写下 {date} 要回答的问题、指标和判据，跑完不改。当前 v{version}；这一节只读。",
+    "protocolQuestion": "问题",
+    "protocolEstimate": "当前估计",
+    "protocolInterval": "95% 区间",
+    "protocolQ": {
+      "timing": "周内时机有没有影响（择时差 ÷ 逐日均价 B）",
+      "splitVsLump": "分周买的成本（分周 vs 一次买完 ÷ 周期均价 A）",
+      "focus": "专注模式有没有用",
+      "withholding": "实际预扣率",
+      "idle": "现金闲置"
+    },
+    "protocolCriterion": {
+      "timing": "判据：区间包含 0 → 周内时机无可测影响，维持每周买。",
+      "splitVsLump": "判据：区间整体低于 0（分周买更贵），并且计划外成交 = 0、平均后悔分 ≤ {regret}。",
+      "focus": "判据：沿用单人交替试验，专注模式开、关各至少 {blocks} 个完整的 4 周区块（两个季度）后比较。",
+      "withholding": "判据：账本实际预扣率与设置相差超过 {gap} 个百分点。",
+      "idle": "判据：入金和分配的平均等待天数超过 {days} 天。"
+    },
+    "protocolThen": {
+      "timing": "周内时机无可测影响，维持每周买。",
+      "splitVsLump": "“改为每月一次买完”可以列为讨论选项（仍走冷静期，由你决定）。",
+      "focus": "可以比较两种状态的计划外成交、页面访问和后悔分。",
+      "withholding": "把设置改成账本的实际值（事实修正，不走冷静期）。",
+      "idle": "检查原因（漏单、到账日设错），不改规则。"
+    },
+    "protocolStatus": {
+      "running": "进行中",
+      "insufficient": "样本不足",
+      "met": "已满足判据"
+    },
+    "protocolNoChange": "不据此改规则",
+    "protocolProjection": "按现在的波动，到 {date} 大约有 {n} 个周期，能分辨出 {mde}% 以上的差别。",
+    "protocolFocusCompare": "每 4 周平均：计划外成交 开 {onOff} / 关 {offOff}；页面访问 开 {onViews} / 关 {offViews}；后悔分 开 {onRegret} / 关 {offRegret}",
+    "protocolBlocks": "完整区块：开 {on}，关 {off}（各需 {min}）",
+    "protocolWithholding": "账本 {actual} · 设置 {setting}",
+    "protocolIdle": "平均等待 {days} 天",
+    "protocolIdlePending": "还没有现金闲置的数据",
+    "protocolHow": "区间 = 均值 ± t(0.975, n−1) × sd ÷ √n，n < {min} 时只显示样本不足；MDE（最小可分辨差，80% 把握、双侧 5%）≈ {factor} × sd ÷ √n。区间半宽超过 {precision}% 时标样本不足，不据此改规则。",
+    "protocolVersion": "复盘协议 v{version}，{date} 生效",
+    "protocolChanged": "改动：{keys}"
   },
   "FocusMode": {
     "label": "专注模式",

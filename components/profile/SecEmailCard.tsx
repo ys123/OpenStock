@@ -22,7 +22,6 @@ export default function SecEmailCard({ initial }: { initial: string }) {
     });
     return (
         <form className="flex flex-col gap-2 p-4 text-[13px]" onSubmit={(e) => { e.preventDefault(); save(); }}>
-            <p className="text-faint">{t('help')}</p>
             <div className="flex gap-2">
                 <input type="email" className="h-8 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2" value={value} onChange={(e) => setValue(e.target.value)} placeholder={t('placeholder')} aria-label={t('label')} autoComplete="email" />
                 <button type="submit" className="btn btn-primary h-8" disabled={pending}>{t('save')}</button>

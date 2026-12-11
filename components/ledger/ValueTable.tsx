@@ -130,8 +130,7 @@ export default async function ValueTable({ value, prices, nextEx = {} }: {
                 ))}
             </dl>
             <p className="px-3.5 pb-3 text-[12px] text-faint">
-                {t('value.closeNote')}
-                {value.missingPrices.length > 0 && ` ${t('value.noPrice', { symbols: value.missingPrices.join(', ') })}`}
+                {value.missingPrices.length > 0 && t('value.noPrice', { symbols: value.missingPrices.join(', ') })}
                 {prices.stale.length > 0 && ` * ${t('value.staleHint')}`}
             </p>
         </div>

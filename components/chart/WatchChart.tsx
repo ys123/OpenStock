@@ -1,5 +1,6 @@
 'use client';
 
+import InfoTip from '@/components/ui/info-tip';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
@@ -73,7 +74,10 @@ function StatsTable({ rows, w }: { rows: PeriodStats[]; w: number }) {
                     ))}
                 </tbody>
             </table>
-            <p className="pt-1 text-[11.5px] text-faint">{t('stats.note', { w, from: rows[0].from, to: rows[0].to })}</p>
+            <p className="flex items-center gap-1 pt-1 text-[11.5px] text-faint">
+                <span className="num">{rows[0].from} – {rows[0].to}</span>
+                <InfoTip label={t('stats.label')} guide="total-return">{t('stats.note', { w, from: rows[0].from, to: rows[0].to })}</InfoTip>
+            </p>
         </div>
     );
 }

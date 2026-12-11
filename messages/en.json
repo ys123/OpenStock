@@ -124,7 +124,7 @@
     "passwordTitle": "Password",
     "passwordSub": "Changing it signs out your other devices",
     "apiKeysTitle": "API keys",
-    "apiKeysSub": "Keys for the optional cards on stock pages. Saved encrypted and never shown again.",
+    "apiKeysSub": "Keys for the optional cards on stock pages",
     "brokerConnectionTitle": "Broker connection",
     "brokerConnectionSub": "Where account data comes from, and when it last arrived",
     "focusTitle": "Focus mode",
@@ -133,10 +133,12 @@
     "secEmailTitle": "SEC contact email",
     "fundingTitle": "Buying settings",
     "dataSourcesTitle": "Data sources",
-    "dataSourcesSub": "Where price data comes from, when each source last answered, and the stored daily bars",
+    "dataSourcesSub": "Where price data comes from and the stored daily bars",
     "chartCredit": "Charts are drawn with",
     "basedOn": "Based on OpenStock",
-    "sourceCode": "Source code"
+    "sourceCode": "Source code",
+    "apiKeysInfo": "Saved encrypted and never shown again.",
+    "dataSourcesInfo": "Tiingo daily bars are stored by two rules. Power: every symbol looked at (stock page, /market compare, picked in search) plus watchlists, holdings and basket; ten years on first sight, then each close, for good; safety cap 2,000. Starter: holdings and basket always (even past 30); watchlist symbols, first added first, up to 30 in all; everything else is shown from memory for six hours. Switching plans deletes nothing; after Power → Starter the extra symbols are marked paused."
   },
   "LedgerPage": {
     "metaTitle": "Ledger",
@@ -243,7 +245,8 @@
       "note": "Negative means your buy was followed by a deeper dip than the week's average day. The verdict uses 21 sessions and needs t ≤ −2.",
       "pending": "{count, plural, one {# buy is} other {# buys are}} not counted yet (under 21 sessions old, or no stored bars).",
       "stockTitle": "Entry audit · stocks",
-      "stockSub": "Stock buys on their own, against a random day of the same week; not mixed with the ETFs."
+      "stockSub": "Stock buys, on their own",
+      "stockInfo": "Each stock buy against a random day of the same week; not mixed with the ETFs."
     },
     "pendingEventsTitle": "Pending events",
     "pendingEventsSub": "{count, plural, =0 {Nothing to confirm} one {# proposal, with its source sentence} other {# proposals, each with its source sentence}}",
@@ -256,7 +259,7 @@
       "schwab": "Charles Schwab {value}"
     },
     "ibkrPullTitle": "Automatic pull",
-    "ibkrPullSub": "Flex Web Service, every day at 09:00 Singapore time",
+    "ibkrPullSub": "Pulled daily at 09:00 Singapore time",
     "ibkrNotConnected": "Not connected: add the Flex token and Query ID in Profile → Broker connection",
     "reconcileTitleIbkr": "Check against IBKR",
     "notReconciledThisMonth": "Not reconciled this month: nothing imported and no statement entered this month.",
@@ -268,7 +271,8 @@
     "historyShares": "Shares",
     "historyCash": "Cash difference",
     "historySharesOk": "Match",
-    "historySharesBad": "Differ"
+    "historySharesBad": "Differ",
+    "ibkrPullInfo": "Through the IBKR Flex Web Service; no user name or password is stored."
   },
   "Calculator": {
     "metaTitle": "This week's order",
@@ -649,7 +653,7 @@
     "holdingsTitle": "Holdings",
     "holdingsSub": "Largest positions and option legs",
     "factsTitle": "Fund facts",
-    "viaAlphaVantage": "Sectors and costs · via Alpha Vantage, refreshed weekly",
+    "viaAlphaVantage": "Sectors and costs · Alpha Vantage",
     "topHoldings": "Top {count}",
     "ofFund": "{weight} of the fund",
     "optionLegs": "Options written",
@@ -666,7 +670,8 @@
     "leveraged": "Leveraged",
     "yes": "Yes",
     "no": "No",
-    "sectors": "Sector allocation"
+    "sectors": "Sector allocation",
+    "factsInfo": "From Alpha Vantage ETF_PROFILE, refreshed weekly."
   },
   "StockPage": {
     "financialsTitle": "Financials",
@@ -820,7 +825,7 @@
   "Performance": {
     "title": "Review",
     "shadowTitle": "Shadow signals",
-    "shadowSub": "Recorded every buy week, never traded. Gates fixed in advance: {weeks} weeks, at least {edge}% cheaper a week than the rule, t above the bar for {tests, plural, one {# test} other {# tests}}.",
+    "shadowSub": "A shadow signal: recorded, never traded",
     "shadowNone": "No shadow data yet: it needs the stored daily bars.",
     "shadowNote": "A signal's suggested prices stay hidden until it passes every gate. The gates cannot be changed here.",
     "signal": "Signal",
@@ -843,7 +848,7 @@
       "ladder": "50% at the rule's limit, 30% at −1%, 20% at −2% until the week's last day, then the rest at +0.5%."
     },
     "behaviorTitle": "Focus mode trial",
-    "behaviorSub": "Four-week blocks: page views, off-plan fills, average regret (1–5)",
+    "behaviorSub": "Four-week blocks: views, off-plan fills, regret",
     "behaviorNone": "Nothing recorded yet.",
     "behaviorNote": "Off plan: a sell, a symbol outside the plan's ETFs, or a trade before the first planned buy. Averages use finished blocks only; a block counts as focus on when it was on more than half the time. Recorded on this server only.",
     "block": "Block",
@@ -877,7 +882,7 @@
     "fundingSub": "Each change applies from the next month's buys",
     "fundingChange": "Day {old} → day {value}, from the {from} buys",
     "boundaryTitle": "Boundary weeks",
-    "boundarySub": "Weeks where a cycle's last buy and the next cycle's first share a week: your choice, and the worst dip over the next 5 and 21 sessions, merged (all at d1's close) versus split (each at its close, weighted by planned amount)",
+    "boundarySub": "Boundary weeks: your choice and the dip after",
     "boundaryNone": "No boundary week yet.",
     "boundaryWeek": "Last buy / d1",
     "boundaryChoice": "Choice",
@@ -891,7 +896,7 @@
     "boundaryFew": "{n} weeks with complete data, fewer than {min}: data only, no conclusion.",
     "boundaryMean": "{n} weeks: merged minus split, 21-session worst dip, mean {diff} (t = {t}). Negative means the merged weeks dipped deeper.",
     "stockTitle": "Stocks: reason cards and reviews",
-    "stockSub": "Every version of each stock's reason card, and your answers at a 30% drawdown.",
+    "stockSub": "Each reason card's versions and your answers at −30%",
     "stockNone": "No stock reason cards or reviews yet.",
     "stockReasonVersion": "v{version} · {date}",
     "stockReviews": "Reviews",
@@ -905,14 +910,14 @@
     "stockPlanNone": "none",
     "stockPlanValue": "budget {budget} · {buys} buys · {start}",
     "watchTitle": "Watching",
-    "watchSub": "Watch sessions and minutes per week, beside off-plan trades and policy changes",
+    "watchSub": "Watch sessions and minutes per week",
     "week": "Week (from Monday)",
     "watchSessions": "Sessions",
     "watchMinutes": "Minutes",
     "policyChanges": "Policy changes",
     "watchNone": "No watching recorded yet.",
     "cycleTitle": "Each cycle",
-    "cycleSub": "Cycle average A against the daily average B (what buying the same amount every day would have cost), and weekly buys against buying it all on the first day",
+    "cycleSub": "Each cycle's average, timing gap and weekly vs lump",
     "cycleNone": "No buys yet",
     "cycle": "Cycle",
     "cycleSymbol": "Symbol",
@@ -934,7 +939,7 @@
       "ibkr": "IBKR"
     },
     "yearTitle": "Each year",
-    "yearSub": "XIRR: money in is negative, the end value positive; distributions stay in the account and are not external flows. Valued at {date} (the last full session’s close)",
+    "yearSub": "XIRR and yearly figures · valued at {date}",
     "yearNone": "No ledger entries yet",
     "year": "Year",
     "yearXirr": "XIRR {scope}",
@@ -955,7 +960,7 @@
     "yearWithheldRate": "Withheld %",
     "year1042": "The broker's 1042-S is the final word on the year's numbers: check once it arrives. Withheld includes the symbol's year-end NRA Tax Adj (a positive one is a refund).",
     "protocolTitle": "Review protocol ({date})",
-    "protocolSub": "The questions, metrics and criteria for {date}, written down beforehand and not changed afterwards. Now v{version}; read only.",
+    "protocolSub": "v{version} · read only, not changed afterwards",
     "protocolQuestion": "Question",
     "protocolEstimate": "Estimate",
     "protocolInterval": "95% interval",
@@ -999,7 +1004,13 @@
     "cycleWait": "Average wait (days)",
     "cycleOpportunity": "Estimated opportunity cost",
     "cycleNoBuys": "No buy in this cycle",
-    "cycleIdleHow": "Idle cash is per account: the ledger's cash at each close (0 when negative; weekends carry the last trading day), average = dollar-days ÷ days; wait = days from each deposit or distribution to the buy that spent it, first in first out, weighted by amount, in the cycle it arrived; the opportunity cost is an estimate, as if the money had bought the basket ({basket}) after tax the day it arrived. Remainders under one share are idle within the rule and are counted the same."
+    "cycleIdleHow": "Idle cash is per account: the ledger's cash at each close (0 when negative; weekends carry the last trading day), average = dollar-days ÷ days; wait = days from each deposit or distribution to the buy that spent it, first in first out, weighted by amount, in the cycle it arrived; the opportunity cost is an estimate, as if the money had bought the basket ({basket}) after tax the day it arrived. Remainders under one share are idle within the rule and are counted the same.",
+    "boundaryInfo": "Weeks where a cycle's last buy and the next cycle's first share a week: your choice, and the worst dip over the next 5 and 21 sessions, merged (all at d1's close) versus split (each at its close, weighted by planned amount)",
+    "cycleInfo": "Cycle average A against the daily average B (what buying the same amount every day would have cost), and weekly buys against buying it all on the first day",
+    "protocolInfo": "The questions, metrics and criteria for {date}, written down beforehand and not changed afterwards. Read only here: a change is a new version.",
+    "shadowInfo": "Recorded every buy week, never traded. Gates fixed in advance: {weeks} weeks, at least {edge}% cheaper a week than the rule, t above the bar for {tests, plural, one {# test} other {# tests}}.",
+    "watchInfo": "Shown beside off-plan trades and policy changes, to see whether watching led to off-plan actions.",
+    "yearInfo": "XIRR: money in is negative, the end value positive; distributions stay in the account and are not external flows. Valued at the last full session’s close."
   },
   "FocusMode": {
     "label": "Focus mode",
@@ -1191,7 +1202,7 @@
   },
   "StockOrders": {
     "title": "Stocks",
-    "sub": "Bought in steps against the loss budget and reason card you wrote; one order per stock a week, on the week's first trading day.",
+    "sub": "Bought in steps against your loss budget and reason card",
     "planLine": "Loss budget {budget} · cap {cap} at cost · {buys} buys",
     "pending": "v{version} is cooling off, takes effect {date}",
     "needsSetup": "Fill in the loss budget and reason card first",
@@ -1219,11 +1230,12 @@
     "baseRates": "Estimate: in the past, {symbol} traded below the buy price within 21 sessions about {touch21} of the time, with a median drawdown of about {mae21}. History only, not a forecast",
     "when": "{date}, after the {time} open · buy {index} of {count}",
     "stale": "No close for the last session yet, so no limit can be worked out",
-    "notesTitle": "Notes"
+    "notesTitle": "Notes",
+    "info": "One order per stock a week, on the week's first trading day, only against the budget and reasons you wrote; no view on the stock."
   },
   "StockPlan": {
     "title": "My plan",
-    "sub": "The loss budget, number of buys and reason card are yours to fill in; this page has no view on the stock.",
+    "sub": "Loss budget, buys and reason card are yours",
     "isFund": "This is an ETF. ETFs are set in the basket on the order plan, not here.",
     "planTitle": "Loss-budget plan",
     "planInForce": "In force: loss budget {budget}, cap {cap} at cost, {buys} buys, starting the week of {start}",
@@ -1269,7 +1281,8 @@
       "why": "Write the reason (3 to 1000 characters)",
       "checklist": "Keep at least one question (at most 6)"
     },
-    "collapsedTitle": "Adding it to the plan takes a {days}-day cooling-off period"
+    "collapsedTitle": "Adding it to the plan takes a {days}-day cooling-off period",
+    "info": "The loss budget, number of buys and reason card are yours to fill in; this page has no view on the stock."
   },
   "StockReview": {
     "title": "{symbol} review",
@@ -1294,7 +1307,7 @@
   },
   "Chart": {
     "title": "Chart",
-    "decisionSub": "Weekly · since held · drawn here from Tiingo daily bars",
+    "decisionSub": "Weekly · since held · Tiingo daily bars",
     "noBarsTitle": "No daily bars",
     "noBarsBody": "No daily bars (Tiingo doesn't cover this market).",
     "loadFailed": "The chart couldn't load; the rest of the page still works.",
@@ -1341,7 +1354,7 @@
     "withholdingLink": "Check in Profile",
     "source": "Tiingo daily · through the {date} close",
     "sourceStale": "Tiingo daily · through the {date} close (behind the last session)",
-    "watchSub": "Watch · long spans · drawn from Tiingo daily bars",
+    "watchSub": "Watch · long spans · Tiingo daily bars",
     "viewLabel": "View",
     "viewPlan": "Decision",
     "viewWatch": "Watch",
@@ -1373,7 +1386,8 @@
       "ddDates": "{peak} → {trough}",
       "vol": "Annualized volatility",
       "dist": "Distributions, last 12 mo (after tax)",
-      "note": "{from} to {to}. Return, drawdown and volatility on the after-tax total return ({w}% withholding); annualized only over a year or more; distribution rate = last 12 months after tax ÷ last price. History, not a forecast."
+      "note": "{from} to {to}. Return, drawdown and volatility on the after-tax total return ({w}% withholding); annualized only over a year or more; distribution rate = last 12 months after tax ÷ last price. History, not a forecast.",
+      "label": "Period stats"
     },
     "intraday": {
       "iexNote": "Intraday data comes from one exchange, IEX: its prices are close to the whole market, its volume is a small slice, so no volume is shown.",
@@ -1402,5 +1416,9 @@
       "yes": "Yes",
       "no": "No"
     }
+  },
+  "InfoTip": {
+    "label": "About: {label}",
+    "more": "More in the user guide"
   }
 }

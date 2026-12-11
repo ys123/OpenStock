@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import Panel from '@/components/Panel';
+import { TipText } from '@/components/ui/info-tip';
 import { FOCUS_MIN_BLOCKS, IDLE_DAYS_LIMIT, MDE_FACTOR, MIN_N, PRECISION_PCT, REGRET_MAX, WITHHOLDING_GAP, type ProtocolQuestion } from '@/lib/review/protocol';
 import type { ProtocolView } from '@/lib/review/protocol-store';
 
@@ -15,7 +16,7 @@ export default async function ProtocolPanel({ view }: { view: ProtocolView | nul
     const statusClass = (s: ProtocolQuestion['status']) => (s === 'met' ? 'text-up' : s === 'insufficient' ? 'text-faint' : '');
     const params = { gap: +(WITHHOLDING_GAP * 100).toFixed(2), days: IDLE_DAYS_LIMIT, regret: REGRET_MAX, blocks: FOCUS_MIN_BLOCKS };
     return (
-        <Panel title={t('protocolTitle', { date: view.reviewDate })} sub={t('protocolSub', { date: view.reviewDate, version: view.version })}>
+        <Panel title={t('protocolTitle', { date: view.reviewDate })} sub={t('protocolSub', { version: view.version })} info={<><TipText>{t('protocolInfo', { date: view.reviewDate })}</TipText><TipText>{t('protocolHow', { factor: MDE_FACTOR, min: MIN_N, precision: PRECISION_PCT })}</TipText></>} guide="review-protocol">
             <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-[13px] tabular-nums" data-protocol>
                     <thead className="whitespace-nowrap text-[12px] text-faint">
@@ -78,7 +79,6 @@ export default async function ProtocolPanel({ view }: { view: ProtocolView | nul
                     </tbody>
                 </table>
             </div>
-            <p className="px-3.5 pb-2 pt-2 text-[12px] text-faint">{t('protocolHow', { factor: MDE_FACTOR, min: MIN_N, precision: PRECISION_PCT })}</p>
             <ul className="px-3.5 pb-3 text-[12px] text-faint" data-protocol-versions>
                 {view.versions.map((v) => <li key={v.version} data-protocol-version={v.version}>{t('protocolVersion', { version: v.version, date: v.at.slice(0, 10) })}{v.changed.length > 0 && ` · ${t('protocolChanged', { keys: v.changed.join(', ') })}`}</li>)}
             </ul>

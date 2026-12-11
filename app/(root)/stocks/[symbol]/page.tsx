@@ -57,7 +57,7 @@ async function MyPlan({ symbol, inPlan, coolingDays }: { symbol: string; inPlan:
         );
     }
     return (
-        <Panel id="my-plan" title={t('title')} sub={t('sub')}>
+        <Panel id="my-plan" title={t('title')} sub={t('sub')} info={t('info')} guide="stock-rules">
             <StockPlanPanel panel={panel} />
         </Panel>
     );
@@ -86,7 +86,7 @@ async function FundamentalsBand({ symbol, view }: { symbol: string; view: ChartV
     const e = await getTranslations('EtfProfile');
     if (view === 'watch') {
         return (
-            <Panel title={e('factsTitle')} sub={e('viaAlphaVantage')}>
+            <Panel title={e('factsTitle')} sub={e('viaAlphaVantage')} info={e('factsInfo')}>
                 <EtfFactsCard profile={etf} />
             </Panel>
         );
@@ -96,7 +96,7 @@ async function FundamentalsBand({ symbol, view }: { symbol: string; view: ChartV
             <Panel title={e('holdingsTitle')} sub={e('holdingsSub')}>
                 <EtfHoldingsCard profile={etf} />
             </Panel>
-            <Panel title={e('factsTitle')} sub={e('viaAlphaVantage')}>
+            <Panel title={e('factsTitle')} sub={e('viaAlphaVantage')} info={e('factsInfo')}>
                 <EtfFactsCard profile={etf} />
             </Panel>
         </div>

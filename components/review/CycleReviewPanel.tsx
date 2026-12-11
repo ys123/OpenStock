@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import Panel from '@/components/Panel';
+import { TipText } from '@/components/ui/info-tip';
 import type { CycleReview } from '@/lib/review/store';
 import type { CycleRow, IdleRow } from '@/lib/review/cycle';
 
@@ -34,7 +35,7 @@ export default async function CycleReviewPanel({ review }: { review: CycleReview
     const groups = groupsOf(rows, review?.idle ?? []);
     const idleTotals = review?.idleTotals ?? { cycles: 0, avgIdleCents: null, waitDays: null, opportunityUsd: 0 };
     return (
-        <Panel title={t('cycleTitle')} sub={t('cycleSub')}>
+        <Panel title={t('cycleTitle')} sub={t('cycleSub')} info={<><TipText>{t('cycleInfo')}</TipText><TipText>{t('cycleHow')}</TipText><TipText>{t('cycleIdleHow', { basket: review?.basket.length ? review.basket.join(' / ') : '—' })}</TipText></>} guide="cycle-review">
             {groups.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('cycleNone')}</p> : (
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[980px] text-[13px] tabular-nums" data-cycle-review>
@@ -112,8 +113,6 @@ export default async function CycleReviewPanel({ review }: { review: CycleReview
             <p className="px-3.5 pb-3 pt-2 text-[12px] text-faint" data-below-note>
                 {t('cycleBelowNote', { rate: Math.round((review?.touch21?.rate ?? 0.8) * 100), symbol: review?.touch21?.symbol ?? 'QQQ' })}
             </p>
-            <p className="px-3.5 pb-3 text-[11.5px] text-faint">{t('cycleHow')}</p>
-            <p className="px-3.5 pb-3 text-[11.5px] text-faint" data-idle-note>{t('cycleIdleHow', { basket: review?.basket.length ? review.basket.join(' / ') : '—' })}</p>
         </Panel>
     );
 }

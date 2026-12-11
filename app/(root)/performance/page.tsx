@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import Panel from '@/components/Panel';
+import { TipText } from '@/components/ui/info-tip';
 import { MIN_EDGE, MIN_WEEKS } from '@/lib/shadow/gates';
 import { getShadowProgress } from '@/lib/shadow/store';
 import { SHADOW_TESTS } from '@/lib/shadow/signals';
@@ -52,7 +53,7 @@ export default async function PerformancePage() {
             <ProtocolPanel view={protocol} />
             <CycleReviewPanel review={cycles} />
             <AnnualReviewPanel review={annual} />
-            <Panel title={t('shadowTitle')} sub={t('shadowSub', { weeks: MIN_WEEKS, edge: (MIN_EDGE * 100).toFixed(1), tests: SHADOW_TESTS })}>
+            <Panel title={t('shadowTitle')} sub={t('shadowSub')} info={<><TipText>{t('shadowInfo', { weeks: MIN_WEEKS, edge: (MIN_EDGE * 100).toFixed(1), tests: SHADOW_TESTS })}</TipText><TipText>{t('shadowNote')}</TipText></>} guide="shadow">
                 {progress.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('shadowNone')}</p> : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[560px] text-[13px] tabular-nums">
@@ -89,7 +90,6 @@ export default async function PerformancePage() {
                         </table>
                     </div>
                 )}
-                <p className="px-3.5 pb-3 text-[12px] text-faint">{t('shadowNote')}</p>
             </Panel>
 
             <Panel title={t('policyTitle')} sub={t('policySub')}>
@@ -130,7 +130,7 @@ export default async function PerformancePage() {
                 </Panel>
             )}
 
-            <Panel title={t('behaviorTitle')} sub={t('behaviorSub')}>
+            <Panel title={t('behaviorTitle')} sub={t('behaviorSub')} info={t('behaviorNote')} guide="focus-trial">
                 {!behavior || behavior.blocks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('behaviorNone')}</p> : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[560px] text-[13px] tabular-nums">
@@ -169,9 +169,8 @@ export default async function PerformancePage() {
                         </table>
                     </div>
                 )}
-                <p className="px-3.5 pb-3 text-[12px] text-faint">{t('behaviorNote')}</p>
             </Panel>
-            <Panel title={t('watchTitle')} sub={t('watchSub')}>
+            <Panel title={t('watchTitle')} sub={t('watchSub')} info={t('watchInfo')}>
                 {!behavior || behavior.watch.every((w) => w.sessions === 0) ? <p className="p-4 text-[13px] text-faint">{t('watchNone')}</p> : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[520px] text-[13px] tabular-nums" data-watch-weeks>
@@ -199,7 +198,7 @@ export default async function PerformancePage() {
                     </div>
                 )}
             </Panel>
-            <Panel title={t('boundaryTitle')} sub={t('boundarySub')}>
+            <Panel title={t('boundaryTitle')} sub={t('boundarySub')} info={t('boundaryInfo')} guide="boundary-week">
                 {!boundary || boundary.weeks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('boundaryNone')}</p> : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[560px] text-[13px] tabular-nums">

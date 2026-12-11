@@ -1,4 +1,5 @@
 import { useLocale, useTranslations } from 'next-intl';
+import InfoTip from '@/components/ui/info-tip';
 import { CandlestickChart, Coins, LineChart, Waypoints } from 'lucide-react';
 import type { MarketDataStatus, SymbolDataStatus } from '@/lib/market/data-status';
 
@@ -57,8 +58,7 @@ export default function DataSourcesCard({ status }: { status: MarketDataStatus }
                 <li key={name} className="flex items-start gap-3 px-3.5 py-3">
                     <span className="bento-ico"><Icon /></span>
                     <div className="min-w-0 flex-1">
-                        <p className="font-semibold">{name}</p>
-                        <p className="text-[12px] text-faint">{how}</p>
+                        <p className="flex items-center gap-1 font-semibold">{name}<InfoTip label={name}>{how}</InfoTip></p>
                         <p className="text-[12px] text-faint">
                             {lastOk(health.lastSuccessAt)}
                             {health.lastFailureAt && (!health.lastSuccessAt || health.lastFailureAt > health.lastSuccessAt)

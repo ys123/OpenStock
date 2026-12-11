@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { KeyRound } from 'lucide-react';
+import { TipText } from '@/components/ui/info-tip';
 import Panel from '@/components/Panel';
 import ProfileForm from '@/components/profile/ProfileForm';
 import PasswordForm from '@/components/profile/PasswordForm';
@@ -41,6 +42,10 @@ export type ProfileData = {
 // card never leaves a gap beside a short one.
 export default function ProfileColumns({ data }: { data: ProfileData }) {
     const t = useTranslations('ProfilePage');
+    const tFunding = useTranslations('FundingDay');
+    const tWithholding = useTranslations('Withholding');
+    const tFocus = useTranslations('FocusMode');
+    const tSec = useTranslations('SecEmail');
     const methodLabels: Record<string, string> = { credential: t('methodCredential'), google: 'Google', github: 'GitHub' };
     return (
         <div className="flex flex-col items-start gap-3 lg:flex-row">
@@ -48,14 +53,14 @@ export default function ProfileColumns({ data }: { data: ProfileData }) {
                 <Panel id="policy" title={t('policyTitle')} sub={t('policySub')}>
                     <PolicyCard state={data.policy} />
                 </Panel>
-                <Panel id="funding-day" title={t('fundingTitle')}>
+                <Panel id="funding-day" title={t('fundingTitle')} guide="profile-funding" info={<><TipText>{tFunding('help')}</TipText><TipText>{tWithholding('help')}</TipText></>}>
                     <FundingDayCard state={data.funding} />
                     <WithholdingCard initial={data.withholding} />
                 </Panel>
                 <Panel id="broker-connection" title={t('brokerConnectionTitle')} sub={t('brokerConnectionSub')}>
                     <BrokerConnectionCard ledger={data.ledger} ibkr={data.ibkr} audit={data.audit} />
                 </Panel>
-                <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')}>
+                <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')} info={t('apiKeysInfo')} guide="profile-api-keys">
                     <ApiKeysCard status={data.apiKeys} />
                 </Panel>
             </div>
@@ -64,13 +69,13 @@ export default function ProfileColumns({ data }: { data: ProfileData }) {
                 <Panel title={t('detailsTitle')} sub={t('detailsSub')}>
                     <ProfileForm initial={{ name: data.name }} />
                 </Panel>
-                <Panel id="focus-mode" title={t('focusTitle')}>
+                <Panel id="focus-mode" title={t('focusTitle')} info={tFocus('help')} guide="profile-focus-mode">
                     <FocusModeCard initial={data.focusMode} hidesMarket={data.focusHidesMarket} />
                 </Panel>
-                <Panel id="sec-email" title={t('secEmailTitle')}>
+                <Panel id="sec-email" title={t('secEmailTitle')} info={tSec('help')} guide="profile-sec-email">
                     <SecEmailCard initial={data.secEmail} />
                 </Panel>
-                <Panel id="data-sources" title={t('dataSourcesTitle')} sub={t('dataSourcesSub')}>
+                <Panel id="data-sources" title={t('dataSourcesTitle')} sub={t('dataSourcesSub')} info={t('dataSourcesInfo')} guide="data-storage">
                     <DataSourcesCard status={data.marketData} />
                 </Panel>
                 <Panel title={t('signInMethodsTitle')} sub={t('signInMethodsSub')}>

@@ -2,6 +2,31 @@ import { getTranslations } from 'next-intl/server';
 import Calculator from '@/components/calculator/Calculator';
 import StockOrders from '@/components/calculator/StockOrders';
 import { getStockCards } from '@/lib/actions/stock-plan.actions';
+import Panel from '@/components/Panel';
+import EtfPreCheckCard from '@/components/etf/EtfPreCheckCard';
+import { requireUserIdForRead } from '@/lib/better-auth/auth';
+import { readPolicyVersions } from '@/lib/policy-store';
+import { basketOf, policyAt } from '@/lib/policy';
+import { runEtfPreCheck } from '@/lib/etf-check-store';
+import type { EtfPreCheck } from '@/lib/etf-check';
+
+// R57: a pending policy version that adds ETFs shows their pre-add check again here, with the latest data
+async function pendingChecks(): Promise<{ version: number; effectiveAt: string; checks: { symbol: string; check: EtfPreCheck | null }[] }[]> {
+    try {
+        const userId = await requireUserIdForRead();
+        const { current, pending } = policyAt(await readPolicyVersions(userId), new Date());
+        const inForce = new Set(current ? basketOf(current.settings) : []);
+        return await Promise.all(pending.map(async (p) => ({
+            version: p.version,
+            effectiveAt: p.effectiveAt,
+            checks: await Promise.all(basketOf(p.settings).filter((s) => !inForce.has(s)).map(async (symbol) => ({
+                symbol, check: await runEtfPreCheck(userId, symbol, current?.settings ?? null).catch(() => null),
+            }))),
+        }))).then((rows) => rows.filter((r) => r.checks.length));
+    } catch {
+        return [];
+    }
+}
 
 export async function generateMetadata() {
     const t = await getTranslations('Calculator');
@@ -10,10 +35,17 @@ export async function generateMetadata() {
 
 // This week's order: the ETF card on top, then one card per stock with a plan (R26)
 export default async function PlanPage() {
-    const stocks = await getStockCards();
+    const [stocks, pending, t] = await Promise.all([getStockCards(), pendingChecks(), getTranslations('EtfPreCheck')]);
     return (
         <div className="mx-auto flex w-full max-w-[640px] flex-col gap-6">
             <Calculator />
+            {pending.map((p) => (
+                <Panel key={p.version} title={t('pendingTitle', { version: p.version })} sub={t('pendingSub', { date: p.effectiveAt.slice(0, 10) })} guide="etf-precheck">
+                    <div className="flex flex-col gap-2 p-4" data-plan-precheck={p.version}>
+                        {p.checks.map((c) => <EtfPreCheckCard key={c.symbol} symbol={c.symbol} initial={c.check} />)}
+                    </div>
+                </Panel>
+            ))}
             <StockOrders cards={stocks} />
         </div>
     );

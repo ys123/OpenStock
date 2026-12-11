@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { checkPolicyEtf, proposePolicy, type PolicyState } from '@/lib/actions/policy.actions';
 import { DEFAULT_POLICY, FULL_WEIGHT, MAX_COOLING_DAYS, MAX_ETFS, MAX_SINGLE_STOCK_LIMIT, MIN_SINGLE_STOCK_LIMIT, basketOf, basketOnly, isLegacyPlaceholder, samePolicy, type PolicySettings } from '@/lib/policy';
 import { cn } from '@/lib/utils';
+import EtfPreCheckCard from '@/components/etf/EtfPreCheckCard';
 
 // Investment policy (T11): the plan's settings as numbered versions. A change needs a reason and takes effect after
 // the cooling-off period of the version in force; the old rules apply until then. The ETF basket is the list of
@@ -50,6 +51,9 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
             setAdding('');
         });
     };
+    // R57: ETFs no saved version has had yet get the pre-add check under the list, before saving (facts only, never blocks)
+    const known = new Set(state.versions.flatMap((v) => basketOf(v.settings)));
+    const added = basket.filter((s) => !known.has(s) && !(state.versions.length === 0 && basketOf(DEFAULT_POLICY).includes(s)));
     const weightSum = draft.etfTargets.reduce((sum, x) => sum + x.weight, 0);
     // A version saved before R7 may hold the old five-ETF placeholder; it is kept as saved, with a one-time hint
     const legacy = isLegacyPlaceholder(base.etfTargets) && isLegacyPlaceholder(draft.etfTargets);
@@ -120,6 +124,11 @@ export default function PolicyCard({ state }: { state: PolicyState }) {
                         <input className="mono h-8 w-24 rounded-md border border-input bg-transparent px-2 uppercase" maxLength={10} placeholder={t('addEtfPlaceholder')}
                             value={adding} onChange={(e) => setAdding(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addEtf(); } }} />
                         <button type="button" className="btn btn-ghost h-8" disabled={checking || !adding.trim()} onClick={addEtf}>{checking ? t('checkingEtf') : t('addEtfButton')}</button>
+                    </div>
+                )}
+                {added.length > 0 && (
+                    <div className="flex flex-col gap-2" data-policy-precheck>
+                        {added.map((s) => <EtfPreCheckCard key={s} symbol={s} />)}
                     </div>
                 )}
                 {!single && <div className="flex flex-wrap items-center gap-1.5"><span className="w-28 text-faint">{t('symbol')}</span>{basket.map((s) => pick('symbol', s, s))}</div>}

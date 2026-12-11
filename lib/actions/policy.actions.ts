@@ -12,6 +12,8 @@ import { isRateLimited } from '@/lib/rate-limit';
 import { daysAgo, getDailyBars } from '@/lib/market/daily-bars';
 import { tiingoCredentialsFor } from '@/lib/secrets/api-keys';
 import { tiingoLimits } from '@/lib/tiingo-plan';
+import { runEtfPreCheck } from '@/lib/etf-check-store';
+import type { EtfPreCheck } from '@/lib/etf-check';
 
 export type PolicyState = { versions: PolicyVersion[]; current: PolicyVersion | null; pending: PolicyVersion[] };
 
@@ -54,6 +56,16 @@ export async function checkPolicyEtf(symbol: string): Promise<EtfCheck> {
     return checkEtf(s);
 }
 
+/** R57: the pre-add check for an ETF (Profile's policy form, /plan's pending version, a non-basket ETF's page).
+ *  Facts only; it never blocks anything. Shares the ETF lookup's per-user limit (a symbol not stored costs a request). */
+export async function getEtfPreCheck(symbol: string): Promise<EtfPreCheck | null> {
+    const userId = await requireUserId();
+    const s = String(symbol ?? '').trim().toUpperCase();
+    if (!/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)) return null;
+    if (await isRateLimited(`policy-etf:${userId}`, await checkLimit(userId), CHECK_WINDOW_S)) return null;
+    return runEtfPreCheck(userId, s).catch(() => null);
+}
+
 // Saves a new version. It takes effect after the cooling-off period of the policy in force (at once for the first).
 export async function proposePolicy(settings: PolicySettings, reason: string): Promise<{ ok: true; version: PolicyVersion } | { ok: false; error: PolicyError } | { ok: false; error: 'notEtf' | 'noBars' | 'rateLimited'; symbol: string }> {
     const userId = await requireUserId();
@@ -73,6 +85,11 @@ export async function proposePolicy(settings: PolicySettings, reason: string): P
     }
     const now = new Date();
     const legacyPlaceholder = leavesPlaceholder(versions, now, checked.settings);
+    // R57: a snapshot of the pre-add check of each new ETF, against the basket in force. It never stops the save.
+    const inForce = policyAt(versions, now).current?.settings ?? null;
+    const preAddCheck = fresh.length
+        ? Object.fromEntries(await Promise.all(fresh.map(async (s) => [s, await runEtfPreCheck(userId, s, inForce).catch(() => null)] as const)))
+        : undefined;
     const doc = {
         userId,
         version: (latest?.version ?? 0) + 1,
@@ -80,6 +97,7 @@ export async function proposePolicy(settings: PolicySettings, reason: string): P
         reason: checked.reason,
         createdAt: now,
         effectiveAt: effectiveAtFor(versions, now, checked.settings),
+        ...(preAddCheck ? { preAddCheck } : {}),
     };
     const db = await connectToDatabase();
     try {

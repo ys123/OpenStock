@@ -166,6 +166,16 @@ export async function getUnstoredDailyBars(symbol: string): Promise<DailyBar[] |
     return bars?.length ? bars : null;
 }
 
+// R57: ten years of bars for a symbol that isn't stored, for the pre-add check. One request, kept in memory six hours
+// and never written (Starter outside the stored set); once the ETF joins the basket R54 stores it.
+export async function getUnstoredLongBars(symbol: string): Promise<DailyBar[] | null> {
+    const ticker = tiingoTicker(symbol);
+    if (!ticker) return null;
+    const outcome = await get(`/tiingo/daily/${encodeURIComponent(ticker)}/prices`, { startDate: isoDaysAgo(10 * 366) }, EOD_TTL_MS);
+    const bars = outcome.ok ? barsFromTiingo(outcome.body) : null;
+    return bars?.length ? bars : null;
+}
+
 // Requests made in the last hour and the last 24 hours, against the caps of `plan`.
 export function getTiingoUsage(now = Date.now(), plan: TiingoPlan = DEFAULT_TIINGO_PLAN) {
     const day = spent.filter((t) => t > now - 24 * 3600_000).length;

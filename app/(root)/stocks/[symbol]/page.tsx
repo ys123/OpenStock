@@ -11,7 +11,8 @@ import { getEtfProfile, getFinancials, hasFinancialsSource } from '@/lib/actions
 import { SOURCE_NAMES } from '@/lib/actions/fundamentals.helpers';
 import FinancialsTable from "@/components/stocks/FinancialsTable";
 import { EtfFactsCard, EtfHoldingsCard } from "@/components/stocks/EtfProfileCards";
-import { isFund } from '@/lib/market/is-fund';
+import { basketInForce, isFund } from '@/lib/market/is-fund';
+import { EtfPreCheckDetails } from '@/components/etf/EtfPreCheckCard';
 import DividendsCard from "@/components/stocks/DividendsCard";
 import { getDividendSummary } from '@/lib/actions/dividends.actions';
 import { hasFinnhubCompanyData } from '@/lib/markets';
@@ -97,15 +98,22 @@ async function FundamentalsBand({ symbol, view }: { symbol: string; view: ChartV
     const isEtf = await isFund(symbol);
     if (!isEtf) return <Financials symbol={symbol} folded={view === 'plan'} />;
     const etf = await getEtfProfile(symbol);
-    if (!etf) return null;
     const e = await getTranslations('EtfProfile');
     if (view === 'watch') {
+        // R57: an ETF outside the basket can open the pre-add check here (folded, loaded only when opened)
+        const outside = !(await basketInForce().catch(() => [] as string[])).includes(symbol);
         return (
-            <Panel title={e('factsTitle')} sub={e('viaAlphaVantage')} info={e('factsInfo')}>
-                <EtfFactsCard profile={etf} />
-            </Panel>
+            <>
+                {etf && (
+                    <Panel title={e('factsTitle')} sub={e('viaAlphaVantage')} info={e('factsInfo')}>
+                        <EtfFactsCard profile={etf} />
+                    </Panel>
+                )}
+                {outside && <EtfPreCheckDetails symbol={symbol} />}
+            </>
         );
     }
+    if (!etf) return null;
     return (
         <Reference>
             <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">

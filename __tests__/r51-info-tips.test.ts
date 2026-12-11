@@ -30,6 +30,7 @@ function shownLength(message: string): number {
 // Every Panel subtitle in the app, as namespace.key. The scan below fails when a new `sub={x('key'...` appears that
 // is not listed here, so the list can't fall behind.
 const PANEL_SUBS = [
+    'EtfPreCheck.pendingSub',
     'WatchlistPage.symbolsSub', 'WatchlistPage.alertsSubActive', 'WatchlistPage.alertsSubPaused',
     'Performance.shadowSub', 'Performance.policySub', 'Performance.fundingSub', 'Performance.behaviorSub', 'Performance.watchSub',
     'Performance.boundarySub', 'Performance.stockSub', 'Performance.protocolSub', 'Performance.yearSub', 'Performance.cycleSub',

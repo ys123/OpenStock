@@ -16,6 +16,8 @@ export interface IPolicyVersion {
     reason: string;
     createdAt: Date;
     effectiveAt: Date;
+    /** R57: the pre-add check of every ETF this version adds to the basket, as it read when saved (lib/etf-check.ts EtfPreCheck, or null when it could not run) */
+    preAddCheck?: Record<string, unknown>;
 }
 
 const PolicyVersionSchema = new Schema<IPolicyVersion>(
@@ -34,6 +36,7 @@ const PolicyVersionSchema = new Schema<IPolicyVersion>(
         reason: { type: String, required: true },
         createdAt: { type: Date, required: true },
         effectiveAt: { type: Date, required: true },
+        preAddCheck: { type: Schema.Types.Mixed, default: undefined },
     },
     { collection: 'policy_versions', versionKey: false }
 );

@@ -31,15 +31,23 @@ export async function writeImport(userId: string, input: {
     const strip = <T extends { kind: string }>(row: T) => { const { kind, ...rest } = row; void kind; return rest; };
     const fills = fresh.filter((r) => r.kind === 'fill').map((r) => ({ ...strip(r), userId, importId }));
     const flows = fresh.filter((r) => r.kind === 'cash_flow').map((r) => ({ ...strip(r), userId, importId }));
-    // ordered:false + the unique index: a concurrent import of the same rows can't double one
-    const insert = async (m: typeof Fill | typeof CashFlow, docs: object[]) => {
-        if (!docs.length) return;
-        try { await (m as typeof Fill).insertMany(docs, { ordered: false }); }
-        catch (e) { if ((e as { code?: number })?.code !== 11000) throw e; }
+    // ordered:false + the unique index: a concurrent import of the same rows can't double one. What actually went in
+    // is counted from the insert, so the import record and the reply don't claim rows another import wrote first.
+    const insert = async (m: typeof Fill | typeof CashFlow, docs: object[]): Promise<number> => {
+        if (!docs.length) return 0;
+        try {
+            return (await (m as typeof Fill).insertMany(docs, { ordered: false })).length;
+        } catch (e) {
+            const err = e as { code?: number; insertedDocs?: unknown[]; result?: { insertedCount?: number } };
+            if (err?.code !== 11000) throw e;
+            return err.result?.insertedCount ?? err.insertedDocs?.length ?? 0;
+        }
     };
-    await insert(Fill, fills);
-    await insert(CashFlow, flows);
-    return { added: fresh.length, skipped };
+    const added = (await insert(Fill, fills)) + (await insert(CashFlow, flows));
+    if (added !== fresh.length) {
+        await ledgerImportModel(db).updateOne({ _id: record._id }, { $set: { added, skipped: input.rows.length - added } });
+    }
+    return { added, skipped: input.rows.length - added };
 }
 
 /** What the broker shows at a date, to reconcile against: IBKR's Open Positions and Cash Report. */

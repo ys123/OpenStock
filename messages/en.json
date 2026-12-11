@@ -879,7 +879,29 @@
     "watchSessions": "Sessions",
     "watchMinutes": "Minutes",
     "policyChanges": "Policy changes",
-    "watchNone": "No watching recorded yet."
+    "watchNone": "No watching recorded yet.",
+    "cycleTitle": "Each cycle",
+    "cycleSub": "Cycle average A against the daily average B (what buying the same amount every day would have cost), and weekly buys against buying it all on the first day",
+    "cycleNone": "No buys yet",
+    "cycle": "Cycle",
+    "cycleSymbol": "Symbol",
+    "cycleBuys": "Buys",
+    "cycleA": "Cycle avg A",
+    "cycleB": "Daily avg B",
+    "cycleTiming": "Timing gap",
+    "cycleSplit": "Weekly vs once",
+    "cycleFees": "Fees",
+    "cycleTotals": "{count} finished cycles: total",
+    "cycleMean": "mean {value}",
+    "cycleOffPlan": "{count} off plan",
+    "cycleRunning": "Running",
+    "cycleIncomplete": "Daily bars incomplete",
+    "cycleBelowNote": "In the sample about {rate}% of buys fall below their price within the following month ({symbol}); falling below is not a mistake.",
+    "cycleHow": "Timing gap = (A − B) × shares, positive = paid more than buying every day; weekly vs once = (d1 open − A) × shares, positive = weekly buying saved money. Prices split-adjusted, not dividend-adjusted.",
+    "accounts": {
+      "schwab": "Schwab",
+      "ibkr": "IBKR"
+    }
   },
   "FocusMode": {
     "label": "Focus mode",

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
     backtestWindows, capOf as capOfMjs, chooseWindow, dayResult, FALLBACK_WINDOW, FILL_RATE_FLOOR, markupFromGaps as markupMjs,
     parseSemicolonCsv, WINDOWS,
+    parseArgs,
 } from '@/lib/review/markup-window-check.mjs';
 import {
     capOf, gapsFromBars, markupFromGaps, markupWindowOn, MARKUP_HISTORY_DAYS, MARKUP_WINDOW, MARKUP_WINDOW_BEFORE, MARKUP_WINDOW_SINCE,
@@ -87,6 +88,23 @@ describe('backtest (B192, B193)', () => {
         expect(out).toContain(`Choice: ${chooseWindow(rows)}`);
     });
 
+    it('reads every symbol argument (the first one used to be dropped without --csv)', () => {
+        expect(parseArgs(['QQQI', 'QQQ'])).toEqual({ symbols: ['QQQI', 'QQQ'], csv: null, ok: true });
+        expect(parseArgs(['qqqi'])).toEqual({ symbols: ['QQQI'], csv: null, ok: true });
+        expect(parseArgs(['QQQ', '--csv', 'f.csv'])).toEqual({ symbols: ['QQQ'], csv: 'f.csv', ok: true });
+        expect(parseArgs(['--csv', 'f.csv', 'QQQ'])).toEqual({ symbols: ['QQQ'], csv: 'f.csv', ok: true });
+        expect(parseArgs([]).ok).toBe(false);
+        expect(parseArgs(['QQQ', '--csv']).ok).toBe(false);
+        expect(parseArgs(['$$$']).ok).toBe(false);
+        // one symbol and no database: past the usage check to the missing MONGODB_URI
+        let err = '';
+        try {
+            execFileSync(process.execPath, ['scripts/markup-window-check.mjs', 'QQQI'], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, MONGODB_URI: '' } });
+        } catch (e) { err = String((e as { stderr?: string }).stderr); }
+        expect(err).toContain('no MONGODB_URI');
+        expect(err).not.toContain('usage');
+    });
+
     it('the copy in the .mjs gives the same markup and cap as lib/order-calc.ts', () => {
         let seed = 7;
         const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -111,6 +129,8 @@ describe('choice rule (B194)', () => {
     it('none at 97% keeps 60', () => {
         expect(FALLBACK_WINDOW).toBe(60);
         expect(chooseWindow([row(60, 0.96, -0.01), row(120, 0.95, -0.02), row(250, 0.9, -0.03), row(500, 0.8, -0.04)])).toBe(60);
+        // the router's QQQI run (2026-12-11): 120 / 250 / 500 all round to -0.02%, so the longest wins
+        expect(chooseWindow([row(60, 0.9681, -0.016), row(120, 0.9742, -0.017), row(250, 0.9772, -0.019), row(500, 0.9788, -0.017)])).toBe(500);
     });
     it('the window in lib/order-calc.ts is what the rule picks on the QQQ fixture (10 years)', () => {
         expect(chooseWindow(backtestWindows(qqq, { from: '2016-12-03' }))).toBe(MARKUP_WINDOW);

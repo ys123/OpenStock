@@ -9,13 +9,10 @@
 // picks (lib/review/markup-window-check.mjs). Never calls Tiingo, never writes.
 
 import { readFileSync } from 'node:fs';
-import { backtestWindows, chooseWindow, formatBacktest, parseSemicolonCsv } from '../lib/review/markup-window-check.mjs';
+import { backtestWindows, chooseWindow, formatBacktest, parseArgs, parseSemicolonCsv } from '../lib/review/markup-window-check.mjs';
 
-const args = process.argv.slice(2);
-const csvAt = args.indexOf('--csv');
-const csv = csvAt >= 0 ? args[csvAt + 1] : null;
-const symbols = args.filter((a, i) => a !== '--csv' && i !== csvAt + 1).map((s) => s.trim().toUpperCase());
-if (!symbols.length || symbols.some((s) => !/^[A-Z][A-Z0-9.-]{0,9}$/.test(s)) || (csvAt >= 0 && !csv)) {
+const { symbols, csv, ok } = parseArgs(process.argv.slice(2));
+if (!ok) {
     console.error('usage: node scripts/markup-window-check.mjs <SYMBOL>... [--csv file.csv]   (for example QQQI QQQ)');
     process.exit(2);
 }

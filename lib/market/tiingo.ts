@@ -11,6 +11,7 @@ import 'server-only';
 import { createHash } from 'node:crypto';
 import type { DailyBar } from '@/lib/market/daily-bars';
 import { getBackgroundTiingoCredentials, getTiingoCredentials } from '@/lib/secrets/api-keys';
+import { nowInNewYork } from '@/lib/nyse-calendar';
 import { DEFAULT_TIINGO_PLAN, INTRADAY_TTL_MS, tiingoLimits, type TiingoPlan } from '@/lib/tiingo-plan';
 import { markFailure, markSuccess, storedRequestTimes } from '@/lib/market/provider-health';
 import { intradayFromIex, type IntradayBar } from '@/lib/chart/intraday';
@@ -207,6 +208,26 @@ export async function getTiingoIntraday(symbol: string, day: string): Promise<{ 
         { startDate: day, resampleFreq: '5min', columns: 'open,high,low,close' }, (p) => INTRADAY_TTL_MS[p]);
     if (!outcome.ok) return null;
     return { bars: intradayFromIex(outcome.body, day), plan };
+}
+
+// R56: one finished day's IEX 5-minute bars with volume, for the fill quality's IEX average (Power only: the caller
+// checks the plan first). Used once and never stored; only the average is. The chart's parser (lib/chart/intraday.ts)
+// keeps no volume on purpose (B92), so this reads the rows itself: the New York day's bars with a positive volume.
+export type IexVolumeBar = { high: number; low: number; close: number; volume: number };
+export async function getTiingoIexDay(symbol: string, day: string): Promise<IexVolumeBar[] | null> {
+    const ticker = tiingoTicker(symbol);
+    if (!ticker) return null;
+    const outcome = await get(`/iex/${encodeURIComponent(ticker.toLowerCase())}/prices`,
+        { startDate: day, endDate: day, resampleFreq: '5min', columns: 'open,high,low,close,volume' }, (p) => INTRADAY_TTL_MS[p]);
+    if (!outcome.ok || !Array.isArray(outcome.body)) return null;
+    const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+    const out: IexVolumeBar[] = [];
+    for (const row of outcome.body as { date?: string; high?: number; low?: number; close?: number; volume?: number }[]) {
+        const t = Date.parse(row?.date ?? '');
+        if (!Number.isFinite(t) || nowInNewYork(new Date(t)).date !== day) continue;
+        if (ok(row.high) && ok(row.low) && ok(row.close) && ok(row.volume)) out.push({ high: row.high, low: row.low, close: row.close, volume: row.volume });
+    }
+    return out;
 }
 
 // Tests only

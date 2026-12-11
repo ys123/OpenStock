@@ -1,0 +1,93 @@
+// R56, B198: on Power the IEX average is worked out once per buy fill and only that number is stored; no minute bar
+// lands in any collection. Starter fetches nothing.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/database/mongoose', async () => (await import('./helpers/memory-db')).mongooseModuleMock());
+vi.mock('@/lib/better-auth/auth', () => ({ requireUserId: async () => 'user-a', requireUserIdForRead: async () => 'user-a' }));
+vi.mock('@/lib/plan-schedule', () => ({ readPlanSchedule: async () => ({ funding: [], closed: new Set() }) }));
+vi.mock('@/lib/order-settings-store', () => ({ readOrderSettings: async () => ({ month: {}, over: {}, sym: 'QQQI', manual: {}, plan: 'single', mode: 'whole', closed: [], recent: [] }) }));
+vi.mock('@/lib/policy-store', () => ({ readPolicyVersions: async () => [] }));
+const creds = vi.hoisted(() => ({ value: { key: 'k', plan: 'power' as 'power' | 'starter' } }));
+vi.mock('@/lib/secrets/api-keys', () => ({ getTiingoCredentials: async () => creds.value }));
+const iexDay = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/market/tiingo', () => ({ getTiingoIexDay: iexDay }));
+
+import mongoose from 'mongoose';
+import { clearMemoryDb, startMemoryDb, stopMemoryDb } from './helpers/memory-db';
+import { fillModel } from '@/database/models/ledger.model';
+import { marketDailyBarModel } from '@/database/models/market-daily-bar.model';
+import { getFillQuality } from '@/lib/review/store';
+import { lastCompleteSession } from '@/lib/market/freshness';
+import { addDays } from '@/lib/nyse-calendar';
+
+beforeAll(startMemoryDb, 120_000);
+afterAll(stopMemoryDb);
+beforeEach(async () => {
+    await clearMemoryDb();
+    iexDay.mockReset();
+    creds.value = { key: 'k', plan: 'power' };
+});
+
+const day = lastCompleteSession();
+
+async function seed() {
+    const db = mongoose;
+    await fillModel(db).create({
+        userId: 'user-a', account: 'schwab', postedDate: day, effectiveDate: day, amountCents: -50_200, sourceRef: 'r1', source: 'manual',
+        symbol: 'QQQI', qty: 10, price: 50.2,
+    });
+    const bars = [];
+    for (let k = 40; k >= 1; k--) bars.push({ symbol: 'QQQI', date: addDays(day, -k), open: 50, high: 50, low: 50, close: 50, volume: 1, adjClose: 50, divCash: 0, splitFactor: 1, source: 'tiingo', fetchedAt: new Date() });
+    bars.push({ symbol: 'QQQI', date: day, open: 50, high: 51, low: 49, close: 50.6, volume: 1, adjClose: 50.6, divCash: 0, splitFactor: 1, source: 'tiingo', fetchedAt: new Date() });
+    await marketDailyBarModel(db).insertMany(bars);
+}
+
+describe('IEX average storage (B198)', () => {
+    it('Power: one fetch, one number stored, no minute bars anywhere', async () => {
+        await seed();
+        const before = await marketDailyBarModel(mongoose).countDocuments();
+        iexDay.mockResolvedValue([
+            { time: '09:30', open: 50, high: 51, low: 49, close: 50, volume: 100 },
+            { time: '09:35', open: 50, high: 52, low: 50, close: 51, volume: 300 },
+        ]);
+        const view = await getFillQuality();
+        expect(iexDay).toHaveBeenCalledTimes(1);
+        expect(iexDay).toHaveBeenCalledWith('QQQI', day);
+        expect(view.rows).toHaveLength(1);
+        expect(view.rows[0].iexVwap).toBeCloseTo(50.75, 10);
+        expect(view.rows[0].vsOpenPct).toBeCloseTo(0.4, 10);
+        expect(view.rows[0].vsTypicalPct).toBeCloseTo(0, 10);
+
+        const docs = await mongoose.connection.db!.collection('review_fill_quality').find({}, { projection: { _id: 0 } }).toArray();
+        expect(docs).toHaveLength(1);
+        expect(Object.keys(docs[0]).sort()).toEqual(['attemptedAt', 'date', 'fillId', 'iexVwap', 'symbol', 'userId']);
+        expect(docs[0].iexVwap).toBeCloseTo(50.75, 10);
+        // market_daily_bars unchanged and no collection holds a minute bar
+        expect(await marketDailyBarModel(mongoose).countDocuments()).toBe(before);
+        for (const c of await mongoose.connection.db!.collections()) {
+            expect(await c.countDocuments({ time: { $exists: true } })).toBe(0);
+            expect(await c.countDocuments({ bars: { $exists: true } })).toBe(0);
+        }
+        // the next load reads the stored number and fetches nothing
+        await getFillQuality();
+        expect(iexDay).toHaveBeenCalledTimes(1);
+    });
+
+    it('nothing from IEX → stored as empty and not tried again', async () => {
+        await seed();
+        iexDay.mockResolvedValue(null);
+        expect((await getFillQuality()).rows[0].iexVwap).toBeNull();
+        await getFillQuality();
+        expect(iexDay).toHaveBeenCalledTimes(1);
+    });
+
+    it('Starter fetches nothing and the column stays empty', async () => {
+        await seed();
+        creds.value = { key: 'k', plan: 'starter' };
+        const view = await getFillQuality();
+        expect(iexDay).not.toHaveBeenCalled();
+        expect(view.iex).toBe(false);
+        expect(view.rows[0].vsIexPct).toBeNull();
+        expect(await mongoose.connection.db!.collection('review_fill_quality').countDocuments()).toBe(0);
+    });
+});

@@ -4,7 +4,8 @@ import { TipText } from '@/components/ui/info-tip';
 import LedgerImport from '@/components/ledger/LedgerImport';
 import StatementForm from '@/components/ledger/StatementForm';
 import ManualEntryForm from '@/components/ledger/ManualEntryForm';
-import EntryList from '@/components/ledger/EntryList';
+import EntryList, { type FillMark } from '@/components/ledger/EntryList';
+import { getFillQuality } from '@/lib/review/store';
 import ValueTable from '@/components/ledger/ValueTable';
 import EntryAuditCard from '@/components/ledger/EntryAuditCard';
 import PendingEventsCard from '@/components/ledger/PendingEventsCard';
@@ -84,6 +85,9 @@ export default async function LedgerPage() {
     const tIbkr = await getTranslations('Ibkr');
     const locale = await getLocale();
     const [schwab, ibkr, ibkrStatus, pendingEvents, stockSymbols] = await Promise.all([getLedger('schwab'), getLedger('ibkr'), getIbkrStatus(), getPendingEvents(), getStockSymbols().catch(() => [] as string[])]);
+    // R56: the fill quality marker on each buy (the same numbers as /performance)
+    const quality = await getFillQuality().catch(() => null);
+    const marks: Record<string, FillMark> = Object.fromEntries((quality?.rows ?? []).map((r) => [r.id, { vsOpenPct: r.vsOpenPct, vsTypicalPct: r.vsTypicalPct, vsIexPct: r.vsIexPct, limit: r.limit, withinLimit: r.withinLimit, savingsCents: r.savingsCents }]));
     const symbolsOf = (v: LedgerView) => Object.keys(v.holdings.positions).sort();
     const allSymbols = [...new Set([...symbolsOf(schwab), ...symbolsOf(ibkr)])];
     const heldOf = (v: LedgerView) => symbolsOf(v).filter((s) => v.holdings.positions[s] !== 0);
@@ -132,7 +136,7 @@ export default async function LedgerPage() {
     const recordPanels = (v: LedgerView, audit: typeof schwabAudit, stockAudit: typeof schwabAudit | null) => (
         <>
             <Panel title={t('entriesTitle')} sub={t('entriesSub', { count: v.entries.length })}>
-                <EntryList entries={v.entries} />
+                <EntryList entries={v.entries} marks={marks} />
             </Panel>
             <div className="grid items-start gap-3 xl:grid-cols-2">
                 <Panel title={t('audit.title')} sub={t('audit.sub')} info={t('audit.note')} guide="entry-audit">

@@ -13,6 +13,9 @@
 //                 set it to the ledger's rate (a correction of fact, no cooling-off).
 //   5 idle        average days deposits and distributions wait before they are spent (R50): over IDLE_DAYS_LIMIT →
 //                 look for the cause (a missed order, a wrong funding day); the rule stays.
+//   6 limitNet    (v2, R56) the limit rule's net effect since the start, cents: Σ(open − fill) × shares minus what
+//                 missed buys cost (lib/review/fill-quality.ts). Below 0 over at least MIN_N cycles → listed at the
+//                 review; the window or the markup only change through a new protocol version.
 //
 // Interval: mean ± t(0.975, n−1) × sd ÷ √n, nothing under MIN_N. Smallest detectable difference (80% power, two-sided
 // 5%): MDE ≈ MDE_FACTOR × sd ÷ √n. A question whose interval is wider than PRECISION_PCT on either side gets
@@ -36,7 +39,7 @@ export const IDLE_DAYS_LIMIT = 7;
 export const REGRET_MAX = 2;
 export const FOCUS_MIN_BLOCKS = 3;
 
-export const QUESTION_IDS = ['timing', 'splitVsLump', 'focus', 'withholding', 'idle'] as const;
+export const QUESTION_IDS = ['timing', 'splitVsLump', 'focus', 'withholding', 'idle', 'limitNet'] as const;
 export type QuestionId = (typeof QUESTION_IDS)[number];
 
 /** Every constant of this version, as one object: the snapshot written to behavior_events. */
@@ -57,6 +60,7 @@ export const PROTOCOL = {
         { id: 'focus', metric: 'off-plan fills, page views, regret per 4-week block, focus on vs off', criterion: '>= 3 finished blocks in each state', then: 'compare and decide on focus mode' },
         { id: 'withholding', metric: 'ledger withholding rate vs setting', criterion: 'gap > 2 percentage points', then: 'set the rate to the ledger value (no cooling-off)' },
         { id: 'idle', metric: 'average days cash waits before it is spent', criterion: '> 7 days', then: 'look for the cause; the rule stays' },
+        { id: 'limitNet', metric: 'limit savings minus missed-buy cost since the start, cents', criterion: 'net < 0 over >= 3 cycles', then: 'list it at the review; the limit rule changes only through a new protocol version' },
     ] as { id: QuestionId; metric: string; criterion: string; then: string }[],
 } as const;
 export type ProtocolConstants = typeof PROTOCOL;
@@ -113,7 +117,8 @@ export type CycleQuestion = {
 export type FocusQuestion = { id: 'focus'; onBlocks: number; offBlocks: number; on: { offPlanFills: number | null; pageViews: number | null; regretMean: number | null }; off: { offPlanFills: number | null; pageViews: number | null; regretMean: number | null }; status: QuestionStatus };
 export type WithholdingQuestion = { id: 'withholding'; actual: number | null; setting: number; gap: number | null; status: QuestionStatus };
 export type IdleQuestion = { id: 'idle'; waitDays: number | null; status: QuestionStatus };
-export type ProtocolQuestion = CycleQuestion | FocusQuestion | WithholdingQuestion | IdleQuestion;
+export type LimitNetQuestion = { id: 'limitNet'; netCents: number | null; savingsCents: number | null; missedCents: number | null; pending: number; cycles: number; status: QuestionStatus };
+export type ProtocolQuestion = CycleQuestion | FocusQuestion | WithholdingQuestion | IdleQuestion | LimitNetQuestion;
 
 export type ProtocolInput = {
     today: string;
@@ -127,6 +132,8 @@ export type ProtocolInput = {
     focus: { on: FocusQuestion['on'] & { blocks: number }; off: FocusQuestion['off'] & { blocks: number } };
     withholding: { actual: number | null; setting: number };
     idle: { waitDays: number | null };
+    /** R56: since the start; cycles = cycles with a buy or a missed buy. null: no fills yet */
+    limitNet?: { netCents: number; savingsCents: number; missedCents: number; pending: number; cycles: number } | null;
 };
 
 function cycleQuestion(id: CycleQuestion['id'], xs: number[], input: ProtocolInput): CycleQuestion {
@@ -144,7 +151,7 @@ function cycleQuestion(id: CycleQuestion['id'], xs: number[], input: ProtocolInp
     return { id, sample, projectedN, projectedMde, status, option };
 }
 
-/** The five rows of the protocol panel. Pure. */
+/** The six rows of the protocol panel. Pure. */
 export function evaluateProtocol(input: ProtocolInput): ProtocolQuestion[] {
     const { on, off } = input.focus;
     const focusEnough = on.blocks >= FOCUS_MIN_BLOCKS && off.blocks >= FOCUS_MIN_BLOCKS;
@@ -162,7 +169,14 @@ export function evaluateProtocol(input: ProtocolInput): ProtocolQuestion[] {
         },
         { id: 'withholding', actual, setting, gap, status: gap === null ? 'insufficient' : Math.abs(gap) > WITHHOLDING_GAP + 1e-12 ? 'met' : 'running' },
         { id: 'idle', waitDays: wait, status: wait === null ? 'insufficient' : wait > IDLE_DAYS_LIMIT ? 'met' : 'running' },
+        limitNetQuestion(input.limitNet ?? null),
     ];
+}
+
+function limitNetQuestion(x: ProtocolInput['limitNet'] | null): LimitNetQuestion {
+    if (!x) return { id: 'limitNet', netCents: null, savingsCents: null, missedCents: null, pending: 0, cycles: 0, status: 'insufficient' };
+    const status: QuestionStatus = x.cycles < MIN_N ? 'insufficient' : x.netCents < 0 ? 'met' : 'running';
+    return { id: 'limitNet', ...x, status };
 }
 
 /** Stable text of a constants object, for comparing snapshots. */

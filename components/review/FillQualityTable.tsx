@@ -1,0 +1,96 @@
+import { getTranslations } from 'next-intl/server';
+import InfoTip, { TipText } from '@/components/ui/info-tip';
+import type { FillQualityView } from '@/lib/review/store';
+import type { MissedBuy, QualityRow } from '@/lib/review/fill-quality';
+
+const pct = (x: number | null) => (x === null ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(2)}%`);
+const money = (c: number | null) => (c === null ? '—' : `${c > 0 ? '+' : c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`);
+const dollars = (c: number | null) => (c === null ? '—' : (c / 100).toFixed(2));
+
+type Line = { date: string; fill?: QualityRow; missed?: MissedBuy };
+
+// R56: /performance → "Each cycle" → fill quality. Every buy fill against its day's open, typical price and (Power) IEX
+// average, the recomputed limit, and the planned buys that did not fill with what that cost. Describes only: no line
+// says what to do next time. Formulas: lib/review/fill-quality.ts.
+export default async function FillQualityTable({ view }: { view: FillQualityView | null }) {
+    const t = await getTranslations('Performance');
+    if (!view || (!view.rows.length && !view.missed.length)) return null;
+    const total = view.total;
+    return (
+        <div className="border-t border-line" data-fill-quality>
+            <div className="flex items-center gap-1.5 px-3.5 pt-3 text-[13px] font-semibold">
+                {t('qualityTitle')}
+                <InfoTip label={t('qualityTitle')} guide="fill-quality">
+                    <TipText>{t('qualityInfo')}</TipText>
+                    <TipText>{view.iex ? t('qualityIexOn') : t('qualityIexOff')}</TipText>
+                </InfoTip>
+            </div>
+            <div className="overflow-x-auto">
+                <table className="w-full min-w-[860px] text-[13px] tabular-nums">
+                    <thead className="whitespace-nowrap text-[12px] text-faint">
+                        <tr>
+                            <th className="px-3.5 py-2 text-start font-medium">{t('qualityDate')}</th>
+                            <th className="px-3.5 py-2 text-start font-medium">{t('cycleSymbol')}</th>
+                            <th className="px-3.5 py-2 text-end font-medium">{t('qualityPrice')}</th>
+                            <th className="px-3.5 py-2 text-end font-medium">{t('qualityVsOpen')}</th>
+                            <th className="px-3.5 py-2 text-end font-medium">{t('qualityVsTypical')}</th>
+                            <th className="px-3.5 py-2 text-end font-medium">{t('qualityVsIex')}</th>
+                            <th className="px-3.5 py-2 text-end font-medium">{t('qualityLimit')}</th>
+                            <th className="px-3.5 py-2 text-end font-medium">{t('qualityEffect')}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {view.cycles.map((c) => {
+                            const lines: Line[] = [
+                                ...view.rows.filter((r) => cycleOfRow(view, r.date) === c.key).map((r) => ({ date: r.date, fill: r })),
+                                ...view.missed.filter((m) => cycleOfRow(view, m.date) === c.key).map((m) => ({ date: m.date, missed: m })),
+                            ].sort((a, b) => b.date.localeCompare(a.date));
+                            return [
+                                <tr key={`h-${c.key}`} className="border-t border-line bg-hover/40 text-[12px]" data-quality-cycle={c.key}>
+                                    <td className="px-3.5 py-1.5 font-semibold" colSpan={4}>{c.key}</td>
+                                    <td className="px-3.5 py-1.5 text-end text-faint" colSpan={4}>
+                                        {t('qualityCycleLine', { filled: c.planned - c.missed, planned: c.planned, savings: money(c.savingsCents), missed: money(c.missedCents), net: money(c.netCents) })}
+                                    </td>
+                                </tr>,
+                                ...lines.map((l) => l.fill ? (
+                                    <tr key={`f-${l.fill.id}`} className="border-t border-line" data-quality-fill={l.fill.id}>
+                                        <td className="px-3.5 py-2">{l.fill.date}</td>
+                                        <td className="px-3.5 py-2 font-semibold">{l.fill.symbol}<span className="ms-1.5 text-[11px] font-normal text-faint">{l.fill.account === 'schwab' ? 'Schwab' : 'IBKR'}</span></td>
+                                        <td className="px-3.5 py-2 text-end">{l.fill.price.toFixed(2)}</td>
+                                        <td className="px-3.5 py-2 text-end">{pct(l.fill.vsOpenPct)}</td>
+                                        <td className="px-3.5 py-2 text-end">{pct(l.fill.vsTypicalPct)}</td>
+                                        <td className="px-3.5 py-2 text-end">{pct(l.fill.vsIexPct)}</td>
+                                        <td className="px-3.5 py-2 text-end">{dollars(l.fill.limit)}{l.fill.withinLimit !== null && <span className="ms-1 text-[11px] text-faint">{l.fill.withinLimit ? t('qualityWithin') : t('qualityAbove')}</span>}</td>
+                                        <td className="px-3.5 py-2 text-end">{money(l.fill.savingsCents)}</td>
+                                    </tr>
+                                ) : (
+                                    <tr key={`m-${l.missed!.date}`} className="border-t border-line" data-quality-missed={l.missed!.date} data-status={l.missed!.status}>
+                                        <td className="px-3.5 py-2">{l.missed!.date}</td>
+                                        <td className="px-3.5 py-2 font-semibold">{l.missed!.symbol}</td>
+                                        <td className="px-3.5 py-2 text-end text-faint" colSpan={4}>
+                                            {l.missed!.next ? t('qualityMissedNext', { date: l.missed!.next.date, price: l.missed!.next.price.toFixed(2), shares: l.missed!.plannedShares ?? '—' }) : t('qualityMissed')}
+                                        </td>
+                                        <td className="px-3.5 py-2 text-end">{dollars(l.missed!.limit)}</td>
+                                        <td className="px-3.5 py-2 text-end">{l.missed!.status === 'pending' ? t('qualityPending') : money(l.missed!.costCents === null ? null : -l.missed!.costCents)}</td>
+                                    </tr>
+                                )),
+                            ];
+                        })}
+                    </tbody>
+                    <tfoot>
+                        <tr className="border-t border-line font-semibold" data-quality-total>
+                            <td className="px-3.5 py-2" colSpan={4}>{t('qualityTotal', { filled: total.planned - total.missed, planned: total.planned, fills: total.filled })}</td>
+                            <td className="px-3.5 py-2 text-end font-normal" colSpan={3}>{t('qualityTotalLine', { savings: money(total.savingsCents), missed: money(total.missedCents), pending: total.pending })}</td>
+                            <td className="px-3.5 py-2 text-end" data-quality-net>{money(total.netCents)}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    );
+}
+
+// The cycle key each line belongs to, as the store grouped them
+function cycleOfRow(view: FillQualityView, date: string): string {
+    return view.cycleOf[date] ?? '';
+}

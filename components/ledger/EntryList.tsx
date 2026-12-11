@@ -6,8 +6,14 @@ import { toast } from 'sonner';
 import { Trash2 } from 'lucide-react';
 import { deleteManualEntry, type LedgerEntry } from '@/lib/actions/ledger.actions';
 import { formatCents } from '@/lib/ledger/money';
+import InfoTip, { TipText } from '@/components/ui/info-tip';
 
-export default function EntryList({ entries }: { entries: LedgerEntry[] }) {
+/** R56: the fill quality numbers of one buy, as /performance shows them */
+export type FillMark = { vsOpenPct: number | null; vsTypicalPct: number | null; vsIexPct: number | null; limit: number | null; withinLimit: boolean | null; savingsCents: number | null };
+
+const pct = (x: number | null) => (x === null ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(2)}%`);
+
+export default function EntryList({ entries, marks = {} }: { entries: LedgerEntry[]; marks?: Record<string, FillMark> }) {
     const t = useTranslations('LedgerPage');
     const router = useRouter();
     if (!entries.length) return <p className="p-4 text-[13px] text-faint">{t('noEntries')}</p>;
@@ -45,7 +51,22 @@ export default function EntryList({ entries }: { entries: LedgerEntry[] }) {
                             </td>
                             <td className="px-2 py-2 font-semibold">{e.symbol}</td>
                             <td className="px-2 py-2 text-end">{e.kind === 'fill' ? e.qty : ''}</td>
-                            <td className="px-2 py-2 text-end">{e.kind === 'fill' ? e.price : ''}</td>
+                            <td className="px-2 py-2 text-end">
+                                {e.kind === 'fill' ? (
+                                    <span className="inline-flex items-center justify-end gap-1">
+                                        {e.price}
+                                        {marks[e.id] && (
+                                            <InfoTip label={t('qualityLabel')} guide="fill-quality" align="end">
+                                                <TipText>{t('qualityMark', {
+                                                    open: pct(marks[e.id].vsOpenPct), typical: pct(marks[e.id].vsTypicalPct), iex: pct(marks[e.id].vsIexPct),
+                                                    limit: marks[e.id].limit === null ? '—' : (marks[e.id].limit! / 100).toFixed(2),
+                                                    savings: marks[e.id].savingsCents === null ? '—' : formatCents(marks[e.id].savingsCents!),
+                                                })}</TipText>
+                                            </InfoTip>
+                                        )}
+                                    </span>
+                                ) : ''}
+                            </td>
                             <td className={`px-3.5 py-2 text-end ${e.amountCents < 0 ? 'text-down' : ''}`}>{formatCents(e.amountCents)}</td>
                             <td className="pe-2">
                                 {e.source === 'manual' && (

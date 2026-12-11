@@ -41,6 +41,7 @@ describe('protocol constants (B159)', () => {
             ['focus', '>= 3 finished blocks in each state'],
             ['withholding', 'gap > 2 percentage points'],
             ['idle', '> 7 days'],
+            ['limitNet', 'net < 0 over >= 3 cycles'],
         ]);
     });
 

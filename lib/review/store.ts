@@ -8,7 +8,17 @@ import { getBaseRates } from '@/lib/market/base-rates';
 import { REFERENCE_SYMBOL } from '@/lib/base-rates';
 import { addDays, nowInNewYork } from '@/lib/nyse-calendar';
 import { readPlanSchedule } from '@/lib/plan-schedule';
-import { cashEntries, cycleTotals, cycleTotalsByWindow, idleCash, idleTotals, reviewCycles, type CycleBar, type CycleFill, type CycleRow, type CycleTotals, type IdleRow, type WindowTotals, type IdleTotals } from '@/lib/review/cycle';
+import { planBuyDates } from '@/lib/plan-dates';
+import { readOrderSettings } from '@/lib/order-settings-store';
+import { fillQualityModel } from '@/database/models/fill-quality.model';
+import { lastCompleteSession } from '@/lib/market/freshness';
+import { getTiingoIexDay } from '@/lib/market/tiingo';
+import { getTiingoCredentials } from '@/lib/secrets/api-keys';
+import { lastTradingDayOfWeek } from '@/lib/shadow/simulate';
+import { MARKUP_HISTORY_DAYS, monthlyPlan } from '@/lib/order-calc';
+import { buyDates } from '@/lib/nyse-calendar';
+import { missedBuys, qualityByCycle, qualityRows, vwapFromIntraday, type CycleQuality, type MissedBuy, type QualityBar, type QualityFill, type QualityRow, type QualitySummary } from '@/lib/review/fill-quality';
+import { cashEntries, cycleOf, cycleTotals, cycleTotalsByWindow, idleCash, idleTotals, reviewCycles, type CycleBar, type CycleFill, type CycleRow, type CycleTotals, type IdleRow, type WindowTotals, type IdleTotals } from '@/lib/review/cycle';
 import { buildSeries, type SeriesBar } from '@/lib/chart/series';
 import { readWithholding } from '@/lib/chart/store';
 import { isWithholding } from '@/lib/ledger/value';
@@ -161,3 +171,108 @@ export async function getAnnualReview(): Promise<AnnualReview> {
         entries, close: closeLookup(bars), today: nowInNewYork().date, closed: schedule.closed,
     });
 }
+
+// ---- R56: fill quality ----
+
+export type FillQualityView = {
+    rows: QualityRow[];
+    missed: MissedBuy[];
+    cycles: CycleQuality[];
+    total: QualitySummary;
+    /** IEX averages are only worked out on Tiingo Power */
+    iex: boolean;
+    /** cycle key of every fill and missed date */
+    cycleOf: Record<string, string>;
+};
+
+/** Most IEX days fetched per page load (one request each; the rest wait for the next load). */
+export const IEX_FETCHES_PER_LOAD = 5;
+/** IEX averages are only tried for fills from the last year. */
+const IEX_DAYS = 366;
+
+async function readQualityBars(symbols: readonly string[], from: string): Promise<Record<string, QualityBar[]>> {
+    if (!symbols.length) return {};
+    const db = await connectToDatabase();
+    const rows = await marketDailyBarModel(db)
+        .find({ symbol: { $in: [...symbols] }, date: { $gte: from } }, { _id: 0, symbol: 1, date: 1, open: 1, high: 1, low: 1, close: 1 })
+        .sort({ date: 1 }).lean();
+    const out: Record<string, QualityBar[]> = {};
+    for (const r of rows) (out[r.symbol] ??= []).push({ date: r.date, open: r.open, high: r.high ?? r.close, low: r.low ?? r.close, close: r.close });
+    return out;
+}
+
+/**
+ * The stored IEX average per fill id. On Power, fills of a finished session without a row get one attempt each (at
+ * most IEX_FETCHES_PER_LOAD per load): the day's 5-minute IEX bars are fetched, averaged, and only that number is
+ * written. Starter never fetches.
+ */
+async function iexAverages(userId: string, fills: readonly QualityFill[], power: boolean, today: string): Promise<Map<string, number | null>> {
+    const db = await connectToDatabase();
+    const Quality = fillQualityModel(db);
+    const stored = await Quality.find({ userId }, { _id: 0, fillId: 1, iexVwap: 1 }).lean();
+    const out = new Map(stored.map((r) => [r.fillId, r.iexVwap ?? null]));
+    if (!power) return out;
+    const done = lastCompleteSession();
+    const since = addDays(today, -IEX_DAYS);
+    const todo = fills.filter((f) => f.qty > 0 && !out.has(f.id) && f.date <= done && f.date >= since).slice(0, IEX_FETCHES_PER_LOAD);
+    for (const f of todo) {
+        const bars = await getTiingoIexDay(f.symbol, f.date).catch(() => null);
+        const iexVwap = bars ? vwapFromIntraday(bars) : null;
+        await Quality.updateOne(
+            { userId, fillId: f.id },
+            { $setOnInsert: { userId, fillId: f.id, symbol: f.symbol, date: f.date, iexVwap, attemptedAt: new Date() } },
+            { upsert: true },
+        ).catch(() => {});
+        out.set(f.id, iexVwap);
+    }
+    return out;
+}
+
+/** /performance → "Each cycle" → fill quality, and the markers on /ledger (R56). Cached per request. */
+export const getFillQuality = cache(async (): Promise<FillQualityView> => {
+    const userId = await requireUserIdForRead();
+    const db = await connectToDatabase();
+    const [raw, schedule, settings, versions, creds] = await Promise.all([
+        fillModel(db).find({ userId, qty: { $gt: 0 } }, { account: 1, symbol: 1, effectiveDate: 1, qty: 1, price: 1 }).lean(),
+        readPlanSchedule(userId),
+        readOrderSettings(userId),
+        readPolicyVersions(userId).catch(() => []),
+        getTiingoCredentials().catch(() => ({ key: null, plan: 'starter' as const })),
+    ]);
+    const today = nowInNewYork().date;
+    const fills: QualityFill[] = raw.map((f) => ({ id: String(f._id), account: f.account as LedgerAccount, symbol: f.symbol.toUpperCase(), date: f.effectiveDate, qty: f.qty, price: f.price }));
+    const schwab = fills.filter((f) => f.account === 'schwab');
+    const baskets = new Set(versions.flatMap((v) => v.settings.etfTargets.map((x) => x.symbol.toUpperCase())));
+    const plannedSymbol = (date: string) => {
+        const s = policyAt(versions, new Date(`${date}T12:00:00Z`)).current?.settings;
+        return (s?.etfTargets[0]?.symbol ?? settings.sym ?? 'QQQI').toUpperCase();
+    };
+
+    // Planned buy dates from the first Schwab buy's cycle, whose week has ended
+    const firstBuy = schwab.reduce((m, f) => (f.date < m ? f.date : m), '9999-12-31');
+    const done = lastCompleteSession();
+    const fromCycle = firstBuy < '9999' ? cycleOf(firstBuy, schedule).d1 : '9999-12-31';
+    const plannedDates = planBuyDates(today, schedule).filter((d) => d >= fromCycle && lastTradingDayOfWeek(d) <= done);
+
+    const symbols = [...new Set([...fills.map((f) => f.symbol), ...plannedDates.map(plannedSymbol)])];
+    const earliest = [firstBuy, ...fills.map((f) => f.date)].reduce((m, d) => (d < m ? d : m), today);
+    const bars = await readQualityBars(symbols, addDays(earliest, -MARKUP_HISTORY_DAYS));
+    const iex = await iexAverages(userId, fills, creds.plan === 'power' && !!creds.key, today);
+
+    const rows = qualityRows(fills, bars, iex, (s) => (baskets.has(s) || schwab.some((f) => f.symbol === s) ? 'etf' : 'stock'));
+    const plannedAmount = (date: string, limitCents: number) => {
+        const c = cycleOf(date, schedule);
+        const M = Math.round(Number(settings.month[c.key] ?? '') * 100);
+        if (!(M > 0)) return null;
+        return monthlyPlan(M, buyDates(c.year, c.month, schedule.closed, schedule.funding), limitCents)[date]?.amount ?? 0;
+    };
+    const missed = missedBuys({ dates: plannedDates, weekEnd: lastTradingDayOfWeek, fills: schwab, barsBySymbol: bars, plannedSymbol, plannedAmount });
+    const keyOf = new Map<string, string>();
+    const cycleKey = (d: string) => {
+        let k = keyOf.get(d);
+        if (k === undefined) keyOf.set(d, (k = cycleOf(d, schedule).key));
+        return k;
+    };
+    const { cycles, total } = qualityByCycle(rows, missed, plannedDates, cycleKey);
+    return { rows, missed, cycles, total, iex: creds.plan === 'power', cycleOf: Object.fromEntries(keyOf) };
+});

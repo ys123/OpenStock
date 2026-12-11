@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
     backtestWindows, capOf as capOfMjs, chooseWindow, dayResult, FALLBACK_WINDOW, FILL_RATE_FLOOR, markupFromGaps as markupMjs,
     parseSemicolonCsv, WINDOWS,
+    parseArgs,
 } from '@/lib/review/markup-window-check.mjs';
 import {
     capOf, gapsFromBars, markupFromGaps, markupWindowOn, MARKUP_HISTORY_DAYS, MARKUP_WINDOW, MARKUP_WINDOW_BEFORE, MARKUP_WINDOW_SINCE,
@@ -85,6 +86,23 @@ describe('backtest (B192, B193)', () => {
         const out = execFileSync(process.execPath, ['scripts/markup-window-check.mjs', 'QQQ', '--csv', '__tests__/fixtures/QQQ.csv'], { encoding: 'utf8', env: { ...process.env, MONGODB_URI: '' } });
         expect(out.match(/^\| (60|120|250|500) \|/gm)).toHaveLength(4);
         expect(out).toContain(`Choice: ${chooseWindow(rows)}`);
+    });
+
+    it('reads every symbol argument (the first one used to be dropped without --csv)', () => {
+        expect(parseArgs(['QQQI', 'QQQ'])).toEqual({ symbols: ['QQQI', 'QQQ'], csv: null, ok: true });
+        expect(parseArgs(['qqqi'])).toEqual({ symbols: ['QQQI'], csv: null, ok: true });
+        expect(parseArgs(['QQQ', '--csv', 'f.csv'])).toEqual({ symbols: ['QQQ'], csv: 'f.csv', ok: true });
+        expect(parseArgs(['--csv', 'f.csv', 'QQQ'])).toEqual({ symbols: ['QQQ'], csv: 'f.csv', ok: true });
+        expect(parseArgs([]).ok).toBe(false);
+        expect(parseArgs(['QQQ', '--csv']).ok).toBe(false);
+        expect(parseArgs(['$$$']).ok).toBe(false);
+        // one symbol and no database: past the usage check to the missing MONGODB_URI
+        let err = '';
+        try {
+            execFileSync(process.execPath, ['scripts/markup-window-check.mjs', 'QQQI'], { encoding: 'utf8', stdio: 'pipe', env: { ...process.env, MONGODB_URI: '' } });
+        } catch (e) { err = String((e as { stderr?: string }).stderr); }
+        expect(err).toContain('no MONGODB_URI');
+        expect(err).not.toContain('usage');
     });
 
     it('the copy in the .mjs gives the same markup and cap as lib/order-calc.ts', () => {

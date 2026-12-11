@@ -18,6 +18,9 @@ describe('slim image and memory caps (R33)', () => {
         // R41: the total return check and its module
         expect(df).toContain('/app/scripts/check-total-return.mjs');
         expect(df).toContain('/app/lib/market/total-return-check.mjs');
+        // R55: the markup window backtest and its module
+        expect(df).toContain('/app/scripts/markup-window-check.mjs');
+        expect(df).toContain('/app/lib/review/markup-window-check.mjs');
     });
 
     it('compose caps both containers and the WiredTiger cache, overridable from .env; the port line is unchanged', () => {

@@ -110,6 +110,17 @@ export default async function CycleReviewPanel({ review }: { review: CycleReview
                     </table>
                 </div>
             )}
+            {(review?.byWindow.length ?? 0) > 1 && (
+                // R55: cycles before and after the limit window change are counted apart
+                <ul className="px-3.5 pt-2 text-[12px]" data-cycle-by-window>
+                    {review!.byWindow.map((g) => (
+                        <li key={String(g.markupWindow)} data-markup-window={g.markupWindow ?? 'mixed'}>
+                            {g.markupWindow === null ? t('cycleWindowMixed') : t('cycleWindow', { window: g.markupWindow })}
+                            {' · '}{t('cycleWindowTotals', { count: g.totals.cycles, timing: usd(g.totals.timingUsd), split: usd(g.totals.splitVsLumpUsd) })}
+                        </li>
+                    ))}
+                </ul>
+            )}
             <p className="px-3.5 pb-3 pt-2 text-[12px] text-faint" data-below-note>
                 {t('cycleBelowNote', { rate: Math.round((review?.touch21?.rate ?? 0.8) * 100), symbol: review?.touch21?.symbol ?? 'QQQ' })}
             </p>

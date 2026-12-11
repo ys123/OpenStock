@@ -8,7 +8,7 @@ import { getBaseRates } from '@/lib/market/base-rates';
 import { REFERENCE_SYMBOL } from '@/lib/base-rates';
 import { addDays, nowInNewYork } from '@/lib/nyse-calendar';
 import { readPlanSchedule } from '@/lib/plan-schedule';
-import { cashEntries, cycleTotals, idleCash, idleTotals, reviewCycles, type CycleBar, type CycleFill, type CycleRow, type CycleTotals, type IdleRow, type IdleTotals } from '@/lib/review/cycle';
+import { cashEntries, cycleTotals, cycleTotalsByWindow, idleCash, idleTotals, reviewCycles, type CycleBar, type CycleFill, type CycleRow, type CycleTotals, type IdleRow, type WindowTotals, type IdleTotals } from '@/lib/review/cycle';
 import { buildSeries, type SeriesBar } from '@/lib/chart/series';
 import { readWithholding } from '@/lib/chart/store';
 import { isWithholding } from '@/lib/ledger/value';
@@ -21,6 +21,8 @@ import { annualReview, type AnnualEntry, type AnnualReview, type CloseLookup } f
 export type CycleReview = {
     rows: CycleRow[];
     totals: CycleTotals;
+    /** R55: totals per limit markup window, oldest first (one entry until the window changes) */
+    byWindow: WindowTotals[];
     /** "about 80% of buys fall below their price within a month": the symbol's own base rate, else QQQ's */
     touch21: { symbol: string; rate: number } | null;
     /** R50: idle cash per cycle and account, and the basket its opportunity cost is estimated with */
@@ -69,7 +71,7 @@ export async function getCycleReview(): Promise<CycleReview> {
     const basket = await basketOf(userId, buys);
     const returns = basket.length ? await basketReturns(userId, basket, addDays(firstCash, -40)) : new Map<string, number>();
     const idle = idleCash(cash, schedule, today, returns);
-    return { rows, totals: cycleTotals(rows), touch21, idle, idleTotals: idleTotals(idle), basket: basket.map((b) => b.symbol) };
+    return { rows, totals: cycleTotals(rows), byWindow: cycleTotalsByWindow(rows), touch21, idle, idleTotals: idleTotals(idle), basket: basket.map((b) => b.symbol) };
 }
 
 /** The ETF basket in force now (R7 weights); without a policy, the symbol bought most. */

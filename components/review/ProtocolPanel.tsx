@@ -80,7 +80,18 @@ export default async function ProtocolPanel({ view }: { view: ProtocolView | nul
                 </table>
             </div>
             <ul className="px-3.5 pb-3 text-[12px] text-faint" data-protocol-versions>
-                {view.versions.map((v) => <li key={v.version} data-protocol-version={v.version}>{t('protocolVersion', { version: v.version, date: v.at.slice(0, 10) })}{v.changed.length > 0 && ` · ${t('protocolChanged', { keys: v.changed.join(', ') })}`}</li>)}
+                {view.versions.map((v, i) => {
+                    // R55: name the limit window change in words ("60 → 500 sessions, from …, reason: backtest")
+                    const mw = (v.constants as { markupWindow?: { window: number; before: number; since: string } }).markupWindow;
+                    const prev = i > 0 ? (view.versions[i - 1].constants as { markupWindow?: { window: number } }).markupWindow?.window ?? mw?.before : mw?.before;
+                    return (
+                        <li key={v.version} data-protocol-version={v.version}>
+                            {t('protocolVersion', { version: v.version, date: v.at.slice(0, 10) })}
+                            {mw && prev !== undefined && mw.window !== prev && <span data-protocol-markup-window> · {t('protocolMarkupWindow', { before: prev, window: mw.window, since: mw.since })}</span>}
+                            {v.changed.length > 0 && ` · ${t('protocolChanged', { keys: v.changed.join(', ') })}`}
+                        </li>
+                    );
+                })}
             </ul>
         </Panel>
     );

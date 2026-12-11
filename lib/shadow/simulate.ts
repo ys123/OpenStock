@@ -10,7 +10,7 @@
 // rule, with a +0.5% limit. A leg fills at the open if the open is under its limit, else at its limit.
 // Its fill price is the amount-weighted average: total amount / total shares.
 
-import { capOf, gapsFromBars, markupFromGaps, LADDER_LOW_OFFSETS, LADDER_WEIGHTS } from '@/lib/order-calc';
+import { capOf, gapsFromBars, markupFromGaps, markupWindowOn, LADDER_LOW_OFFSETS, LADDER_WEIGHTS } from '@/lib/order-calc';
 import { addDays, dayOfWeek, isTradingDay } from '@/lib/nyse-calendar';
 
 export type SimBar = { date: string; open: number; low: number; close: number };
@@ -26,7 +26,9 @@ export function lastTradingDayOfWeek(date: string): string {
     return date;
 }
 
-const markupAt = (bars: SimBar[], i: number) => markupFromGaps(gapsFromBars(bars, i - 1));
+// The markup for a limit placed before the open of bar i (or of `date` when bar i is not there yet), with the window
+// that was in force that day (R55: weeks before MARKUP_WINDOW_SINCE replay with the old 60)
+const markupAt = (bars: SimBar[], i: number, date = bars[i]?.date) => markupFromGaps(gapsFromBars(bars, i - 1, markupWindowOn(date ?? '')));
 
 /** What is known before the open of the buy date: the rule's limit and the ladder's legs. */
 export function predictWeek(bars: SimBar[], buyDate: string): { predictedLimit: number; predictedLadder: LadderLeg[] } | null {
@@ -42,7 +44,7 @@ export function predictWeek(bars: SimBar[], buyDate: string): { predictedLimit: 
     }
     if (before < 1) return null;
     const P = cents(bars[before - 1].close);
-    const mk = markupAt(bars, before);
+    const mk = markupAt(bars, before, buyDate);
     const predictedLimit = capOf(P, mk);
     return {
         predictedLimit,

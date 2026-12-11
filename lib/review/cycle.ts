@@ -11,6 +11,7 @@
 //   split vs lump   = (p1 − A) × Q  (positive: buying weekly saved money against buying it all on d1)
 // Prices and share counts are split-adjusted to the cycle's last day (splitFactor), never dividend-adjusted.
 
+import { markupWindowOn } from '@/lib/order-calc';
 import { cycleEnd, cycleStart, FIRST_CYCLE, isTradingDay, addDays, buyDates, shiftMonth } from '@/lib/nyse-calendar';
 import type { PlanSchedule } from '@/lib/plan-dates';
 import type { LedgerAccount } from '@/lib/ledger/types';
@@ -38,6 +39,8 @@ export type CycleRow = {
     tradingDays: number;
     timingUsd: number | null;
     splitVsLumpUsd: number | null;
+    /** R55: the limit markup window in force through the cycle; null when it changed inside the cycle */
+    markupWindow: number | null;
 };
 
 export type CycleBounds = { key: string; year: number; month: number; d1: string; next: string };
@@ -104,7 +107,7 @@ export function reviewOneCycle(c: CycleBounds, account: LedgerAccount, symbol: s
         key: c.key, d1: c.d1, next: c.next, account, symbol, status: 'done', buys: buys.length,
         offPlan: planned ? buys.filter((f) => !planned.has(f.date)).length : 0,
         qty, feesCents: fees, avgA: qty > 0 ? gross / 100 / qty : null, avgB: null, p1: null, tradingDays: days.length,
-        timingUsd: null, splitVsLumpUsd: null,
+        timingUsd: null, splitVsLumpUsd: null, markupWindow: cycleMarkupWindow(c),
     };
     if (today < c.next) return { ...base, status: 'running' };
     if (days.some((d) => !byDate.has(d))) return { ...base, status: 'incomplete' };
@@ -119,6 +122,12 @@ export function reviewOneCycle(c: CycleBounds, account: LedgerAccount, symbol: s
         timingUsd: A !== null && B !== null ? (A - B) * qty : null,
         splitVsLumpUsd: A !== null && p1 !== null ? (p1 - A) * qty : null,
     };
+}
+
+/** R55: the markup window in force on every day of the cycle [d1, next), or null when MARKUP_WINDOW_SINCE falls inside it. */
+export function cycleMarkupWindow(c: Pick<CycleBounds, 'd1' | 'next'>): number | null {
+    const first = markupWindowOn(c.d1);
+    return markupWindowOn(addDays(c.next, -1)) === first ? first : null;
 }
 
 /**
@@ -158,6 +167,27 @@ export function cycleTotals(rows: readonly CycleRow[]): CycleTotals {
         meanTimingUsd: done.length ? timingUsd / done.length : null,
         meanSplitVsLumpUsd: done.length ? splitVsLumpUsd / done.length : null,
     };
+}
+
+export type WindowTotals = { markupWindow: number | null; from: string; to: string; totals: CycleTotals };
+
+/** R55: the same totals per markup window (cycles before and after the change are never mixed), oldest first. A cycle
+ *  that straddles the change is its own group (markupWindow null). */
+export function cycleTotalsByWindow(rows: readonly CycleRow[]): WindowTotals[] {
+    const groups = new Map<string, CycleRow[]>();
+    for (const r of rows) {
+        const k = String(r.markupWindow);
+        const g = groups.get(k);
+        if (g) g.push(r); else groups.set(k, [r]);
+    }
+    return [...groups.values()]
+        .map((g) => ({
+            markupWindow: g[0].markupWindow,
+            from: g.reduce((m, r) => (r.d1 < m ? r.d1 : m), g[0].d1),
+            to: g.reduce((m, r) => (r.next > m ? r.next : m), g[0].next),
+            totals: cycleTotals(g),
+        }))
+        .sort((a, b) => a.from.localeCompare(b.from));
 }
 
 // ---- R50: idle cash. How long money waits in the account between arriving and being spent ----

@@ -17,8 +17,15 @@
 // Interval: mean ± t(0.975, n−1) × sd ÷ √n, nothing under MIN_N. Smallest detectable difference (80% power, two-sided
 // 5%): MDE ≈ MDE_FACTOR × sd ÷ √n. A question whose interval is wider than PRECISION_PCT on either side gets
 // "too few cycles: do not change a rule on this".
+//
+// Version 2 (R55): the limit markup's look-back window moved from 60 sessions to MARKUP_WINDOW on MARKUP_WINDOW_SINCE,
+// after the backtest in scripts/markup-window-check.mjs. It is a change of the order rule, so it is part of the
+// protocol: the cycle review (lib/review/cycle.ts) tags each cycle with the window in force and keeps the cycles
+// before and after the change apart.
 
-export const PROTOCOL_VERSION = 1;
+import { MARKUP_WINDOW, MARKUP_WINDOW_BEFORE, MARKUP_WINDOW_SINCE } from '@/lib/order-calc';
+
+export const PROTOCOL_VERSION = 2;
 export const REVIEW_DATE = '2027-06-07';
 export const MDE_FACTOR = 2.8;
 export const MIN_N = 3;
@@ -34,7 +41,9 @@ export type QuestionId = (typeof QUESTION_IDS)[number];
 
 /** Every constant of this version, as one object: the snapshot written to behavior_events. */
 export const PROTOCOL = {
+    version: PROTOCOL_VERSION,
     reviewDate: REVIEW_DATE,
+    markupWindow: { window: MARKUP_WINDOW, before: MARKUP_WINDOW_BEFORE, since: MARKUP_WINDOW_SINCE, reason: 'backtest (scripts/markup-window-check.mjs)' },
     mdeFactor: MDE_FACTOR,
     minN: MIN_N,
     precisionPct: PRECISION_PCT,

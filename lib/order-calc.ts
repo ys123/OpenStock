@@ -72,7 +72,23 @@ export function ladderFor(C: number, P: number, mode: ShareMode, mk: number, mMi
     return { fallback: false, legs: [{ ...first, leg: 1, offset: mk, C: cs[0] }, ...legs] };
 }
 
-/** Limit markup from opening gaps (§3.1): gaps = open_t / close_{t−1} − 1, newest 60, sorted, index
+// R55: how many opening gaps the markup looks back over. Chosen by scripts/markup-window-check.mjs with the rule fixed
+// in advance (among 60 / 120 / 250 / 500 sessions, fill rate on the day >= 97%, then the lowest average price against
+// the open, ties to the longer window; none -> 60). Changing it is a change of the order rule: it is part of the review
+// protocol (lib/review/protocol.ts, version 2), and buy dates before MARKUP_WINDOW_SINCE keep the old window so a
+// replay of an earlier week (the shadow signal, the cycle review) still uses the rule that was in force then.
+// /plan, the Overview card, the stock order card and the decision chart's limit line all reach the markup through
+// gapsFromBars below, so this is the one place the window is set.
+export const MARKUP_WINDOW = 500;
+export const MARKUP_WINDOW_BEFORE = 60;
+export const MARKUP_WINDOW_SINCE = '2026-12-14';
+/** Calendar days of daily bars a reference needs for MARKUP_WINDOW gaps plus the previous close (252 sessions ≈ 365 days, with room for holidays). */
+export const MARKUP_HISTORY_DAYS = Math.ceil(((MARKUP_WINDOW + 1) * 365) / 252) + 14;
+
+/** The window in force for a buy on `date` (New York date, YYYY-MM-DD). */
+export const markupWindowOn = (date: string) => (date < MARKUP_WINDOW_SINCE ? MARKUP_WINDOW_BEFORE : MARKUP_WINDOW);
+
+/** Limit markup from opening gaps (§3.1): gaps = open_t / close_{t−1} − 1, newest MARKUP_WINDOW (R55), sorted, index
  *  floor(0.95 × (N − 1)), rounded up to 0.1%, clamped to 0.3%–1.5%. Fewer than 20 gaps → 0.5%. */
 export function markupFromGaps(gaps: readonly number[], bounds: { min: number; max: number } = { min: MARKUP_MIN, max: MARKUP_MAX }): number {
     if (gaps.length < 20) return DEFAULT_MARKUP;
@@ -89,10 +105,10 @@ export const STOCK_MARKUP_MAX = 0.05;
 export const NEW_LISTING_MARKUP = 0.03;
 export const NEW_LISTING_SESSIONS = 60;
 
-/** A stock's limit markup from its bars (oldest first) up to `lastIndex`. */
-export function stockMarkup(bars: readonly { open: number; close: number }[], lastIndex = bars.length - 1): number {
+/** A stock's limit markup from its bars (oldest first) up to `lastIndex`; `window` = markupWindowOn(buy date). */
+export function stockMarkup(bars: readonly { open: number; close: number }[], lastIndex = bars.length - 1, window = MARKUP_WINDOW): number {
     if (lastIndex + 1 < NEW_LISTING_SESSIONS) return NEW_LISTING_MARKUP;
-    return markupFromGaps(gapsFromBars(bars, lastIndex), { min: STOCK_MARKUP_MIN, max: STOCK_MARKUP_MAX });
+    return markupFromGaps(gapsFromBars(bars, lastIndex, window), { min: STOCK_MARKUP_MIN, max: STOCK_MARKUP_MAX });
 }
 
 /** R26/R28: a stock order card's limit in cents (IBKR, by amount), or null without a fresh reference close. The
@@ -103,8 +119,9 @@ export function stockOrderLimit(amountCents: number, reference: { closeCents: nu
     return o.ok ? o.L : null;
 }
 
-/** Opening gaps from daily bars (oldest first), ending at bar `lastIndex`, newest `max` of them. */
-export function gapsFromBars(bars: readonly { open: number; close: number }[], lastIndex = bars.length - 1, max = 60): number[] {
+/** Opening gaps from daily bars (oldest first), ending at bar `lastIndex`, newest `max` of them. A symbol with fewer
+ *  bars than the window uses all it has (R55; under 20 gaps markupFromGaps falls back to 0.5%). */
+export function gapsFromBars(bars: readonly { open: number; close: number }[], lastIndex = bars.length - 1, max = MARKUP_WINDOW): number[] {
     const gaps: number[] = [];
     for (let i = lastIndex; i >= 1 && gaps.length < max; i--) {
         if (bars[i].open > 0 && bars[i - 1].close > 0) gaps.push(bars[i].open / bars[i - 1].close - 1);

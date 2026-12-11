@@ -1,12 +1,12 @@
 import 'server-only';
 // The reference price for an order (the last complete session's close, Schwab's "At Close") and the limit markup
-// from the last 60 opening gaps, from Tiingo daily bars only (lib/market/daily-bars.ts). No bars, no reference: the
+// from the last MARKUP_WINDOW opening gaps (R55, lib/order-calc.ts), from Tiingo daily bars only (lib/market/daily-bars.ts). No bars, no reference: the
 // order card then asks for the close by hand. Bars more than one session old are returned but marked stale, and the
 // card shows "market data out of date" instead of a limit.
 
 import { daysAgo, getDailyBarsResult, type DailyBar } from '@/lib/market/daily-bars';
 import type { Freshness } from '@/lib/market/freshness';
-import { gapsFromBars, markupFromGaps } from '@/lib/order-calc';
+import { gapsFromBars, markupFromGaps, markupWindowOn, MARKUP_HISTORY_DAYS } from '@/lib/order-calc';
 import { nowInNewYork } from '@/lib/nyse-calendar';
 
 export type Reference = {
@@ -15,6 +15,8 @@ export type Reference = {
     closeCents: number;
     markup: number;
     gaps: number;
+    /** The look-back window in force (R55): the markup used `gaps` of at most `window` opening gaps */
+    window: number;
     source: 'tiingo';
     freshness: Freshness;
 };
@@ -30,12 +32,13 @@ export function lastCompleteIndex(bars: readonly Pick<DailyBar, 'date'>[], now =
 export function referenceFromBars(symbol: string, bars: readonly Pick<DailyBar, 'date' | 'open' | 'close'>[], freshness: Freshness, now = new Date()): Reference | null {
     const i = lastCompleteIndex(bars, now);
     if (i < 0) return null;
-    const gaps = gapsFromBars(bars, i);
-    return { symbol, date: bars[i].date, closeCents: Math.round(bars[i].close * 100), markup: markupFromGaps(gaps), gaps: gaps.length, source: 'tiingo', freshness };
+    const window = markupWindowOn(nowInNewYork(now).date);
+    const gaps = gapsFromBars(bars, i, window);
+    return { symbol, date: bars[i].date, closeCents: Math.round(bars[i].close * 100), markup: markupFromGaps(gaps), gaps: gaps.length, window, source: 'tiingo', freshness };
 }
 
-// Six months of bars: 60 gaps plus the previous close, with room for holidays.
+// Enough bars for MARKUP_WINDOW gaps plus the previous close, with room for holidays.
 export async function getReference(symbol: string): Promise<Reference | null> {
-    const daily = await getDailyBarsResult(symbol, daysAgo(186));
+    const daily = await getDailyBarsResult(symbol, daysAgo(MARKUP_HISTORY_DAYS));
     return daily && daily.bars.length ? referenceFromBars(symbol, daily.bars, daily.freshness) : null;
 }

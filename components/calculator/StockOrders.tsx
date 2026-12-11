@@ -97,7 +97,7 @@ function StockCardView({ card, fmt }: { card: StockOrderCard; fmt: (s: string) =
     const whole = o?.ok ? Math.floor(s.amountCents / o.L) : 0;
     const sg = marketOpenAt(s.buyDate);
     const notes: NoteLine[] = [
-        ref ? { key: 'limit', text: ref.newListing ? t('limitNew', { close: usd(ref.closeCents), date: fmt(ref.date) }) : t('limitRule', { close: usd(ref.closeCents), date: fmt(ref.date), pct: (ref.markup * 100).toFixed(1) }) } : null,
+        ref ? { key: 'limit', text: ref.newListing ? t('limitNew', { close: usd(ref.closeCents), date: fmt(ref.date) }) : t('limitRule', { close: usd(ref.closeCents), date: fmt(ref.date), pct: (ref.markup * 100).toFixed(1), gaps: ref.gaps ?? 0, window: ref.window ?? 0 }) } : null,
         o?.ok ? { key: 'whole', text: whole >= 1 ? t('wholeShares', { n: whole, limit: (o.L / 100).toFixed(2) }) : t('noWholeShare') } : null,
         { key: 'room', text: t('room', { invested: usd(s.investedCents), cap: usd(s.capCents) }) },
         card.rates && card.rates.touch21 !== null && card.rates.medianMae21 !== null

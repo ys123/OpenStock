@@ -129,6 +129,8 @@ describe('choice rule (B194)', () => {
     it('none at 97% keeps 60', () => {
         expect(FALLBACK_WINDOW).toBe(60);
         expect(chooseWindow([row(60, 0.96, -0.01), row(120, 0.95, -0.02), row(250, 0.9, -0.03), row(500, 0.8, -0.04)])).toBe(60);
+        // the router's QQQI run (2026-12-11): 120 / 250 / 500 all round to -0.02%, so the longest wins
+        expect(chooseWindow([row(60, 0.9681, -0.016), row(120, 0.9742, -0.017), row(250, 0.9772, -0.019), row(500, 0.9788, -0.017)])).toBe(500);
     });
     it('the window in lib/order-calc.ts is what the rule picks on the QQQ fixture (10 years)', () => {
         expect(chooseWindow(backtestWindows(qqq, { from: '2016-12-03' }))).toBe(MARKUP_WINDOW);

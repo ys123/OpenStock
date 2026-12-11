@@ -30,14 +30,14 @@ function shownLength(message: string): number {
 // Every Panel subtitle in the app, as namespace.key. The scan below fails when a new `sub={x('key'...` appears that
 // is not listed here, so the list can't fall behind.
 const PANEL_SUBS = [
-    'WatchlistPage.listsSub', 'WatchlistPage.symbolsSub', 'WatchlistPage.alertsSubActive', 'WatchlistPage.alertsSubPaused',
+    'WatchlistPage.symbolsSub', 'WatchlistPage.alertsSubActive', 'WatchlistPage.alertsSubPaused',
     'Performance.shadowSub', 'Performance.policySub', 'Performance.fundingSub', 'Performance.behaviorSub', 'Performance.watchSub',
     'Performance.boundarySub', 'Performance.stockSub', 'Performance.protocolSub', 'Performance.yearSub', 'Performance.cycleSub',
     'LedgerPage.holdingsSub', 'LedgerPage.reconcileSub', 'LedgerPage.reconcileNone', 'LedgerPage.audit.sub', 'LedgerPage.audit.stockSub',
     'LedgerPage.entriesSub', 'LedgerPage.ibkrPullSub', 'LedgerPage.ibkrNotConnected', 'LedgerPage.lastImport', 'LedgerPage.neverImported',
     'LedgerPage.manualSub', 'LedgerPage.pendingEventsSub',
     'StockPage.viaSource', 'StockPage.financialsTableSub', 'StockPlan.sub', 'StockOrders.sub', 'EtfProfile.viaAlphaVantage', 'EtfProfile.holdingsSub',
-    'Chart.watchSub', 'Chart.decisionSub', 'Dashboard.totalReturnSub', 'Dashboard.freshnessSub', 'Market.compareSub',
+    'Chart.watchSub', 'Chart.decisionSub', 'Dashboard.totalReturnSub', 'Market.compareSub',
     'ProfilePage.policySub', 'ProfilePage.brokerConnectionSub', 'ProfilePage.apiKeysSub', 'ProfilePage.detailsSub',
     'ProfilePage.dataSourcesSub', 'ProfilePage.signInMethodsSub', 'ProfilePage.passwordSub',
 ];

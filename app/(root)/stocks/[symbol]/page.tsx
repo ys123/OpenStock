@@ -38,7 +38,7 @@ async function Dividends({ symbol }: { symbol: string }) {
     );
 }
 
-// R26: "my plan" at the bottom: the stock plan (part of the investment policy) and the reason card. US stocks only.
+// R26: "my plan" (R52: right under the price on the decision view, folded at the end of the watch view): the stock plan (part of the investment policy) and the reason card. US stocks only.
 // R29: out of the plan it stays, folded, under a title that says joining the plan waits out the cooling-off period.
 async function MyPlan({ symbol, inPlan, coolingDays }: { symbol: string; inPlan: boolean; coolingDays: number }) {
     if (!hasFinnhubCompanyData(symbol)) return null;
@@ -64,14 +64,29 @@ async function MyPlan({ symbol, inPlan, coolingDays }: { symbol: string; inPlan:
 }
 
 // Annual income statement from Alpha Vantage (cached a day) when a key is set and it has the data; nothing otherwise
-async function Financials({ symbol }: { symbol: string }) {
+async function Financials({ symbol, folded }: { symbol: string; folded: boolean }) {
     const financials = await hasFinancialsSource() ? await getFinancials(symbol) : null;
     if (!financials) return null;
     const t = await getTranslations('StockPage');
-    return (
+    return folded ? <Reference>{financialsPanel(t, financials)}</Reference> : financialsPanel(t, financials);
+}
+const financialsPanel = (t: Awaited<ReturnType<typeof getTranslations<'StockPage'>>>, financials: NonNullable<Awaited<ReturnType<typeof getFinancials>>>) => (
         <Panel title={t('financialsTitle')} sub={t('financialsTableSub', { source: SOURCE_NAMES[financials.source] })}>
             <FinancialsTable financials={financials} />
         </Panel>
+);
+
+// R52: on the decision view the fund facts, holdings and income statement are reference material, folded at the end
+async function Reference({ children }: { children: React.ReactNode }) {
+    const t = await getTranslations('StockPage');
+    return (
+        <details className="hatch group" data-reference>
+            <summary className="section-head cursor-pointer select-none list-none">
+                <span className="section-title">{t('referenceTitle')}</span>
+                <span className="text-[12px] text-faint group-open:hidden">{t('referenceShow')}</span>
+            </summary>
+            <div className="flex flex-col gap-4">{children}</div>
+        </details>
     );
 }
 
@@ -80,7 +95,7 @@ async function Financials({ symbol }: { symbol: string }) {
 // R30: on the watch view an ETF's holdings sit in the chart's "holdings" tab, so only the facts stay here.
 async function FundamentalsBand({ symbol, view }: { symbol: string; view: ChartView }) {
     const isEtf = await isFund(symbol);
-    if (!isEtf) return <Financials symbol={symbol} />;
+    if (!isEtf) return <Financials symbol={symbol} folded={view === 'plan'} />;
     const etf = await getEtfProfile(symbol);
     if (!etf) return null;
     const e = await getTranslations('EtfProfile');
@@ -92,14 +107,16 @@ async function FundamentalsBand({ symbol, view }: { symbol: string; view: ChartV
         );
     }
     return (
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
-            <Panel title={e('holdingsTitle')} sub={e('holdingsSub')}>
-                <EtfHoldingsCard profile={etf} />
-            </Panel>
-            <Panel title={e('factsTitle')} sub={e('viaAlphaVantage')} info={e('factsInfo')}>
-                <EtfFactsCard profile={etf} />
-            </Panel>
-        </div>
+        <Reference>
+            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)]">
+                <Panel title={e('holdingsTitle')} sub={e('holdingsSub')}>
+                    <EtfHoldingsCard profile={etf} />
+                </Panel>
+                <Panel title={e('factsTitle')} sub={e('viaAlphaVantage')} info={e('factsInfo')}>
+                    <EtfFactsCard profile={etf} />
+                </Panel>
+            </div>
+        </Reference>
     );
 }
 
@@ -179,7 +196,16 @@ export default async function StockDetails({ params, searchParams }: StockDetail
                 <StockHeader symbol={symbol} />
             </Suspense>
 
+            {/* R52: decision view = price → my plan (this week's order, cost) → decision chart → dividends → reference
+                (folded). Watch view = price → watch chart → dividends → fund facts / income statement; "my plan" only
+                as the folded "add to the plan" section at the end (R29/R30 unchanged). */}
             <div className="flex flex-col gap-4">
+                {view === 'plan' && (
+                    <Suspense fallback={null}>
+                        <MyPlan symbol={symbol} inPlan={status.inPlan} coolingDays={status.coolingDays} />
+                    </Suspense>
+                )}
+
                 <Suspense fallback={<PriceSectionSkeleton />}>
                     <PriceSection symbol={symbol} view={view} inPlan={status.inPlan} />
                 </Suspense>
@@ -192,9 +218,11 @@ export default async function StockDetails({ params, searchParams }: StockDetail
                     <FundamentalsBand symbol={symbol} view={view} />
                 </Suspense>
 
-                <Suspense fallback={null}>
-                    <MyPlan symbol={symbol} inPlan={status.inPlan} coolingDays={status.coolingDays} />
-                </Suspense>
+                {view === 'watch' && (
+                    <Suspense fallback={null}>
+                        <MyPlan symbol={symbol} inPlan={status.inPlan} coolingDays={status.coolingDays} />
+                    </Suspense>
+                )}
             </div>
         </>
     );

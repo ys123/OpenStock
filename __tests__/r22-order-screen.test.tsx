@@ -16,15 +16,19 @@ const src = readFileSync('components/calculator/Calculator.tsx', 'utf8');
 const render = (node: React.ReactNode) => renderToString(<NextIntlClientProvider locale="zh" messages={zh} timeZone="UTC">{node}</NextIntlClientProvider>);
 
 describe('order screen (R22)', () => {
-    it('first screen: steps, the order, the boundary choice, then one notes card (B60)', () => {
+    // R52 changed B60's order on /plan: the boundary-week choice now sits right after the steps (it decides how much this
+    // week buys); on Overview (compact, no steps) it stays after the order.
+    it('first screen: steps, the boundary choice (/plan) or the order then the boundary choice (Overview), then one notes card (B60, R52)', () => {
         const at = (needle: string) => { const i = src.indexOf(needle); expect(i, needle).toBeGreaterThan(-1); return i; };
         const steps = at("aria-label={t('stepsLabel')}");
+        const planBoundary = at('{!compact && boundaryRow}');
         const order = at('<section className="hatch">');
-        const boundary = at('{boundaryRow}');
+        const overviewBoundary = at('{compact && boundaryRow}');
         const notes = at('<OrderNotes lines={notes}');
-        expect(steps).toBeLessThan(order);
-        expect(order).toBeLessThan(boundary);
-        expect(boundary).toBeLessThan(notes);
+        expect(steps).toBeLessThan(planBoundary);
+        expect(planBoundary).toBeLessThan(order);
+        expect(order).toBeLessThan(overviewBoundary);
+        expect(overviewBoundary).toBeLessThan(notes);
         // no explanation card of its own inside the order section any more
         const section = src.slice(order, src.indexOf('</section>', order));
         for (const key of ['ladderSweep', 'ladderMerged', 'ladderFallback', 'liveFills', 'baseRates', 'underweight', 'exposure']) expect(section).not.toContain(`t('${key}'`);

@@ -50,86 +50,44 @@ export default async function PerformancePage() {
     const num = (x: number | null, d = 1) => (x === null ? '—' : x.toFixed(d));
     return (
         <div className="mx-auto flex w-full max-w-[900px] flex-col gap-3">
+            {/* R52 ① what the review answers */}
+            <h2 className="section-title mt-2 px-1" id="review">{t('groups.review')}</h2>
             <ProtocolPanel view={protocol} />
             <CycleReviewPanel review={cycles} />
             <AnnualReviewPanel review={annual} />
-            <Panel title={t('shadowTitle')} sub={t('shadowSub')} info={<><TipText>{t('shadowInfo', { weeks: MIN_WEEKS, edge: (MIN_EDGE * 100).toFixed(1), tests: SHADOW_TESTS })}</TipText><TipText>{t('shadowNote')}</TipText></>} guide="shadow">
-                {progress.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('shadowNone')}</p> : (
+            {/* ② what you did: behaviour records */}
+            <h2 className="section-title mt-2 px-1" id="behavior">{t('groups.behavior')}</h2>
+            <Panel title={t('boundaryTitle')} sub={t('boundarySub')} info={t('boundaryInfo')} guide="boundary-week">
+                {!boundary || boundary.weeks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('boundaryNone')}</p> : (
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[560px] text-[13px] tabular-nums">
                             <thead className="text-[12px] text-faint">
                                 <tr>
-                                    <th className="px-3.5 py-2 text-start font-medium">{t('signal')}</th>
-                                    <th className="px-3.5 py-2 text-end font-medium">{t('weeks')}</th>
-                                    <th className="px-3.5 py-2 text-end font-medium">{t('meanEdge')}</th>
-                                    <th className="px-3.5 py-2 text-end font-medium">{t('tValue')}</th>
-                                    <th className="px-3.5 py-2 text-start font-medium">{t('status')}</th>
+                                    <th className="px-3.5 py-2 text-start font-medium">{t('boundaryWeek')}</th>
+                                    <th className="px-3.5 py-2 text-start font-medium">{t('boundaryChoice')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('boundaryMerged')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('boundarySplit')}</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {progress.map((p) => (
-                                    <tr key={`${p.signal}-${p.symbol}`} className="border-t border-line align-top">
-                                        <td className="px-3.5 py-2.5">
-                                            <b>{t(`signals.${p.signal}`)}</b> <span className="mono text-faint">{p.symbol}</span>
-                                            <div className="text-[12px] text-faint">{t(`signalHelp.${p.signal}`)}</div>
-                                        </td>
-                                        <td className="px-3.5 py-2.5 text-end">{p.weeks} / {MIN_WEEKS}{p.pending > 0 && <div className="text-[12px] text-faint">{t('pending', { count: p.pending })}</div>}</td>
-                                        <td className="px-3.5 py-2.5 text-end">{pct(p.meanEdge, 3)}</td>
-                                        <td className="px-3.5 py-2.5 text-end">{p.t === null ? '—' : p.t.toFixed(2)}<div className="text-[12px] text-faint">{t('tNeeded', { t: p.tNeeded.toFixed(2) })}</div></td>
-                                        <td className="px-3.5 py-2.5">
-                                            <span className={p.status === 'passed' ? 'text-up' : p.status === 'failing' ? 'text-down' : 'text-faint'}>{t(`statuses.${p.status}`)}</span>
-                                            {p.suggestion && (
-                                                <div className="text-[12px]">
-                                                    {t('suggestion', { date: p.suggestion.buyDate, limits: p.suggestion.ladder.map((l) => `$${(l.limitCents / 100).toFixed(2)} × ${Math.round(l.weight * 100)}%`).join(' · ') })}
-                                                </div>
-                                            )}
-                                        </td>
+                                {[...boundary.weeks].reverse().map((w) => (
+                                    <tr key={w.last} className="border-t border-line">
+                                        <td className="px-3.5 py-2">{w.last} / {w.d1} <span className="mono text-faint">{w.symbol}</span></td>
+                                        <td className="px-3.5 py-2">{t(`boundaryChoices.${w.choice}`)}</td>
+                                        <td className="px-3.5 py-2 text-end">{w.merged ? `${pct(w.merged[5])} · ${pct(w.merged[21])}` : t('boundaryPending')}</td>
+                                        <td className="px-3.5 py-2 text-end">{w.split ? `${pct(w.split[5])} · ${pct(w.split[21])}` : t('boundaryPending')}</td>
                                     </tr>
                                 ))}
                             </tbody>
                         </table>
                     </div>
                 )}
+                <p className="px-3.5 pb-3 text-[12px] text-faint">
+                    {boundary && boundary.diff21
+                        ? t('boundaryMean', { n: boundary.n, diff: pct(boundary.diff21.mean), t: boundary.diff21.t === null ? '—' : boundary.diff21.t.toFixed(2) })
+                        : t('boundaryFew', { n: boundary?.n ?? 0, min: MIN_BOUNDARY_WEEKS })}
+                </p>
             </Panel>
-
-            <Panel title={t('policyTitle')} sub={t('policySub')}>
-                {policy.versions.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('policyNone')}</p> : (
-                    <ul className="row-list text-[13px]">
-                        {[...policy.versions].reverse().map((v) => {
-                            const prev = policy.versions.find((x) => x.version === v.version - 1);
-                            const changes = prev ? policyDiff(prev.settings, v.settings) : null;
-                            return (
-                            <li key={v.version} className="flex flex-col gap-0.5 px-3.5 py-2.5">
-                                <span className="flex flex-wrap items-baseline justify-between gap-2">
-                                    <b>v{v.version}{policy.current?.version === v.version ? ` · ${t('inForce')}` : policy.pending.some((p) => p.version === v.version) ? ` · ${t('coolingOff')}` : ''}</b>
-                                    <span className="num text-[12px] text-faint">{t('versionDates', { created: day(Date.parse(v.createdAt)), effective: day(Date.parse(v.effectiveAt)) })}</span>
-                                </span>
-                                {changes ? (
-                                    <ul className="text-faint">{changes.map((c) => <li key={c.field}>{change(c)}</li>)}</ul>
-                                ) : (
-                                    <span className="text-faint">{t('firstVersion', { summary: settingsLine(v.settings) })}</span>
-                                )}
-                                <span dir="auto">{v.reason}</span>
-                            </li>
-                            );
-                        })}
-                    </ul>
-                )}
-            </Panel>
-
-            {fundingChanges.length > 0 && (
-                <Panel title={t('fundingTitle')} sub={t('fundingSub')}>
-                    <ul className="row-list text-[13px]">
-                        {fundingChanges.map((c) => (
-                            <li key={c.at} className="flex flex-wrap items-baseline justify-between gap-2 px-3.5 py-2.5">
-                                <span>{t('fundingChange', { old: c.old, value: c.value, from: c.from })}</span>
-                                <span className="num text-[12px] text-faint">{day(Date.parse(c.at))}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </Panel>
-            )}
-
             <Panel title={t('behaviorTitle')} sub={t('behaviorSub')} info={t('behaviorNote')} guide="focus-trial">
                 {!behavior || behavior.blocks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('behaviorNone')}</p> : (
                     <div className="overflow-x-auto">
@@ -198,37 +156,6 @@ export default async function PerformancePage() {
                     </div>
                 )}
             </Panel>
-            <Panel title={t('boundaryTitle')} sub={t('boundarySub')} info={t('boundaryInfo')} guide="boundary-week">
-                {!boundary || boundary.weeks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('boundaryNone')}</p> : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[560px] text-[13px] tabular-nums">
-                            <thead className="text-[12px] text-faint">
-                                <tr>
-                                    <th className="px-3.5 py-2 text-start font-medium">{t('boundaryWeek')}</th>
-                                    <th className="px-3.5 py-2 text-start font-medium">{t('boundaryChoice')}</th>
-                                    <th className="px-3.5 py-2 text-end font-medium">{t('boundaryMerged')}</th>
-                                    <th className="px-3.5 py-2 text-end font-medium">{t('boundarySplit')}</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {[...boundary.weeks].reverse().map((w) => (
-                                    <tr key={w.last} className="border-t border-line">
-                                        <td className="px-3.5 py-2">{w.last} / {w.d1} <span className="mono text-faint">{w.symbol}</span></td>
-                                        <td className="px-3.5 py-2">{t(`boundaryChoices.${w.choice}`)}</td>
-                                        <td className="px-3.5 py-2 text-end">{w.merged ? `${pct(w.merged[5])} · ${pct(w.merged[21])}` : t('boundaryPending')}</td>
-                                        <td className="px-3.5 py-2 text-end">{w.split ? `${pct(w.split[5])} · ${pct(w.split[21])}` : t('boundaryPending')}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-                <p className="px-3.5 pb-3 text-[12px] text-faint">
-                    {boundary && boundary.diff21
-                        ? t('boundaryMean', { n: boundary.n, diff: pct(boundary.diff21.mean), t: boundary.diff21.t === null ? '—' : boundary.diff21.t.toFixed(2) })
-                        : t('boundaryFew', { n: boundary?.n ?? 0, min: MIN_BOUNDARY_WEEKS })}
-                </p>
-            </Panel>
             <Panel id="stocks" title={t('stockTitle')} sub={t('stockSub')}>
                 {stocks.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('stockNone')}</p> : (
                     <div className="flex flex-col divide-y divide-border text-[13px]">
@@ -259,6 +186,84 @@ export default async function PerformancePage() {
                                 )}
                             </div>
                         ))}
+                    </div>
+                )}
+            </Panel>
+            {/* ③ rule changes */}
+            <h2 className="section-title mt-2 px-1" id="rules">{t('groups.rules')}</h2>
+            <Panel title={t('policyTitle')} sub={t('policySub')}>
+                {policy.versions.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('policyNone')}</p> : (
+                    <ul className="row-list text-[13px]">
+                        {[...policy.versions].reverse().map((v) => {
+                            const prev = policy.versions.find((x) => x.version === v.version - 1);
+                            const changes = prev ? policyDiff(prev.settings, v.settings) : null;
+                            return (
+                            <li key={v.version} className="flex flex-col gap-0.5 px-3.5 py-2.5">
+                                <span className="flex flex-wrap items-baseline justify-between gap-2">
+                                    <b>v{v.version}{policy.current?.version === v.version ? ` · ${t('inForce')}` : policy.pending.some((p) => p.version === v.version) ? ` · ${t('coolingOff')}` : ''}</b>
+                                    <span className="num text-[12px] text-faint">{t('versionDates', { created: day(Date.parse(v.createdAt)), effective: day(Date.parse(v.effectiveAt)) })}</span>
+                                </span>
+                                {changes ? (
+                                    <ul className="text-faint">{changes.map((c) => <li key={c.field}>{change(c)}</li>)}</ul>
+                                ) : (
+                                    <span className="text-faint">{t('firstVersion', { summary: settingsLine(v.settings) })}</span>
+                                )}
+                                <span dir="auto">{v.reason}</span>
+                            </li>
+                            );
+                        })}
+                    </ul>
+                )}
+            </Panel>
+            {fundingChanges.length > 0 && (
+                <Panel title={t('fundingTitle')} sub={t('fundingSub')}>
+                    <ul className="row-list text-[13px]">
+                        {fundingChanges.map((c) => (
+                            <li key={c.at} className="flex flex-wrap items-baseline justify-between gap-2 px-3.5 py-2.5">
+                                <span>{t('fundingChange', { old: c.old, value: c.value, from: c.from })}</span>
+                                <span className="num text-[12px] text-faint">{day(Date.parse(c.at))}</span>
+                            </li>
+                        ))}
+                    </ul>
+                </Panel>
+            )}
+            {/* ④ shadow signals (recorded, never traded) */}
+            <h2 className="section-title mt-2 px-1" id="shadow">{t('groups.shadow')}</h2>
+            <Panel title={t('shadowTitle')} sub={t('shadowSub')} info={<><TipText>{t('shadowInfo', { weeks: MIN_WEEKS, edge: (MIN_EDGE * 100).toFixed(1), tests: SHADOW_TESTS })}</TipText><TipText>{t('shadowNote')}</TipText></>} guide="shadow">
+                {progress.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('shadowNone')}</p> : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[560px] text-[13px] tabular-nums">
+                            <thead className="text-[12px] text-faint">
+                                <tr>
+                                    <th className="px-3.5 py-2 text-start font-medium">{t('signal')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('weeks')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('meanEdge')}</th>
+                                    <th className="px-3.5 py-2 text-end font-medium">{t('tValue')}</th>
+                                    <th className="px-3.5 py-2 text-start font-medium">{t('status')}</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {progress.map((p) => (
+                                    <tr key={`${p.signal}-${p.symbol}`} className="border-t border-line align-top">
+                                        <td className="px-3.5 py-2.5">
+                                            <b>{t(`signals.${p.signal}`)}</b> <span className="mono text-faint">{p.symbol}</span>
+                                            <div className="text-[12px] text-faint">{t(`signalHelp.${p.signal}`)}</div>
+                                        </td>
+                                        <td className="px-3.5 py-2.5 text-end">{p.weeks} / {MIN_WEEKS}{p.pending > 0 && <div className="text-[12px] text-faint">{t('pending', { count: p.pending })}</div>}</td>
+                                        <td className="px-3.5 py-2.5 text-end">{pct(p.meanEdge, 3)}</td>
+                                        <td className="px-3.5 py-2.5 text-end">{p.t === null ? '—' : p.t.toFixed(2)}<div className="text-[12px] text-faint">{t('tNeeded', { t: p.tNeeded.toFixed(2) })}</div></td>
+                                        <td className="px-3.5 py-2.5">
+                                            <span className={p.status === 'passed' ? 'text-up' : p.status === 'failing' ? 'text-down' : 'text-faint'}>{t(`statuses.${p.status}`)}</span>
+                                            {p.suggestion && (
+                                                <div className="text-[12px]">
+                                                    {t('suggestion', { date: p.suggestion.buyDate, limits: p.suggestion.ladder.map((l) => `$${(l.limitCents / 100).toFixed(2)} × ${Math.round(l.weight * 100)}%`).join(' · ') })}
+                                                </div>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
                     </div>
                 )}
             </Panel>

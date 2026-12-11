@@ -428,7 +428,9 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                     )}
                 </ol>
             )}
-            {/* 1. This week's order: first screen, no scrolling (R22: steps, the order, then the boundary choice) */}
+            {/* R52: on /plan the boundary-week choice sits next to step 1, since it decides how much this week buys */}
+            {!compact && boundaryRow}
+            {/* 1. This week's order: first screen, no scrolling (R22: steps, the order; on Overview then the boundary choice) */}
             <section className="hatch">
                 <div className="section-head">
                     <div className="min-w-0">
@@ -462,7 +464,7 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                     )}
                 </div>
             </section>
-            {boundaryRow}
+            {compact && boundaryRow}
             {!stale && gate?.kind !== 'import_stale' && C > 0 && P > 0 && <OrderNotes lines={notes} label={t('notesTitle')} />}
 
             {compact ? (<>

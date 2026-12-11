@@ -36,10 +36,10 @@ export type ProfileData = {
     audit: AuditRow[];
 };
 
-// Profile's two independent columns (R11, R16), one under the other on narrow screens. Left: the plan and the brokers
-// (policy → funding day and withholding rate → broker connection → API keys). Right: the account and system status (details → focus
-// mode → SEC contact email → data sources → sign-in methods → password). Each column stacks its own cards, so a tall
-// card never leaves a gap beside a short one.
+// Profile's two independent columns (R11, R16), one under the other on narrow screens. R52: left "buying plan" (policy →
+// funding day and withholding rate → broker connection, then the one-line name card, which keeps the two columns'
+// heights within B27); right "data and account" (API keys → data sources, side by side because the Tiingo plan
+// decides which symbols are stored → SEC contact email → focus mode → sign-in methods → password). Each column stacks its own cards, so a tall card never leaves a gap beside a short one.
 export default function ProfileColumns({ data }: { data: ProfileData }) {
     const t = useTranslations('ProfilePage');
     const tFunding = useTranslations('FundingDay');
@@ -50,6 +50,7 @@ export default function ProfileColumns({ data }: { data: ProfileData }) {
     return (
         <div className="flex flex-col items-start gap-3 lg:flex-row">
             <div id="profile-left" className="flex w-full min-w-0 flex-col gap-3 lg:flex-[3]">
+                <h2 className="section-title px-1">{t('columnPlan')}</h2>
                 <Panel id="policy" title={t('policyTitle')} sub={t('policySub')}>
                     <PolicyCard state={data.policy} />
                 </Panel>
@@ -60,23 +61,24 @@ export default function ProfileColumns({ data }: { data: ProfileData }) {
                 <Panel id="broker-connection" title={t('brokerConnectionTitle')} sub={t('brokerConnectionSub')}>
                     <BrokerConnectionCard ledger={data.ledger} ibkr={data.ibkr} audit={data.audit} />
                 </Panel>
-                <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')} info={t('apiKeysInfo')} guide="profile-api-keys">
-                    <ApiKeysCard status={data.apiKeys} />
+                <Panel title={t('detailsTitle')} sub={t('detailsSub')}>
+                    <ProfileForm initial={{ name: data.name }} />
                 </Panel>
             </div>
 
             <div id="profile-right" className="flex w-full min-w-0 flex-col gap-3 lg:flex-[2] lg:max-w-[460px]">
-                <Panel title={t('detailsTitle')} sub={t('detailsSub')}>
-                    <ProfileForm initial={{ name: data.name }} />
+                <h2 className="section-title px-1">{t('columnData')}</h2>
+                <Panel id="api-keys" title={t('apiKeysTitle')} sub={t('apiKeysSub')} info={t('apiKeysInfo')} guide="profile-api-keys">
+                    <ApiKeysCard status={data.apiKeys} />
                 </Panel>
-                <Panel id="focus-mode" title={t('focusTitle')} info={tFocus('help')} guide="profile-focus-mode">
-                    <FocusModeCard initial={data.focusMode} hidesMarket={data.focusHidesMarket} />
+                <Panel id="data-sources" title={t('dataSourcesTitle')} sub={t('dataSourcesSub')} info={t('dataSourcesInfo')} guide="data-storage">
+                    <DataSourcesCard status={data.marketData} />
                 </Panel>
                 <Panel id="sec-email" title={t('secEmailTitle')} info={tSec('help')} guide="profile-sec-email">
                     <SecEmailCard initial={data.secEmail} />
                 </Panel>
-                <Panel id="data-sources" title={t('dataSourcesTitle')} sub={t('dataSourcesSub')} info={t('dataSourcesInfo')} guide="data-storage">
-                    <DataSourcesCard status={data.marketData} />
+                <Panel id="focus-mode" title={t('focusTitle')} info={tFocus('help')} guide="profile-focus-mode">
+                    <FocusModeCard initial={data.focusMode} hidesMarket={data.focusHidesMarket} />
                 </Panel>
                 <Panel title={t('signInMethodsTitle')} sub={t('signInMethodsSub')}>
                     <ul className="row-list">

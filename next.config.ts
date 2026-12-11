@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
@@ -30,8 +32,17 @@ export const SECURITY_HEADERS = [
     { key: 'Content-Security-Policy', value: CONTENT_SECURITY_POLICY },
 ];
 
+// R53: the version and commit /guide shows, fixed at build time. GIT_SHA comes from CI (the Docker build has no .git);
+// otherwise git, otherwise "dev".
+const appVersion = (JSON.parse(readFileSync("./package.json", "utf8")) as { version: string }).version;
+const gitSha = (() => {
+    if (process.env.GIT_SHA && process.env.GIT_SHA !== 'dev') return process.env.GIT_SHA.slice(0, 7);
+    try { return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() || 'dev'; } catch { return 'dev'; }
+})();
+
 const nextConfig: NextConfig = {
     devIndicators: false,
+    env: { APP_VERSION: appVersion, GIT_SHA: gitSha },
     async headers() {
         return [{ source: '/:path*', headers: SECURITY_HEADERS }];
     },

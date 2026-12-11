@@ -54,7 +54,7 @@ export default function ProfileColumns({ data }: { data: ProfileData }) {
                 <Panel id="policy" title={t('policyTitle')} sub={t('policySub')}>
                     <PolicyCard state={data.policy} />
                 </Panel>
-                <Panel id="funding-day" title={t('fundingTitle')} guide="profile-funding" info={<><TipText>{tFunding('help')}</TipText><TipText>{tWithholding('help')}</TipText></>}>
+                <Panel id="funding-day" title={t('fundingTitle')} guide="profile-funding-day" info={<><TipText>{tFunding('help')}</TipText><TipText>{tWithholding('help')}</TipText></>}>
                     <FundingDayCard state={data.funding} />
                     <WithholdingCard initial={data.withholding} />
                 </Panel>

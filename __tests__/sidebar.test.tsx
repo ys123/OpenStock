@@ -25,9 +25,26 @@ describe('sidebar (pre-R20 layout restored, 看盘 above Watching)', () => {
         const html = render([{ symbol: 'QQQI', company: 'NEOS Nasdaq-100 High Income ETF' }, { symbol: 'SCHD', company: 'SCHD' }]);
         expect(html).toContain('搜索股票');
         const links = [...html.matchAll(/href="([^"]+)"/g)].map((m) => m[1]);
-        expect(links).toEqual(['/dashboard', '/dashboard', '/watchlist', '/plan', '/ledger', '/performance', '/market', '/stocks/QQQI', '/stocks/SCHD', '/profile']);
+        expect(links).toEqual(['/dashboard', '/dashboard', '/watchlist', '/plan', '/ledger', '/performance', '/market', '/stocks/QQQI', '/stocks/SCHD', '/guide', '/profile']);
         expect(html.indexOf('看盘')).toBeLessThan(html.indexOf('关注中'));
         expect(readFileSync('app/(root)/layout.tsx', 'utf8')).toMatch(/getUserWatchlist/);
+    });
+
+    it('B182: the user guide link sits right under the language switch and opens /guide in a new tab', () => {
+        const html = render([]);
+        const lang = html.indexOf('<span>lang</span>');
+        const link = html.match(/<a[^>]*data-guide-link[^>]*>/)?.[0] ?? '';
+        expect(lang).toBeGreaterThan(0);
+        expect(html.indexOf('data-guide-link')).toBeGreaterThan(lang);
+        // nothing between the switch and the link
+        expect(html.slice(lang + '<span>lang</span>'.length, html.indexOf('<a', lang))).toBe('');
+        expect(link).toContain('href="/guide"');
+        expect(link).toContain('target="_blank"');
+        expect(link).toContain('rel="noopener"');
+        // the style of upstream's RESOURCES links: side-item h-8, icon + label
+        expect(link).toMatch(/class="side-item h-8"/);
+        expect(html).toContain(zh.Sidebar.guide);
+        expect(html).toMatch(/data-guide-link[^>]*>\s*<svg[^>]*lucide-book-open/);
     });
 
     it('shows the empty hint without symbols', () => {

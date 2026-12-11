@@ -642,6 +642,20 @@
     .data-table tbody tr:last-child td { border-bottom: 0; }
     .data-table .is-num { text-align: right; }
 
+    /* R53: the guide's tables hold sentences: cells wrap and grow, text stays grey (the data storage table) */
+    .guide-table td {
+        height: auto;
+        padding: 12px 14px;
+        white-space: normal;
+        vertical-align: top;
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--muted-foreground);
+        min-width: 7rem;
+    }
+    .guide-table th { white-space: normal; padding-top: 10px; padding-bottom: 10px; height: auto; }
+    .guide-table td strong { color: var(--foreground); }
+
     .row-list > * + * { border-top: 1px solid oklch(1 0 0 / 0.05); }
 
     .logo-well {

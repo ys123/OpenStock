@@ -70,10 +70,10 @@ describe('demo data (R24)', () => {
 });
 
 describe('screenshot runner (R24, B64)', () => {
-    it('takes nine pages at three widths: R24\'s six plus the decision view, the watch view and /market (R31)', () => {
-        expect(PAGES.map((p) => p.path)).toEqual(['/dashboard', '/plan', '/ledger', '/performance', '/watchlist', '/profile', '/stocks/QQQI', '/stocks/SCHD', '/market']);
+    it('takes ten pages at three widths: R24\'s six, the decision view, the watch view, /market (R31) and /guide (R53)', () => {
+        expect(PAGES.map((p) => p.path)).toEqual(['/dashboard', '/plan', '/ledger', '/performance', '/watchlist', '/profile', '/stocks/QQQI', '/stocks/SCHD', '/market', '/guide']);
         expect(WIDTHS).toEqual([375, 1280, 1440]);
-        expect(PAGES.length * WIDTHS.length).toBe(27);
+        expect(PAGES.length * WIDTHS.length).toBe(30);
     });
 
     it('checks the watch pages for order information (B94)', () => {

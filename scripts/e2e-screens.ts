@@ -3,8 +3,8 @@
 //   npm run e2e:screens        (builds first; screenshots land in screens/, which git ignores)
 //
 // Starts MongoDB in memory (mongodb-memory-server-core downloads the mongod binary on first use), seeds it (scripts/seed-demo.ts), runs
-// `next start` against it with every provider key unset, signs in as the demo user and screenshots nine pages at 375,
-// 1280 and 1440 px (27 screenshots: R24's six pages and R31's three). Every request to another host is answered empty by the browser itself, so outside scripts
+// `next start` against it with every provider key unset, signs in as the demo user and screenshots ten pages at 375,
+// 1280 and 1440 px (30 screenshots: R24's six pages, R31's three and R53's guide). Every request to another host is answered empty by the browser itself, so outside scripts
 // never load. Fails when a page scrolls sideways, logs a console error or asks an outside chart service for anything,
 // when a watch page shows order information, or when a stock page opens on the wrong view.
 
@@ -27,6 +27,8 @@ export const PAGES = [
     { name: 'stock-qqqi', path: '/stocks/QQQI' },
     { name: 'stock-schd', path: '/stocks/SCHD' },
     { name: 'market', path: '/market' },
+    // R53: the user guide (its own page, no sidebar)
+    { name: 'guide', path: '/guide' },
 ] as const;
 
 // R30 (B94): pages that must show no order information inside the page body (the sidebar's link to the order page
@@ -37,6 +39,8 @@ const ORDER_WORDS = /限价|股数|本周下单|下单卡/;
 const PAGE_PARTS: Record<string, string[]> = {
     '/performance': ['[data-protocol]', '[data-cycle-review]', '[data-annual-review]'],
     '/ledger': ['[data-reconcile-history]'],
+    // R53: the guide's hero, section heads, the storage table's badges and the contents
+    '/guide': ['[data-guide-hero]', '[data-section-head]', '[data-badge="stored"]', '[data-guide-toc]'],
 };
 export const WIDTHS = [375, 1280, 1440] as const;
 const PORT = Number(process.env.E2E_PORT || 3123);

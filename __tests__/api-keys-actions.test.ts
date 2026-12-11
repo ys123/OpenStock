@@ -28,6 +28,8 @@ vi.mock('next/headers', () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/database/mongoose', () => ({ connectToDatabase: vi.fn(async () => ({ connection: {} })), isWorkersRuntime: () => false }));
 vi.mock('@/database/models/user-secret.model', () => ({ USER_SECRET_PROVIDERS: ['tiingo', 'alphavantage'], userSecretModel: () => h.model }));
+const audit = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('@/lib/audit', () => ({ recordAudit: audit }));
 vi.mock('@/lib/rate-limit', () => ({ isRateLimited: vi.fn(async () => h.state.limited) }));
 vi.mock('@/lib/better-auth/auth', () => {
     const requireUserId = async () => {
@@ -231,6 +233,10 @@ describe('deleteApiKey', () => {
         expect(h.rows.has('user-a:tiingo')).toBe(true);
         await expect(deleteApiKey({ provider: 'tiingo', currentPassword: PASSWORD })).resolves.toEqual({ ok: true });
         expect(h.rows.has('user-a:tiingo')).toBe(false);
+        // R35: one record per attempt, with the tail only
+        expect(audit).toHaveBeenCalledWith('user-a', 'tiingo', 'delete', 'wrong-password');
+        expect(audit).toHaveBeenCalledWith('user-a', 'tiingo', 'delete', 'ok', USER_KEY.slice(-4));
+        expect(JSON.stringify(audit.mock.calls)).not.toContain(USER_KEY);
     });
 
     it("only removes the caller's own key", async () => {

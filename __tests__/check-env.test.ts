@@ -107,6 +107,23 @@ describe('scripts/check-env.mjs', () => {
         expect(result.status).toBe(1);
     });
 
+    describe('DISABLE_SIGNUP (R35)', () => {
+        const complete = { ...regularRequiredEnv, FINNHUB_API_KEY: 'test-finnhub-key' };
+
+        it('warns, without failing, when sign-up is open', () => {
+            const result = runChecker({ ...complete, DISABLE_SIGNUP: '' });
+            expect(result.stdout).toContain('DISABLE_SIGNUP');
+            expect(result.stdout).toContain('anyone who can reach the app can create an account');
+            expect(result.status).toBe(0);
+        });
+
+        it('says nothing when it is true', () => {
+            const result = runChecker({ ...complete, DISABLE_SIGNUP: 'true' });
+            expect(result.stdout).not.toContain('anyone who can reach the app');
+            expect(result.status).toBe(0);
+        });
+    });
+
     describe('SECRETS_ENCRYPTION_KEY', () => {
         const complete = { ...regularRequiredEnv, FINNHUB_API_KEY: 'test-finnhub-key' };
 

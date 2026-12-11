@@ -15,6 +15,7 @@ import { sendFlexRequest, type FlexError } from '@/lib/ibkr/flex';
 import { IBKR_SECRET_PURPOSE, readIbkrCredentials, runIbkrSync, type IbkrSyncResult } from '@/lib/ibkr/sync';
 import { QUERY_ID_RE, TOKEN_RE, tokenState, type TokenState } from '@/lib/ibkr/token';
 import { nowInNewYork } from '@/lib/nyse-calendar';
+import { recentAudit, recordAudit, type AuditRow } from '@/lib/audit';
 
 export type IbkrStatus = {
     connected: boolean;
@@ -102,8 +103,10 @@ export async function saveIbkrConnection(input: { token: string; queryId: string
     if (token && !TOKEN_RE.test(token)) return { ok: false, error: 'bad-token' };
     if (!await passwordMatches(input?.currentPassword)) {
         console.log(`[ibkr] save refused user=${userId} reason=wrong-password`);
+        await recordAudit(userId, 'ibkr', token ? 'save' : 'update', 'wrong-password');
         return { ok: false, error: 'wrong-password' };
     }
+    let op: 'save' | 'replace' | 'update' = token ? 'save' : 'update';
     try {
         const db = await connectToDatabase();
         const Conn = ibkrConnectionModel(db);
@@ -112,16 +115,19 @@ export async function saveIbkrConnection(input: { token: string; queryId: string
             if (!res.matchedCount) return { ok: false, error: 'bad-token' };
         } else {
             const encrypted = encryptSecret(token, secretAad(userId, IBKR_SECRET_PURPOSE));
-            await Conn.updateOne(
+            const res = await Conn.updateOne(
                 { userId },
                 { $set: { ...encrypted, keyVersion: KEY_VERSION, last4: token.slice(-4), queryId, expiresOn }, $setOnInsert: { paused: [] } },
                 { upsert: true },
             );
+            if (!res.upsertedCount) op = 'replace';
         }
     } catch {
         console.error(`[ibkr] save failed user=${userId}`);
+        await recordAudit(userId, 'ibkr', op, 'failed');
         return { ok: false, error: 'failed' };
     }
+    await recordAudit(userId, 'ibkr', op, 'ok', token ? token.slice(-4) : undefined);
     console.log(`[ibkr] saved user=${userId}`);
     revalidate();
     return { ok: true };
@@ -131,8 +137,12 @@ export async function deleteIbkrConnection(input: { currentPassword: string }): 
     let userId: string;
     try { userId = await requireUserId(); } catch { return { ok: false, error: 'unauthorized' }; }
     if (await isRateLimited(`ibkr:${userId}`, 5, 60)) return { ok: false, error: 'rate-limited' };
-    if (!await passwordMatches(input?.currentPassword)) return { ok: false, error: 'wrong-password' };
-    await ibkrConnectionModel(await connectToDatabase()).deleteOne({ userId });
+    if (!await passwordMatches(input?.currentPassword)) {
+        await recordAudit(userId, 'ibkr', 'delete', 'wrong-password');
+        return { ok: false, error: 'wrong-password' };
+    }
+    const removed = await ibkrConnectionModel(await connectToDatabase()).findOneAndDelete({ userId }, { projection: { last4: 1 } }).lean();
+    await recordAudit(userId, 'ibkr', 'delete', removed ? 'ok' : 'not-connected', removed?.last4);
     console.log(`[ibkr] removed user=${userId}`);
     revalidate();
     return { ok: true };
@@ -144,8 +154,12 @@ export async function testIbkrConnection(): Promise<{ ok: true } | { ok: false; 
     try { userId = await requireUserId(); } catch { return { ok: false, error: 'unauthorized' }; }
     if (await isRateLimited(`ibkr:${userId}`, 5, 60)) return { ok: false, error: 'rate-limited' };
     const creds = await readIbkrCredentials(userId);
-    if (creds.state !== 'ok') return { ok: false, error: 'not-connected' };
+    if (creds.state !== 'ok') {
+        await recordAudit(userId, 'ibkr', 'test', 'not-connected');
+        return { ok: false, error: 'not-connected' };
+    }
     const res = await sendFlexRequest(creds.token, creds.queryId);
+    await recordAudit(userId, 'ibkr', 'test', res.ok ? 'ok' : String(res.error).toLowerCase(), creds.token.slice(-4));
     return res.ok ? { ok: true } : { ok: false, error: res.error, code: res.code };
 }
 
@@ -170,4 +184,10 @@ export async function uploadIbkrXml(fileName: string, text: string): Promise<Ibk
     const res = await runIbkrSync(userId, { fileName: String(fileName ?? '').slice(0, 200), xml: text });
     revalidate();
     return res;
+}
+
+/** The last five secret operations (R35), for Profile → Broker connection. Never holds a token or key. */
+export async function getSecretAudit(): Promise<AuditRow[]> {
+    const userId = await requireUserIdForRead();
+    return recentAudit(userId, 5);
 }

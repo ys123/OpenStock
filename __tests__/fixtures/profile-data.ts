@@ -46,4 +46,8 @@ export const profileData: ProfileData = {
     focusMode: false,
     focusHidesMarket: false,
     secEmail: 'me@example.com',
+    audit: [
+        { target: 'ibkr', op: 'save', result: 'ok', last4: '7f3a', at: '2026-12-09T01:00:00.000Z' },
+        { target: 'tiingo', op: 'test', result: 'ok', last4: '91bc', at: '2026-12-08T01:00:00.000Z' },
+    ],
 };

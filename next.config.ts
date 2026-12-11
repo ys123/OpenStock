@@ -3,8 +3,36 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
+// Security headers on every response (R35). Everything the browser loads comes from this origin: fonts are self-hosted
+// by next/font, charts draw on canvas, live prices arrive over /api/quotes/stream. Next.js and next-themes put inline
+// scripts and styles in the page, hence 'unsafe-inline'; the dev server also needs 'unsafe-eval' for fast refresh.
+const isDev = process.env.NODE_ENV === 'development';
+export const CONTENT_SECURITY_POLICY = [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self' data:",
+    `connect-src 'self'${isDev ? ' ws:' : ''}`,
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+].join('; ');
+
+export const SECURITY_HEADERS = [
+    { key: 'X-Frame-Options', value: 'DENY' },
+    { key: 'X-Content-Type-Options', value: 'nosniff' },
+    { key: 'Referrer-Policy', value: 'same-origin' },
+    { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+    { key: 'Content-Security-Policy', value: CONTENT_SECURITY_POLICY },
+];
+
 const nextConfig: NextConfig = {
     devIndicators: false,
+    async headers() {
+        return [{ source: '/:path*', headers: SECURITY_HEADERS }];
+    },
     // The Docker image runs .next/standalone/server.js with only the node_modules it traced (R33)
     output: 'standalone',
     // The only next/image files are two small local logos: serve them as they are, so the image needs no sharp

@@ -11,7 +11,8 @@ import { auth, getSession } from "@/lib/better-auth/auth";
 import { getApiKeyStatus } from "@/lib/actions/api-keys.actions";
 import { getMarketDataStatus } from "@/lib/market/data-status";
 import { getLedgerSummary } from "@/lib/actions/ledger.actions";
-import { getIbkrStatus } from "@/lib/actions/ibkr.actions";
+import { getIbkrStatus, getSecretAudit } from "@/lib/actions/ibkr.actions";
+import { SOURCE_CODE_URL } from "@/lib/constants";
 
 export async function generateMetadata() {
     const t = await getTranslations('ProfilePage');
@@ -24,7 +25,7 @@ export default async function ProfilePage() {
     const { user } = session;
     const t = await getTranslations('ProfilePage');
 
-    const [accounts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail, funding, ibkr, withholding, focusHidesMarket] = await Promise.all([
+    const [accounts, apiKeyStatus, marketDataStatus, ledgerSummary, focusMode, policy, secEmail, funding, ibkr, withholding, focusHidesMarket, audit] = await Promise.all([
         auth.api.listUserAccounts({ headers: await headers() }).catch(() => []),
         getApiKeyStatus(),
         getMarketDataStatus(user.id),
@@ -36,6 +37,7 @@ export default async function ProfilePage() {
         getIbkrStatus(),
         getWithholdingRate(),
         getFocusHidesMarket(),
+        getSecretAudit(),
     ]);
     const linked = new Set(accounts.map((a: { providerId: string }) => a.providerId));
 
@@ -55,7 +57,7 @@ export default async function ProfilePage() {
 
             <ProfileColumns data={{
                 name: user.name, linked: [...linked], policy, funding, withholding, ledger: ledgerSummary, ibkr,
-                apiKeys: apiKeyStatus, marketData: marketDataStatus, focusMode, focusHidesMarket, secEmail,
+                apiKeys: apiKeyStatus, marketData: marketDataStatus, focusMode, focusHidesMarket, secEmail, audit,
             }} />
 
             {/* The chart library's licence (Apache-2.0, see THIRD_PARTY_NOTICES): its NOTICE and a link to
@@ -63,6 +65,10 @@ export default async function ProfilePage() {
             <p className="px-1 pb-2 text-[11.5px] text-faint" data-chart-credit>
                 {t('chartCredit')} <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" className="underline">TradingView Lightweight Charts™</a>
                 {' · '}Copyright (с) 2025 TradingView, Inc.
+            </p>
+            {/* AGPL-3.0 (R35): the source of this instance, on a page every user can open (the sidebar line stays removed) */}
+            <p className="px-1 pb-2 text-[11.5px] text-faint" data-source-link>
+                {t('basedOn')} · AGPL-3.0 · <a href={SOURCE_CODE_URL} target="_blank" rel="noopener noreferrer" className="underline">{t('sourceCode')}</a>
             </p>
         </>
     );

@@ -17,6 +17,7 @@ import { isTiingoPlan, type TiingoPlan } from '@/lib/tiingo-plan';
 import { markFailure, markSuccess } from '@/lib/market/provider-health';
 import { reserveTiingoRequest } from '@/lib/market/tiingo';
 import { runTiingoCheck } from '@/lib/market/tiingo-check.mjs';
+import { recordAudit } from '@/lib/audit';
 
 export type ApiKeySource = 'user' | 'user-unreadable' | 'server' | 'none';
 
@@ -123,6 +124,7 @@ export async function saveApiKey(input: { provider: ApiKeyProvider; apiKey: stri
     if (!hasMasterKey()) return { ok: false, error: 'no-master-key' };
     if (!await passwordMatches(input.currentPassword)) {
         console.log(`[api-keys] save refused provider=${provider} user=${userId} reason=wrong-password`);
+        await recordAudit(userId, provider, 'save', 'wrong-password');
         return { ok: false, error: 'wrong-password' };
     }
 
@@ -134,14 +136,16 @@ export async function saveApiKey(input: { provider: ApiKeyProvider; apiKey: stri
     const probe = await probeApiKey(provider, apiKey);
     if (probe.result === 'invalid') {
         console.log(`[api-keys] save refused provider=${provider} user=${userId} reason=rejected status=${probe.status}`);
+        await recordAudit(userId, provider, 'save', 'rejected');
         return { ok: false, error: 'rejected', status: probe.status };
     }
 
+    const showLast4 = apiKey.length >= LAST4_MIN_LENGTH;
+    let op: 'save' | 'replace' = 'save';
     try {
         const encrypted = encryptSecret(apiKey, secretAad(userId, provider));
         const db = await connectToDatabase();
-        const showLast4 = apiKey.length >= LAST4_MIN_LENGTH;
-        await userSecretModel(db).updateOne(
+        const res = await userSecretModel(db).updateOne(
             { userId, provider },
             {
                 $set: { ...encrypted, keyVersion: KEY_VERSION, ...(showLast4 ? { last4: apiKey.slice(-4) } : {}) },
@@ -149,10 +153,13 @@ export async function saveApiKey(input: { provider: ApiKeyProvider; apiKey: stri
             },
             { upsert: true, runValidators: true },
         );
+        if (!res.upsertedCount) op = 'replace';
     } catch {
         console.error(`[api-keys] save failed provider=${provider} user=${userId}`);
+        await recordAudit(userId, provider, 'save', 'failed');
         return { ok: false, error: 'failed' };
     }
+    await recordAudit(userId, provider, op, 'ok', showLast4 ? apiKey.slice(-4) : undefined);
 
     const checked = probe.result === 'ok';
     console.log(`[api-keys] saved provider=${provider} user=${userId} checked=${checked}`);
@@ -168,11 +175,14 @@ export async function deleteApiKey(input: { provider: ApiKeyProvider; currentPas
     if (await rateLimited(userId)) return { ok: false, error: 'rate-limited' };
     if (!await passwordMatches(input.currentPassword)) {
         console.log(`[api-keys] remove refused provider=${provider} user=${userId} reason=wrong-password`);
+        await recordAudit(userId, provider, 'delete', 'wrong-password');
         return { ok: false, error: 'wrong-password' };
     }
 
     const db = await connectToDatabase();
+    const removed = await userSecretModel(db).findOne({ userId, provider }, { last4: 1 }).lean();
     await userSecretModel(db).deleteOne({ userId, provider });
+    await recordAudit(userId, provider, 'delete', removed ? 'ok' : 'no-key', removed?.last4);
     console.log(`[api-keys] removed provider=${provider} user=${userId}`);
     revalidatePath('/profile');
     return { ok: true };
@@ -212,6 +222,7 @@ export async function testApiKey(provider: ApiKeyProvider): Promise<TestApiKeyRe
 
     const probe = await probeApiKey(provider, apiKey);
     console.log(`[api-keys] tested provider=${provider} user=${userId} result=${probe.result} status=${probe.status ?? '-'}`);
+    await recordAudit(userId, provider, 'test', probe.result, stored.state === 'ok' ? stored.last4 : undefined);
     return { ok: true, result: probe.result, status: probe.status };
 }
 
@@ -251,6 +262,7 @@ export async function checkTiingoConnection(): Promise<TiingoConnectionResult> {
         },
     });
     console.log(`[api-keys] tiingo connection check user=${userId} rest=${r.rest.status} websocket=${r.websocket.status}`);
+    await recordAudit(userId, 'tiingo', 'test', r.ok ? 'ok' : `rest-${r.rest.status}-ws-${r.websocket.status}`, stored.state === 'ok' ? stored.last4 : undefined);
     const { keyTail: _tail, ...check } = r;
     void _tail;
     return { ok: true, check: { ...check, source } as TiingoConnectionCheck };

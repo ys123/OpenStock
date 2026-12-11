@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import InfoTip from '@/components/ui/info-tip';
 import { useLocale, useTranslations } from 'next-intl';
 import { Building2 } from 'lucide-react';
 import type { IbkrStatus } from '@/lib/actions/ibkr.actions';
@@ -21,8 +22,7 @@ export default function BrokerConnectionCard({ ledger, ibkr, audit = [] }: { led
             <li id="ibkr" className="flex items-start gap-3 px-3.5 py-3">
                 <span className="bento-ico"><Building2 /></span>
                 <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{t('ibkr')}</p>
-                    <p className="mb-2 text-[12px] text-faint">{t('ibkrHow')}</p>
+                    <p className="mb-2 flex items-center gap-1 font-semibold">{t('ibkr')}<InfoTip label={t('ibkr')} guide="ibkr">{t('ibkrHow')}</InfoTip></p>
                     <IbkrConnectionForm status={ibkr} />
                 </div>
                 {ibkr.connected && ibkr.lastSyncOk !== undefined && (
@@ -32,8 +32,7 @@ export default function BrokerConnectionCard({ ledger, ibkr, audit = [] }: { led
             <li className="flex items-start gap-3 px-3.5 py-3">
                 <span className="bento-ico"><Building2 /></span>
                 <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{t('schwab')}</p>
-                    <p className="text-[12px] text-faint">{t('schwabHow')}</p>
+                    <p className="flex items-center gap-1 font-semibold">{t('schwab')}<InfoTip label={t('schwab')} guide="schwab-import">{t('schwabHow')}</InfoTip></p>
                     <p className="text-[12px] text-faint">{t('schwabTraits')}</p>
                     <p className="text-[12px] text-faint">{ledger.lastImportAt ? t('lastImported', { time: when(ledger.lastImportAt) }) : t('neverImported')}</p>
                     <p className="text-[12px] text-faint" data-last-reconciled>

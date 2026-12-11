@@ -22,7 +22,7 @@ export default async function EntryAuditCard({ audit }: { audit: EntryAudit }) {
                 {row(t('diff5'), audit.diff5)}
                 {row(t('diff21'), audit.diff21)}
             </dl>
-            <p className="text-[12px] text-faint">{t('note')}{audit.pending > 0 ? ` ${t('pending', { count: audit.pending })}` : ''}</p>
+            {audit.pending > 0 && <p className="text-[12px] text-faint">{t('pending', { count: audit.pending })}</p>}
         </div>
     );
 }

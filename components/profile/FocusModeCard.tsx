@@ -39,7 +39,6 @@ export default function FocusModeCard({ initial, hidesMarket = false }: { initia
     return (
         <div className="flex flex-col gap-3 p-4 text-[13px]">
             <div className="flex items-start justify-between gap-4">
-                <p className="text-faint">{t('help')}</p>
                 <button type="button" role="switch" aria-checked={on} aria-label={t('label')} disabled={pending} onClick={flip}
                     className={cn('btn h-8 shrink-0', on ? 'btn-primary' : 'btn-ghost')}>
                     {on ? t('on') : t('off')}

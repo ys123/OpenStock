@@ -124,7 +124,7 @@
     "passwordTitle": "密码",
     "passwordSub": "修改后会让你的其他设备退出登录",
     "apiKeysTitle": "API keys",
-    "apiKeysSub": "股票页可选卡片用的 key。加密保存，保存后不再显示。",
+    "apiKeysSub": "股票页可选卡片用的 key",
     "brokerConnectionTitle": "券商连接",
     "brokerConnectionSub": "账户数据从哪里来、最近一次是什么时候到的",
     "focusTitle": "专注模式",
@@ -133,10 +133,12 @@
     "secEmailTitle": "SEC 联系邮箱",
     "fundingTitle": "定投设置",
     "dataSourcesTitle": "数据源状态",
-    "dataSourcesSub": "价格数据从哪里来、最近一次响应和存储的日线",
+    "dataSourcesSub": "价格数据从哪里来、存了哪些日线",
     "chartCredit": "图表绘制使用",
     "basedOn": "基于 OpenStock",
-    "sourceCode": "源代码"
+    "sourceCode": "源代码",
+    "apiKeysInfo": "加密保存，保存后不再显示。",
+    "dataSourcesInfo": "Tiingo 日线存储只有两条规则。Power：查过的都存（个股页、/market 对比、搜索里选中过的代码，加上自选、持仓、篮子），第一次回补 10 年，之后每个交易日收盘后更新，一直更新，安全上限 2,000 个。Starter：持仓和篮子必存（即使超过 30 个）；自选的才存，与持仓和篮子合计最多 30 个，先加入的先存；其他代码只临时显示 6 小时。切换计划不删已存的日线，降到 Starter 时多出来的标“停更”。"
   },
   "LedgerPage": {
     "metaTitle": "账本",
@@ -243,7 +245,8 @@
       "note": "负数表示你买入后的回撤比当周平均一天更深。结论按 21 个交易日计算，且需要 t ≤ −2。",
       "pending": "{count, plural, other {# 笔买入}}尚未计入（不满 21 个交易日，或没有存储的日线）。",
       "stockTitle": "买点体检 · 股票",
-      "stockSub": "股票的买入单独计算，与同一周随机一天相比；不和 ETF 混在一起。"
+      "stockSub": "股票的买入单独计算",
+      "stockInfo": "股票的每笔买入与同一周随机一天相比，不和 ETF 混在一起。"
     },
     "pendingEventsTitle": "待确认事件",
     "pendingEventsSub": "{count, plural, =0 {没有需要确认的} other {# 条提议，各附原文}}",
@@ -256,7 +259,7 @@
       "schwab": "嘉信 {value}"
     },
     "ibkrPullTitle": "自动拉取",
-    "ibkrPullSub": "Flex Web Service，每天新加坡时间 09:00",
+    "ibkrPullSub": "每天新加坡时间 09:00 自动拉取",
     "ibkrNotConnected": "未连接：在 Profile → 券商连接 填入 Flex 令牌和 Query ID",
     "reconcileTitleIbkr": "与 IBKR 对账",
     "notReconciledThisMonth": "本月还没对账：这个月还没有导入，也没有填报表数字。",
@@ -268,7 +271,8 @@
     "historyShares": "股数",
     "historyCash": "现金差",
     "historySharesOk": "一致",
-    "historySharesBad": "不一致"
+    "historySharesBad": "不一致",
+    "ibkrPullInfo": "通过 IBKR Flex Web Service 拉取，不保存用户名和密码。"
   },
   "Calculator": {
     "metaTitle": "本周下单",
@@ -649,7 +653,7 @@
     "holdingsTitle": "持仓",
     "holdingsSub": "最大持仓和期权腿",
     "factsTitle": "基金概况",
-    "viaAlphaVantage": "行业和费用 · 来自 Alpha Vantage，每周刷新",
+    "viaAlphaVantage": "行业和费用 · Alpha Vantage",
     "topHoldings": "前 {count} 大",
     "ofFund": "占基金 {weight}",
     "optionLegs": "卖出的期权",
@@ -666,7 +670,8 @@
     "leveraged": "杠杆",
     "yes": "是",
     "no": "否",
-    "sectors": "行业分布"
+    "sectors": "行业分布",
+    "factsInfo": "来自 Alpha Vantage 的 ETF_PROFILE，每周刷新一次。"
   },
   "StockPage": {
     "financialsTitle": "财务",
@@ -820,7 +825,7 @@
   "Performance": {
     "title": "复盘",
     "shadowTitle": "影子信号",
-    "shadowSub": "每个买入周都记录，但从不实际交易。门槛事先固定：{weeks} 周，每周至少比规则便宜 {edge}%，t 值超过 {tests, plural, other {# 项检验}}的标准。",
+    "shadowSub": "只记录、从不交易的影子信号",
     "shadowNone": "还没有影子数据：需要已存储的日线。",
     "shadowNote": "信号通过所有门槛之前，不显示它建议的价格。门槛不能在这里修改。",
     "signal": "信号",
@@ -843,7 +848,7 @@
       "ladder": "50% 在规则限价，30% 在 −1%，20% 在 −2%，直到本周最后一天，剩下的按 +0.5% 买入。"
     },
     "behaviorTitle": "专注模式试验",
-    "behaviorSub": "四周一段：页面浏览、计划外成交、平均后悔度（1–5）",
+    "behaviorSub": "四周一段：浏览、计划外成交、后悔度",
     "behaviorNone": "还没有记录。",
     "behaviorNote": "计划外：卖出、计划 ETF 以外的代码，或第一次计划买入之前的交易。平均值只用已结束的段；一段时间里专注模式开着超过一半就算“开”。只记录在这台服务器上。",
     "block": "时段",
@@ -877,7 +882,7 @@
     "fundingSub": "每次修改从下个月的买入开始生效",
     "fundingChange": "{old} 号 → {value} 号，从 {from} 的买入开始",
     "boundaryTitle": "交界周",
-    "boundarySub": "上一轮最后一笔和下一轮第一笔在同一周时，你的选择，以及事后 5 和 21 个交易日的最大浮亏：合并（全部在 d1 收盘买）对比分开（各自收盘买，按计划金额加权）",
+    "boundarySub": "交界周：你的选择和事后浮亏",
     "boundaryNone": "还没有经过交界周。",
     "boundaryWeek": "最后一笔 / d1",
     "boundaryChoice": "选择",
@@ -891,7 +896,7 @@
     "boundaryFew": "{n} 周有完整数据，少于 {min} 周：只列数据，不下结论。",
     "boundaryMean": "{n} 周：合并减分开的 21 日最大浮亏平均 {diff}（t = {t}）。负数表示合并那几周跌得更深。",
     "stockTitle": "股票：理由卡与复核",
-    "stockSub": "每只股票理由卡的所有版本，以及回撤 30% 时你的回答。",
+    "stockSub": "理由卡的各版本和回撤 30% 时的回答",
     "stockNone": "还没有股票理由卡或复核记录。",
     "stockReasonVersion": "v{version} · {date}",
     "stockReviews": "复核记录",
@@ -905,14 +910,14 @@
     "stockPlanNone": "无",
     "stockPlanValue": "预算 {budget} · {buys} 笔 · {start}",
     "watchTitle": "看盘",
-    "watchSub": "每周看盘次数和分钟数，和计划外交易、策略改动放在一起看",
+    "watchSub": "每周看盘次数和分钟数",
     "week": "周（周一起）",
     "watchSessions": "看盘次数",
     "watchMinutes": "分钟",
     "policyChanges": "策略改动",
     "watchNone": "还没有看盘记录。",
     "cycleTitle": "每个周期",
-    "cycleSub": "周期均价 A 与逐日均价 B（每天买同样金额时的均价）比；分周买与周期第一天一次买完比",
+    "cycleSub": "每个周期的均价、择时差和分周买",
     "cycleNone": "还没有买入成交",
     "cycle": "周期",
     "cycleSymbol": "代码",
@@ -934,7 +939,7 @@
       "ibkr": "IBKR"
     },
     "yearTitle": "每年",
-    "yearSub": "XIRR：入金为负、期末市值为正，分配留在账户里不算外部现金流。估值日 {date}（最近一个完整交易日收盘）",
+    "yearSub": "XIRR 和年度数字 · 估值日 {date}",
     "yearNone": "还没有账本记录",
     "year": "年份",
     "yearXirr": "XIRR {scope}",
@@ -955,7 +960,7 @@
     "yearWithheldRate": "实际预扣率",
     "year1042": "年度数字以券商的 1042-S 为准，收到后核对一次。实际预扣含同代码的年底 NRA Tax Adj 调整（正数是退回）。",
     "protocolTitle": "复盘协议（{date}）",
-    "protocolSub": "事先写下 {date} 要回答的问题、指标和判据，跑完不改。当前 v{version}；这一节只读。",
+    "protocolSub": "v{version} · 只读，跑完不改",
     "protocolQuestion": "问题",
     "protocolEstimate": "当前估计",
     "protocolInterval": "95% 区间",
@@ -999,7 +1004,13 @@
     "cycleWait": "平均等待天数",
     "cycleOpportunity": "估算机会成本",
     "cycleNoBuys": "这个周期没有买入",
-    "cycleIdleHow": "现金闲置按账户算：每天收盘时账本里的现金（负数按 0，周末沿用前一个交易日），平均闲置 = 美元·天 ÷ 天数；等待天数 = 每笔入金或分配到账后到被买入用掉的天数，先进先出、按金额加权，算在到账的那个周期；机会成本是估算，假设这些钱当天就买入篮子（{basket}）的税后总回报。不到 1 股的零头属于规则内的闲置，照算。"
+    "cycleIdleHow": "现金闲置按账户算：每天收盘时账本里的现金（负数按 0，周末沿用前一个交易日），平均闲置 = 美元·天 ÷ 天数；等待天数 = 每笔入金或分配到账后到被买入用掉的天数，先进先出、按金额加权，算在到账的那个周期；机会成本是估算，假设这些钱当天就买入篮子（{basket}）的税后总回报。不到 1 股的零头属于规则内的闲置，照算。",
+    "boundaryInfo": "上一轮最后一笔和下一轮第一笔在同一周时，你的选择，以及事后 5 和 21 个交易日的最大浮亏：合并（全部在 d1 收盘买）对比分开（各自收盘买，按计划金额加权）",
+    "cycleInfo": "周期均价 A 与逐日均价 B（每天买同样金额时的均价）比；分周买与周期第一天一次买完比",
+    "protocolInfo": "事先写下 {date} 要回答的问题、指标和判据，跑完不改。这一节只读：要改协议，只能写新版本。",
+    "shadowInfo": "每个买入周都记录，但从不实际交易。门槛事先固定：{weeks} 周，每周至少比规则便宜 {edge}%，t 值超过 {tests, plural, other {# 项检验}}的标准。",
+    "watchInfo": "和计划外交易、策略改动放在一起看，用来判断看盘有没有带来计划外操作。",
+    "yearInfo": "XIRR：入金为负、期末市值为正，分配留在账户里不算外部现金流。估值日是最近一个完整交易日的收盘。"
   },
   "FocusMode": {
     "label": "专注模式",
@@ -1191,7 +1202,7 @@
   },
   "StockOrders": {
     "title": "股票",
-    "sub": "按你自己填的亏损预算和理由卡分批买入；每只股票每周一笔，在当周第一个交易日。",
+    "sub": "按亏损预算和理由卡分批买入",
     "planLine": "亏损预算 {budget} · 上限 {cap}（成本）· 共 {buys} 笔",
     "pending": "v{version} 冷静期中，{date} 生效",
     "needsSetup": "先填写亏损预算和理由卡",
@@ -1219,11 +1230,12 @@
     "baseRates": "估计：过去 {symbol} 在买入后 21 个交易日内跌破买入价的比例约 {touch21}，期间最大回撤中位数约 {mae21}。只是历史统计，不预测",
     "when": "{date} 开盘 {time} 后下单 · 第 {index}/{count} 笔",
     "stale": "没有最近一个交易日的收盘价，暂时算不出限价",
-    "notesTitle": "说明"
+    "notesTitle": "说明",
+    "info": "每只股票每周一笔，在当周第一个交易日。只按你自己写下的预算和理由，不给任何看法。"
   },
   "StockPlan": {
     "title": "我的计划",
-    "sub": "亏损预算、分批次数和理由卡都由你自己填写；这里不给任何看法。",
+    "sub": "亏损预算、次数和理由卡由你填写",
     "isFund": "这是一只 ETF。ETF 在「下单计划」的篮子里设置，不用这里。",
     "planTitle": "亏损预算计划",
     "planInForce": "生效中：亏损预算 {budget}，上限 {cap}（成本），共 {buys} 笔，从 {start} 这周开始",
@@ -1269,7 +1281,8 @@
       "why": "请写理由（3 到 1000 字）",
       "checklist": "请至少保留一条问题（最多 6 条）"
     },
-    "collapsedTitle": "加入计划需经过 {days} 天冷静期"
+    "collapsedTitle": "加入计划需经过 {days} 天冷静期",
+    "info": "亏损预算、分批次数和理由卡都由你自己填写；这里不给任何看法。"
   },
   "StockReview": {
     "title": "{symbol} 复核",
@@ -1294,7 +1307,7 @@
   },
   "Chart": {
     "title": "图表",
-    "decisionSub": "周线 · 持有以来 · 自绘，数据来自 Tiingo 日线",
+    "decisionSub": "周线 · 持有以来 · Tiingo 日线",
     "noBarsTitle": "暂无日线数据",
     "noBarsBody": "暂无日线数据（Tiingo 不覆盖该市场）。",
     "loadFailed": "图表加载失败，页面其他部分不受影响。",
@@ -1341,7 +1354,7 @@
     "withholdingLink": "去个人资料核对",
     "source": "Tiingo 日线 · 截至 {date} 收盘",
     "sourceStale": "Tiingo 日线 · 截至 {date} 收盘（落后于最近一个交易日）",
-    "watchSub": "看盘 · 长周期 · 数据来自 Tiingo 日线",
+    "watchSub": "看盘 · 长周期 · Tiingo 日线",
     "viewLabel": "视图",
     "viewPlan": "决策",
     "viewWatch": "看盘",
@@ -1373,7 +1386,8 @@
       "ddDates": "{peak} → {trough}",
       "vol": "年化波动",
       "dist": "近 12 个月分配率（税后）",
-      "note": "{from} 至 {to}。总回报、回撤和波动都按税后总回报（{w}% 预扣）计算；年化只在区间满 1 年时显示；分配率 = 近 12 个月税后分配 ÷ 最新价格。这些是历史数字，不是预测。"
+      "note": "{from} 至 {to}。总回报、回撤和波动都按税后总回报（{w}% 预扣）计算；年化只在区间满 1 年时显示；分配率 = 近 12 个月税后分配 ÷ 最新价格。这些是历史数字，不是预测。",
+      "label": "区间统计"
     },
     "intraday": {
       "iexNote": "盘中数据来自 IEX 一家交易所：价格接近全市场，成交量只占很小一部分，所以不显示成交量。",
@@ -1402,5 +1416,9 @@
       "yes": "是",
       "no": "不用"
     }
+  },
+  "InfoTip": {
+    "label": "说明：{label}",
+    "more": "详见说明文档"
   }
 }

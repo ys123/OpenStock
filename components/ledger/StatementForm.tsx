@@ -28,7 +28,6 @@ export default function StatementForm({ symbols }: { symbols: string[] }) {
 
     return (
         <form onSubmit={submit} className="flex flex-col gap-2.5 p-4 text-[13px]">
-            <p className="text-faint">{t('statementHelp')}</p>
             <div className="grid grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1">{t('asOf')}<Input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} required /></label>
                 <label className="flex flex-col gap-1">{t('cash')}<Input inputMode="decimal" placeholder="6.54" value={cash} onChange={(e) => setCash(e.target.value)} required /></label>

@@ -26,7 +26,6 @@ export default function WithholdingCard({ initial }: { initial: number }) {
     });
     return (
         <form id="withholding" className="flex flex-col gap-2 border-t border-border p-4 text-[13px]" onSubmit={(e) => { e.preventDefault(); save(); }}>
-            <p className="text-faint">{t('help')}</p>
             <div className="flex items-center gap-2">
                 <label htmlFor="withholding-rate">{t('label')}</label>
                 <select id="withholding-rate" value={value} onChange={(e) => setValue(e.target.value)} className="num h-8 rounded-md border border-input bg-transparent px-2">

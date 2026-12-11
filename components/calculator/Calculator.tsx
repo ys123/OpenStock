@@ -1,5 +1,6 @@
 'use client';
 
+import InfoTip from '@/components/ui/info-tip';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -544,24 +545,21 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                         </p>
                     )}
                     <div className="flex flex-col gap-1.5">
-                        <b>{t('orderType')}</b>
-                        <p className="text-faint">{t('orderTypeHelp')}</p>
+                        <b className="flex items-center gap-1">{t('orderType')}<InfoTip label={t('orderType')}>{t('orderTypeHelp')}</InfoTip></b>
                         <div className="flex flex-wrap gap-1.5">
                             <button type="button" className={cn('btn btn-ghost h-8', planType === 'single' && 'is-on')} disabled={!!ruled} onClick={() => update({ plan: 'single' })}>{t('single')}</button>
                             <button type="button" className={cn('btn btn-ghost h-8', planType === 'ladder' && 'is-on')} disabled={!!ruled} onClick={() => update({ plan: 'ladder' })}>{t('ladder')}</button>
                         </div>
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <b>{t('shares')}</b>
-                        <p className="text-faint">{t('sharesHelp')}</p>
+                        <b className="flex items-center gap-1">{t('shares')}<InfoTip label={t('shares')}>{t('sharesHelp')}</InfoTip></b>
                         <div className="flex flex-wrap gap-1.5">
                             <button type="button" className={cn('btn btn-ghost h-8', shareMode === 'whole' && 'is-on')} disabled={!!ruled} onClick={() => update({ mode: 'whole' })}>{t('whole')}</button>
                             <button type="button" className={cn('btn btn-ghost h-8', shareMode === 'frac' && 'is-on')} disabled={!!ruled} onClick={() => update({ mode: 'frac' })}>{t('frac')}</button>
                         </div>
                     </div>
                     <div className="flex flex-col gap-1.5">
-                        <b>{t('extraClosures')}</b>
-                        <p className="text-faint">{t('extraClosuresHelp')}</p>
+                        <b className="flex items-center gap-1">{t('extraClosures')}<InfoTip label={t('extraClosures')}>{t('extraClosuresHelp')}</InfoTip></b>
                         <div className="flex flex-wrap items-center gap-1.5">
                             {st.closed.map((d) => (
                                 <button key={d} type="button" className="pill" onClick={() => update({ closed: st.closed.filter((x) => x !== d) })} title={t('remove')}>{d} ×</button>

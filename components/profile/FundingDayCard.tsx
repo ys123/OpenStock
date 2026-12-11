@@ -26,7 +26,6 @@ export default function FundingDayCard({ state }: { state: FundingState }) {
     });
     return (
         <form className="flex flex-col gap-2 p-4 text-[13px]" onSubmit={(e) => { e.preventDefault(); save(); }}>
-            <p className="text-faint">{t('help')}</p>
             <div className="flex items-center gap-2">
                 <label htmlFor="funding-day">{t('label')}</label>
                 <input id="funding-day" type="number" min={MIN_FUNDING_DAY} max={MAX_FUNDING_DAY} step={1} value={value} onChange={(e) => setValue(e.target.value)}

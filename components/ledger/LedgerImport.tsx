@@ -51,7 +51,6 @@ export default function LedgerImport() {
 
     return (
         <div className="flex flex-col gap-3 p-4">
-            <p className="text-[13px] text-faint">{t('importHelp')}</p>
             <div>
                 <input ref={input} type="file" accept=".csv,text/csv" className="hidden" onChange={onFile} />
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={() => input.current?.click()}>

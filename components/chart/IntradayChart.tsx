@@ -1,5 +1,6 @@
 'use client';
 
+import InfoTip, { TipText } from '@/components/ui/info-tip';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
@@ -91,15 +92,17 @@ export default function IntradayChart({ symbol, points }: { symbol: string; poin
 
     return (
         <div className="flex flex-col gap-2" data-intraday>
-            <p className="num text-[12.5px]">
+            <p className="num flex flex-wrap items-center gap-x-1 text-[12.5px]">
+                <InfoTip label={t('intraday.session', { date: data.day })} guide="market">
+                    <TipText>{t('intraday.iexNote')}</TipText>
+                    {data.plan === 'starter' && <TipText>{t('intraday.starterNote')}</TipText>}
+                </InfoTip>
                 {t('intraday.session', { date: data.day })}
                 {change !== null && prevClose ? ` · ${t('intraday.change', { change: `${sign(change)}${Math.abs(change).toFixed(2)}`, pct: `${sign(change)}${Math.abs((change / prevClose) * 100).toFixed(2)}%` })}` : ''}
             </p>
             <ChartBoundary fallback={<div style={{ height: HEIGHT }} className="grid place-items-center text-[13px] text-faint">{t('loadFailed')}</div>}>
                 <PriceChart spec={spec} height={HEIGHT} locale={locale} intraday />
             </ChartBoundary>
-            <p className="text-[12px] text-faint" data-iex-note>{t('intraday.iexNote')}</p>
-            {data.plan === 'starter' && <p className="text-[12px] text-faint">{t('intraday.starterNote')}</p>}
         </div>
     );
 }

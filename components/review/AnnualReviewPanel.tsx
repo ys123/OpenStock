@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import Panel from '@/components/Panel';
+import { TipText } from '@/components/ui/info-tip';
 import type { AnnualReview, Scope } from '@/lib/review/annual';
 
 const pct = (x: number | null | undefined) => (x == null ? '—' : `${x > 0 ? '+' : ''}${(x * 100).toFixed(2)}%`);
@@ -12,7 +13,7 @@ export default async function AnnualReviewPanel({ review }: { review: AnnualRevi
     const scopes: Scope[] = ['schwab', 'ibkr', 'all'];
     const years = review?.years ?? [];
     return (
-        <Panel title={t('yearTitle')} sub={t('yearSub', { date: review?.valuationDate ?? '—' })}>
+        <Panel title={t('yearTitle')} sub={t('yearSub', { date: review?.valuationDate ?? '—' })} info={<><TipText>{t('yearInfo')}</TipText><TipText>{t('yearHow')}</TipText><TipText>{t('year1042')}</TipText></>} guide="xirr">
             {years.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('yearNone')}</p> : (
                 <div className="overflow-x-auto">
                     <table className="w-full min-w-[960px] text-[13px] tabular-nums" data-annual-review>
@@ -61,8 +62,6 @@ export default async function AnnualReviewPanel({ review }: { review: AnnualRevi
                     </table>
                 </div>
             )}
-            <p className="px-3.5 pt-2 text-[11.5px] text-faint" data-1042>{t('year1042')}</p>
-            <p className="px-3.5 pb-3 pt-2 text-[11.5px] text-faint">{t('yearHow')}</p>
         </Panel>
     );
 }

@@ -1,5 +1,6 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import Panel from '@/components/Panel';
+import { TipText } from '@/components/ui/info-tip';
 import LedgerImport from '@/components/ledger/LedgerImport';
 import StatementForm from '@/components/ledger/StatementForm';
 import ManualEntryForm from '@/components/ledger/ManualEntryForm';
@@ -44,7 +45,6 @@ function ReconcileTable({ view, t, auto }: { view: LedgerView; t: Translate; aut
                             <tr className={Math.abs(r.cash.diff) > 1 ? 'text-down' : ''}><td>{t('cash')}</td><td className="text-end">{formatCents(r.cash.ledger)}</td><td className="text-end">{formatCents(r.cash.statement)}</td><td className="text-end">{formatCents(r.cash.diff)}</td></tr>
                         </tbody>
                     </table>
-                    <p className="mt-1 text-[12px] text-faint">{t('reconcileAsOf')}</p>
                 </div>
             )}
             {view.markGaps.length > 0 && (
@@ -82,6 +82,7 @@ function ReconcileTable({ view, t, auto }: { view: LedgerView; t: Translate; aut
 // own holdings, cash, flows, entry audit and reconciliation; nothing is mixed between them. The row on top adds the two.
 export default async function LedgerPage() {
     const t = await getTranslations('LedgerPage');
+    const tIbkr = await getTranslations('Ibkr');
     const locale = await getLocale();
     const [schwab, ibkr, ibkrStatus, pendingEvents, stockSymbols] = await Promise.all([getLedger('schwab'), getLedger('ibkr'), getIbkrStatus(), getPendingEvents(), getStockSymbols().catch(() => [] as string[])]);
     const symbolsOf = (v: LedgerView) => Object.keys(v.holdings.positions).sort();
@@ -118,17 +119,17 @@ export default async function LedgerPage() {
 
     const holdings = (v: LedgerView, value: typeof schwabValue, p: LedgerPrices, audit: typeof schwabAudit, stockAudit: typeof schwabAudit | null, auto: boolean) => (
         <div className="flex min-w-0 flex-col gap-3">
-            <Panel title={t('holdingsTitle')} sub={t('holdingsSub')}>
+            <Panel title={t('holdingsTitle')} sub={t('holdingsSub')} info={t('value.closeNote')} guide="ledger">
                 <ValueTable value={value} prices={p} nextEx={nextExOf(v)} />
             </Panel>
-            <Panel id={`reconcile-${v.account}`} title={auto ? t('reconcileTitleIbkr') : t('reconcileTitle')} sub={v.statement ? t('reconcileSub', { date: v.statement.asOf }) : t('reconcileNone')}>
+            <Panel id={`reconcile-${v.account}`} title={auto ? t('reconcileTitleIbkr') : t('reconcileTitle')} sub={v.statement ? t('reconcileSub', { date: v.statement.asOf }) : t('reconcileNone')} info={t('reconcileAsOf')} guide="reconcile">
                 <ReconcileTable view={v} t={t} auto={auto} />
             </Panel>
-            <Panel title={t('audit.title')} sub={t('audit.sub')}>
+            <Panel title={t('audit.title')} sub={t('audit.sub')} info={t('audit.note')} guide="entry-audit">
                 <EntryAuditCard audit={audit} />
             </Panel>
             {stockAudit && (
-                <Panel title={t('audit.stockTitle')} sub={t('audit.stockSub')}>
+                <Panel title={t('audit.stockTitle')} sub={t('audit.stockSub')} info={<><TipText>{t('audit.stockInfo')}</TipText><TipText>{t('audit.note')}</TipText></>} guide="entry-audit">
                     <EntryAuditCard audit={stockAudit} />
                 </Panel>
             )}
@@ -156,7 +157,7 @@ export default async function LedgerPage() {
             <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
                 {holdings(ibkr, ibkrValue, prices, ibkrAudit, ibkrStockAudit, true)}
                 <div className="flex min-w-0 flex-col gap-3">
-                    <Panel title={t('ibkrPullTitle')} sub={ibkrStatus.connected ? t('ibkrPullSub') : t('ibkrNotConnected')}>
+                    <Panel title={t('ibkrPullTitle')} sub={ibkrStatus.connected ? t('ibkrPullSub') : t('ibkrNotConnected')} info={<><TipText>{t('ibkrPullInfo')}</TipText><TipText>{tIbkr('uploadHelp')}</TipText></>} guide="ibkr">
                         <div className="p-4">
                             <IbkrSyncControls status={ibkrStatus} upload />
                         </div>
@@ -171,10 +172,12 @@ export default async function LedgerPage() {
                     <Panel
                         title={t('importTitle')}
                         sub={schwab.lastImport ? t('lastImport', { time: when(schwab.lastImport.at), added: schwab.lastImport.added, skipped: schwab.lastImport.skipped }) : t('neverImported')}
+                        info={t('importHelp')}
+                        guide="schwab-import"
                     >
                         <LedgerImport />
                     </Panel>
-                    <Panel title={t('statementTitle')}>
+                    <Panel title={t('statementTitle')} info={t('statementHelp')} guide="reconcile">
                         <StatementForm symbols={symbolsOf(schwab).length ? symbolsOf(schwab) : await basketInForce()} />
                     </Panel>
                     <Panel title={t('manualTitle')} sub={t('manualSub')}>

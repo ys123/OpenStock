@@ -82,7 +82,6 @@ export default function IbkrSyncControls({ status, upload = false }: { status: I
                     </>
                 )}
             </div>
-            {upload && <p className="text-[12px] text-faint">{t('uploadHelp')}</p>}
             {paused.length > 0 && (
                 <div className="flex flex-col gap-2">
                     <p className="text-down">{t('pausedTitle')}</p>

@@ -9,6 +9,11 @@ services:
       - "3000:3000"
     env_file:
       - .env
+    environment:
+      # Keeps the V8 heap under the container limit (R33); override in .env with NODE_OPTIONS
+      NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=384}
+    # Router (NanoPi R5S) memory caps; override in .env
+    mem_limit: ${OPENSTOCK_MEM_LIMIT:-512m}
     restart: unless-stopped
     depends_on:
       mongodb:
@@ -18,6 +23,9 @@ services:
     image: mongo:7
     container_name: mongodb
     restart: unless-stopped
+    # WiredTiger takes half of the RAM it sees by default; cap its cache and the container (R33)
+    command: ["--wiredTigerCacheSizeGB", "${MONGO_CACHE_GB:-0.25}"]
+    mem_limit: ${MONGO_MEM_LIMIT:-512m}
     environment:
       MONGO_INITDB_ROOT_USERNAME: root
       # Set MONGO_ROOT_PASSWORD in .env and use the same password in MONGODB_URI. Only read on the first start.

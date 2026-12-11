@@ -5,6 +5,15 @@ const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
 const nextConfig: NextConfig = {
     devIndicators: false,
+    // The Docker image runs .next/standalone/server.js with only the node_modules it traced (R33)
+    output: 'standalone',
+    // The only next/image files are two small local logos: serve them as they are, so the image needs no sharp
+    // (its native binaries were ~37 MB of the standalone output).
+    images: { unoptimized: true },
+    // Traced but never loaded at runtime (typescript: next.config.ts loading at build time only)
+    outputFileTracingExcludes: {
+        '*': ['node_modules/@img/**', 'node_modules/sharp/**', 'node_modules/typescript/**'],
+    },
     turbopack: {
         root: process.cwd(),
     },

@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import type { DailyBar } from '@/lib/market/daily-bars';
 import { getBackgroundTiingoCredentials, getTiingoCredentials } from '@/lib/secrets/api-keys';
 import { nowInNewYork } from '@/lib/nyse-calendar';
+import { MARKUP_HISTORY_DAYS } from '@/lib/order-calc';
 import { DEFAULT_TIINGO_PLAN, INTRADAY_TTL_MS, tiingoLimits, type TiingoPlan } from '@/lib/tiingo-plan';
 import { markFailure, markSuccess, storedRequestTimes } from '@/lib/market/provider-health';
 import { intradayFromIex, type IntradayBar } from '@/lib/chart/intraday';
@@ -156,12 +157,15 @@ export async function fetchTiingoHistory(symbol: string, startDate: string, back
     return bars ? { ok: true, bars } : { ok: false, error: 'other' };
 }
 
-// A year and a month of bars for a symbol that isn't stored, cached six hours (the start date is rounded to the
-// day, so the cache key holds all day). null = no key, no data or Tiingo unreachable.
+// Bars for a symbol that isn't stored, cached six hours (the start date is rounded to the day, so the cache key holds
+// all day). Long enough for the limit markup's window (R55: MARKUP_WINDOW gaps, about two years; it was 400 days, so a
+// stock outside the stored set got a markup from ~275 gaps instead of 500). Still one request. null = no key, no data
+// or Tiingo unreachable.
+const UNSTORED_DAYS = Math.max(400, MARKUP_HISTORY_DAYS);
 export async function getUnstoredDailyBars(symbol: string): Promise<DailyBar[] | null> {
     const ticker = tiingoTicker(symbol);
     if (!ticker) return null;
-    const outcome = await get(`/tiingo/daily/${encodeURIComponent(ticker)}/prices`, { startDate: isoDaysAgo(400) }, EOD_TTL_MS);
+    const outcome = await get(`/tiingo/daily/${encodeURIComponent(ticker)}/prices`, { startDate: isoDaysAgo(UNSTORED_DAYS) }, EOD_TTL_MS);
     const bars = outcome.ok ? barsFromTiingo(outcome.body) : null;
     return bars?.length ? bars : null;
 }

@@ -75,10 +75,27 @@ describe('IEX average storage (B198)', () => {
 
     it('nothing from IEX → stored as empty and not tried again', async () => {
         await seed();
-        iexDay.mockResolvedValue(null);
+        iexDay.mockResolvedValue([]);
         expect((await getFillQuality()).rows[0].iexVwap).toBeNull();
         await getFillQuality();
         expect(iexDay).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed request (budget, 429, network) stores nothing, so the next load tries again', async () => {
+        await seed();
+        iexDay.mockResolvedValue(null);
+        expect((await getFillQuality()).rows[0].iexVwap).toBeNull();
+        expect(await mongoose.connection.db!.collection('review_fill_quality').countDocuments()).toBe(0);
+        iexDay.mockResolvedValue([{ high: 51, low: 49, close: 50, volume: 100 }]);
+        expect((await getFillQuality()).rows[0].iexVwap).toBeCloseTo(50, 10);
+        expect(iexDay).toHaveBeenCalledTimes(2);
+    });
+
+    it('/ledger (fetchIex false) reads stored averages only', async () => {
+        await seed();
+        iexDay.mockResolvedValue([{ high: 51, low: 49, close: 50, volume: 100 }]);
+        expect((await getFillQuality(false)).rows[0].iexVwap).toBeNull();
+        expect(iexDay).not.toHaveBeenCalled();
     });
 
     it('Starter fetches nothing and the column stays empty', async () => {

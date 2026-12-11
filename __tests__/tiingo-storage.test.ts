@@ -47,13 +47,16 @@ vi.mock('@/database/models/market-daily-bar.model', () => ({
 vi.mock('@/database/models/market-bar-status.model', () => ({
     marketBarStatusModel: () => ({
         find: (f: { storedSince?: { $ne: null } }) => ({ lean: async () => [...h.status.values()].filter((s) => !f.storedSince || s.storedSince) }),
-        updateOne: async (f: { symbol: string; storedSince?: null }, u: { $set: Partial<Status>; $addToSet?: { viewedBy: string } }, opts?: { upsert?: boolean }) => {
+        updateOne: async (f: { symbol: string; storedSince?: null; origin?: string; lastSuccessAt?: null }, u: { $set: Partial<Status>; $addToSet?: { viewedBy: string } }, opts?: { upsert?: boolean }) => {
             const cur = h.status.get(f.symbol);
-            if (!cur && !opts?.upsert) return;
-            if ('storedSince' in f && cur?.storedSince) return;
+            if (!cur && !opts?.upsert) return { modifiedCount: 0 };
+            if ('storedSince' in f && cur?.storedSince) return { modifiedCount: 0 };
+            if ('lastSuccessAt' in f && cur?.lastSuccessAt) return { modifiedCount: 0 };
+            if (f.origin !== undefined && cur?.origin !== f.origin) return { modifiedCount: 0 };
             const next: Status = { ...(cur ?? { symbol: f.symbol }), ...u.$set };
             if (u.$addToSet) next.viewedBy = [...new Set([...(next.viewedBy ?? []), u.$addToSet.viewedBy])];
             h.status.set(f.symbol, next);
+            return { modifiedCount: 1 };
         },
     }),
 }));
@@ -96,6 +99,28 @@ describe('R54 Power: every symbol looked at is stored', () => {
         expect(syncedSymbols()).toEqual(['NVDA']);
         expect(run).toMatchObject({ stored: 1, updated: 1 });
         expect(h.rows.filter((x) => x.symbol === 'NVDA').map((x) => x.date)).toContain('2026-12-08');
+    });
+
+    it('a looked-at symbol Tiingo has no bars for leaves the stored set (no cap place, no request every run)', async () => {
+        h.plan = 'power';
+        h.fetchHistory.mockResolvedValue({ ok: false, error: 'no-data' });
+        const r = await getDailyBarsResult('XXXXQ', undefined, { viewedBy: 'u1' });
+        expect(r).toBeNull();
+        expect(h.status.get('XXXXQ')).toMatchObject({ storedSince: null, origin: null, lastError: 'noData', viewedBy: ['u1'] });
+        expect((await getStoreState()).stored.has('XXXXQ')).toBe(false);
+        vi.setSystemTime(NEXT_DAY);
+        h.fetchHistory.mockClear();
+        await syncStoredBars(NEXT_DAY);
+        expect(h.fetchHistory).not.toHaveBeenCalled();
+    });
+
+    it('a looked-at symbol with bars stays stored after a later failure', async () => {
+        h.plan = 'power';
+        await getDailyBarsResult('NVDA', undefined, { viewedBy: 'u1' });
+        vi.setSystemTime(NEXT_DAY);
+        h.fetchHistory.mockResolvedValue({ ok: false, error: 'no-data' });
+        await syncStoredBars(NEXT_DAY);
+        expect(h.status.get('NVDA')).toMatchObject({ origin: 'viewed', storedSince: NOW });
     });
 
     it('B168: a viewed symbol nobody has opened for 200 days is still updated', async () => {

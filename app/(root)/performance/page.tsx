@@ -28,8 +28,7 @@ const pct = (x: number | null, digits = 2) => (x === null ? '—' : `${x > 0 ? '
 // Review page. T9: shadow signals and their pre-registered gates. A signal's suggested price is not shown until it passes.
 export default async function PerformancePage() {
     const t = await getTranslations('Performance');
-    const [cycles, annual, progress, behavior, policy, fundingChanges, boundary, stocks] = await Promise.all([getCycleReview().catch(() => null), getAnnualReview().catch(() => null), getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges(), getBoundaryReview().catch(() => null), getStockHistory()]);
-    const quality = await getFillQuality().catch(() => null);
+    const [cycles, annual, progress, behavior, policy, fundingChanges, boundary, stocks, quality] = await Promise.all([getCycleReview().catch(() => null), getAnnualReview().catch(() => null), getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges(), getBoundaryReview().catch(() => null), getStockHistory(), getFillQuality().catch(() => null)]);
     const protocol = await getReviewProtocol({ cycles, annual, behavior, quality }).catch(() => null);
     const tp = await getTranslations('PolicyCard');
     const fieldValue = (field: Exclude<PolicyChange['field'], 'etfTargets' | 'stockPlans'>, value: string | number) =>

@@ -102,7 +102,8 @@ describe('tiingo requests', () => {
         expect(again).toEqual(bars);
         expect(fetchMock).toHaveBeenCalledTimes(1);
         const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-        expect(url).toBe('https://api.tiingo.com/tiingo/daily/SCHD/prices?startDate=2025-10-30');
+        // MARKUP_HISTORY_DAYS (740) back, so an unstored stock's markup sees the whole R55 window
+        expect(url).toBe('https://api.tiingo.com/tiingo/daily/SCHD/prices?startDate=2024-11-24');
         expect(url).not.toContain('tiingo-key-1234');
         expect((init.headers as Record<string, string>).Authorization).toBe('Token tiingo-key-1234');
     });

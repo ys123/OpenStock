@@ -26,8 +26,12 @@ describe('demo data (R24)', () => {
         expect(d.bars.every((b) => b.low <= Math.min(b.open, b.close) && b.high >= Math.max(b.open, b.close) && b.close > 0)).toBe(true);
     });
 
-    it('two months of Schwab deposits and weekly QQQI buys, money in integer cents, all for the one user', () => {
-        expect(d.cashFlows.filter((c) => c.type === 'deposit').map((c) => c.postedDate)).toEqual(['2026-10-08', '2026-11-08']);
+    it('two months of Schwab deposits (and this month’s once the 8th has passed) and weekly QQQI buys, money in integer cents, all for the one user', () => {
+        expect(d.cashFlows.filter((c) => c.type === 'deposit').map((c) => c.postedDate)).toEqual(['2026-10-08', '2026-11-08', '2026-12-08']);
+        // R39: the ledger's cash covers the week's order, and the last import is two days old
+        expect([...d.fills, ...d.cashFlows].reduce((s, e) => s + e.amountCents, 0)).toBeGreaterThan(0);
+        expect(d.imports).toHaveLength(1);
+        expect(d.imports[0]).toMatchObject({ account: 'schwab', source: 'schwab_csv' });
         expect(d.fills.length).toBeGreaterThanOrEqual(8);
         expect(new Set(d.fills.map((f) => f.sourceRef)).size).toBe(d.fills.length);
         for (const row of [...d.fills, ...d.cashFlows]) {

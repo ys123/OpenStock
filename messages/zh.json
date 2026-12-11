@@ -378,7 +378,12 @@
     "boundaryLocked": "已开盘，交界周的选择不能再改",
     "calMerged": "{date}：已并入 {d1}，这天不下单",
     "calMergedFrom": "（含并入的 {last}）",
-    "notesTitle": "说明"
+    "notesTitle": "说明",
+    "noCopy": "现金不足：不提供复制",
+    "importStale": "账本超过 35 天没更新（距上次导入 {days} 天），先导入嘉信 CSV，再看限价和股数。",
+    "importStaleLink": "去 /ledger 导入",
+    "importNever": "还没导入过嘉信 CSV：现金和成交没法核对，金额按上面手动填的算。",
+    "cashShort": "冻结 {reserved} 超过账户现金 {cash}"
   },
   "BrokerConnectionCard": {
     "schwab": "Schwab",

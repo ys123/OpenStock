@@ -17,6 +17,7 @@ import type { BaseRates } from '@/lib/base-rates';
 import type { ExposureView } from '@/lib/market/exposure';
 import { capOf, ladderFor, monthlyPlan, orderFor, orderLine, DEFAULT_MARKUP, type Order, type OrderFail, type LegInfo } from '@/lib/order-calc';
 import { currentCycle, dayOfWeek, fundingDayFor, holidayOn, isTradingDay, nowInNewYork, ymd, type Cycle, type FundingSchedule } from '@/lib/nyse-calendar';
+import { cardGate, type CardGate } from '@/lib/order-guard';
 import { cn } from '@/lib/utils';
 import { getOrderGuide, getOrderSettings, markOrderPlaced, saveOrderSettings, type OrderGuide } from '@/lib/actions/order-settings.actions';
 import { DEFAULT_ORDER_SETTINGS, hasUserInput, marketOpenAt, sanitizeOrderSettings, SYMBOL_RE, type OrderSettings } from '@/lib/order-settings';
@@ -39,7 +40,7 @@ type Settings = OrderSettings;
 const KEY = 'openstock.calculator.v1';
 const DEFAULTS: Settings = DEFAULT_ORDER_SETTINGS;
 const SYM = SYMBOL_RE;
-const usd = (c: number) => `$${(c / 100).toFixed(2)}`;
+const usd = (c: number) => `${c < 0 ? '-' : ''}$${(Math.abs(c) / 100).toFixed(2)}`;
 const cents = (v: string | undefined) => (v && Number(v) > 0 ? Math.round(Number(v) * 100) : 0);
 const SAVE_DELAY_MS = 800;
 
@@ -251,12 +252,14 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
     const okOrders = orders.filter((o): o is Order & Partial<LegInfo> => o.ok);
     const reserved = okOrders.reduce((s, o) => s + o.reserved, 0);
     const lines = okOrders.map((o) => orderLine(sym, o, isLadder && o.leg !== 1 ? 'GTC' : 'Day'));
+    // R39: the card's two guards (ledger more than 35 days old; more frozen than the ledger's Schwab cash)
+    const gate: CardGate = guide ? cardGate({ importState: guide.importState, reservedCents: reserved, cashCents: guide.cashCents }) : null;
     const nextBuy = cyc?.dates.find((d) => d > (next ?? '') && plan[d]);
     // Against the highest limit on the card (leg 1 of a ladder): would the order fill at today's price?
     const topLimit = okOrders.reduce((m, o) => Math.max(m, o.L), 0);
     const liveCmp = live && topLimit ? compareLive(Math.round(live.price * 100), topLimit) : null;
     // R28: the decision chart on the stock page draws these limits as they are; it never works them out itself
-    const limitsKey = next && today && okOrders.length ? `${sym}|${next}|${today}|${okOrders.map((o) => o.L).join(',')}` : '';
+    const limitsKey = next && today && okOrders.length && !gate ? `${sym}|${next}|${today}|${okOrders.map((o) => o.L).join(',')}` : '';
     useEffect(() => {
         if (!ready || !limitsKey) return;
         const [symbol, buyDate, computedOn, list] = limitsKey.split('|');
@@ -315,6 +318,46 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
 
     if (!ready) return <div className="card h-64 animate-pulse" aria-busy="true" />;
 
+    // One order as the card shows it. `copy` false (R39, cash short): the numbers stay readable, with no copy buttons.
+    const orderBox = (o: Shown, i: number, opts: { ladder: boolean; gate: CardGate; amountC: number }) => {
+        const copy = !opts.gate;
+        if (!o.ok) return <div key={i} className="card p-4 text-[14px] text-down">{t('underOne', { symbol: sym, amount: usd(opts.amountC) })}</div>;
+        const tif = opts.ladder && o.leg !== 1 ? 'GTC' : 'Day';
+        const qty = o.mode === 'amt' ? (o.amount / 100).toFixed(2) : o.mode === 'frac' ? (o.qh / 100).toFixed(2) : String(o.n);
+        const pct = ((o.L / P - 1) * 100).toFixed(2);
+        const field = (label: string, value: string, big = false) => copy
+            ? <CopyField label={label} value={value} big={big} />
+            : <div className="flex flex-col gap-0.5 rounded-md border border-down/40 px-2.5 py-1.5"><span className="text-[11px] text-faint">{label}</span><span className={cn('num', big ? 'text-[18px]' : 'text-[15px]')}>{value}</span></div>;
+        return (
+            <div key={i} className={cn('card flex flex-col gap-2.5 p-3.5', !copy && 'border-down/60')}>
+                {i === 0 && cashShortLine(opts.gate)}
+                <div className="flex items-center justify-between text-[13px]">
+                    <b>{opts.ladder ? t('leg', { leg: o.leg ?? 1, pct: [50, 30, 20][(o.leg ?? 1) - 1] }) : copy ? t('tapToCopy') : t('noCopy')}</b>
+                    <span className="num text-faint">{t('reserve', { amount: usd(o.reserved) })}</span>
+                </div>
+                <div className="grid grid-cols-[1fr_1fr_1.2fr] gap-2">
+                    {field('Symbol', sym)}
+                    {field(o.mode === 'amt' ? 'Amount $' : 'Quantity', qty)}
+                    {field('Limit $', (o.L / 100).toFixed(2), true)}
+                </div>
+                <p className="flex flex-wrap gap-1.5 text-[12px] text-faint">
+                    {['Buy', o.mode === 'amt' ? 'Dollars' : 'Shares', 'Limit', tif, t('regularHours')].map((x) => <span key={x} className="pill">{x}</span>)}
+                    <span className="pill num">{Number(pct) >= 0 ? '+' : ''}{pct}%</span>
+                </p>
+                {o.mode === 'whole' && o.tight && <p className="text-[12px] text-faint">{t('tightened', { limit: (o.L / 100).toFixed(2), n: o.n })}</p>}
+            </div>
+        );
+    };
+    const staleImport = (
+        <div className="card flex flex-col gap-1.5 p-4 text-[14px] text-down" data-guard="import_stale">
+            <p>{t('importStale', { days: guide?.importState.days ?? 0 })}</p>
+            <Link href="/ledger" className="self-start underline">{t('importStaleLink')}</Link>
+        </div>
+    );
+    const cashShortLine = (g: CardGate) => g?.kind === 'cash_short'
+        ? <p className="text-[13px] font-semibold text-down" data-guard="cash_short">{t('cashShort', { reserved: usd(g.reservedCents), cash: usd(g.cashCents) })}</p>
+        : null;
+
     const steps = !compact && cyc ? [
         { key: 'amount', done: M > 0, text: M > 0 ? t('stepAmountDone', { amount: usd(M) }) : t('stepAmount') },
         { key: 'placed', done: !!guide?.placed, text: guide?.placed ? t('stepPlacedDone', { date: guide.buyDate ? fmt(guide.buyDate) : '' }) : t('stepPlaced', { date: guide?.buyDate ? fmt(guide.buyDate) : '' }) },
@@ -327,6 +370,7 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
         planType === 'ladder' && fallback && orders[0]?.ok ? { key: 'ladderFallback', text: t('ladderFallback') } : null,
         isLadder && orders.length < 3 ? { key: 'ladderMerged', text: t('ladderMerged', { count: orders.length }) } : null,
         isLadder ? { key: 'ladderSweep', text: t('ladderSweep') } : null,
+        guide?.importState.state === 'never' ? { key: 'importNever', text: t('importNever') } : null,
         liveCmp ? {
             key: 'live',
             text: (liveCmp.kind === 'fills'
@@ -405,42 +449,20 @@ export default function Calculator({ compact = false }: { compact?: boolean }) {
                     ) : !(C > 0 && P > 0) ? (
                         <div className="card p-4 text-[14px] text-faint">{t('empty', { symbol: sym })}</div>
                     ) : (
+                        gate?.kind === 'import_stale' ? staleImport : (
                         <>
-                            {orders.map((o, i) => {
-                                if (!o.ok) return <div key={i} className="card p-4 text-[14px] text-down">{t('underOne', { symbol: sym, amount: usd(C) })}</div>;
-                                const tif = isLadder && o.leg !== 1 ? 'GTC' : 'Day';
-                                const qty = o.mode === 'amt' ? (o.amount / 100).toFixed(2) : o.mode === 'frac' ? (o.qh / 100).toFixed(2) : String(o.n);
-                                const pct = ((o.L / P - 1) * 100).toFixed(2);
-                                return (
-                                    <div key={i} className="card flex flex-col gap-2.5 p-3.5">
-                                        <div className="flex items-center justify-between text-[13px]">
-                                            <b>{isLadder ? t('leg', { leg: o.leg ?? 1, pct: [50, 30, 20][(o.leg ?? 1) - 1] }) : t('tapToCopy')}</b>
-                                            <span className="num text-faint">{t('reserve', { amount: usd(o.reserved) })}</span>
-                                        </div>
-                                        <div className="grid grid-cols-[1fr_1fr_1.2fr] gap-2">
-                                            <CopyField label="Symbol" value={sym} />
-                                            <CopyField label={o.mode === 'amt' ? 'Amount $' : 'Quantity'} value={qty} />
-                                            <CopyField label="Limit $" value={(o.L / 100).toFixed(2)} big />
-                                        </div>
-                                        <p className="flex flex-wrap gap-1.5 text-[12px] text-faint">
-                                            {['Buy', o.mode === 'amt' ? 'Dollars' : 'Shares', 'Limit', tif, t('regularHours')].map((x) => <span key={x} className="pill">{x}</span>)}
-                                            <span className="pill num">{Number(pct) >= 0 ? '+' : ''}{pct}%</span>
-                                        </p>
-                                        {o.mode === 'whole' && o.tight && <p className="text-[12px] text-faint">{t('tightened', { limit: (o.L / 100).toFixed(2), n: o.n })}</p>}
-                                    </div>
-                                );
-                            })}
-                            {lines.length > 1 && (
+                            {orders.map((o, i) => orderBox(o, i, { ladder: isLadder, gate, amountC: C }))}
+                            {lines.length > 1 && !gate && (
                                 <button type="button" className="btn btn-ghost self-start" onClick={() => navigator.clipboard.writeText(lines.join('\n')).then(() => toast.success(t('copiedAll')))}>
                                     {t('copyAll', { count: lines.length })}
                                 </button>
                             )}
-                        </>
+                        </>)
                     )}
                 </div>
             </section>
             {boundaryRow}
-            {!stale && C > 0 && P > 0 && <OrderNotes lines={notes} label={t('notesTitle')} />}
+            {!stale && gate?.kind !== 'import_stale' && C > 0 && P > 0 && <OrderNotes lines={notes} label={t('notesTitle')} />}
 
             {compact ? (<>
                 <p className="text-[13px] text-faint">

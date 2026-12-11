@@ -2,13 +2,13 @@ import 'server-only';
 import { baseRates, estimatedBaseRates, MIN_ESTIMATE_HISTORY, MIN_HISTORY, REFERENCE_SYMBOL, type BaseRates } from '@/lib/base-rates';
 import { getDailyBarsResult, getLatestStoredDate } from '@/lib/market/daily-bars';
 
-// Base rates per symbol, from the whole stored Tiingo history (ten years for tracked symbols, about 400 days for
+// Base rates per symbol, from the whole stored Tiingo history (ten years for stored symbols, about 400 days for
 // others). Kept 24 hours, and worked out again as soon as a newer close is stored, so each session's close refreshes it.
 const DAY_MS = 24 * 60 * 60 * 1000;
 const cache = new Map<string, { lastDate: string; at: number; rates: BaseRates | null }>();
 
 export async function getBaseRates(symbol: string): Promise<BaseRates | null> {
-    // A tracked symbol: check the newest stored date first (one indexed read), so a cache hit doesn't load ten years
+    // A stored symbol: check the newest stored date first (one indexed read), so a cache hit doesn't load ten years
     // of bars from Mongo every time the order card opens.
     const hit = cache.get(symbol);
     if (hit && Date.now() - hit.at < DAY_MS) {

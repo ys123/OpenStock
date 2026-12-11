@@ -12,7 +12,7 @@ import { auth, requireUserId, requireUserIdForRead } from '@/lib/better-auth/aut
 import { isRateLimited } from '@/lib/rate-limit';
 import { encryptSecret, hasMasterKey, KEY_VERSION, secretAad } from '@/lib/secrets/crypto';
 import { envApiKey, envTiingoPlan, probeApiKey, readStoredKey, type ApiKeyProvider, type ProbeResult } from '@/lib/secrets/api-keys';
-import { forgetTrackedSymbols } from '@/lib/market/daily-bars';
+import { forgetStoredSymbols } from '@/lib/market/daily-bars';
 import { isTiingoPlan, type TiingoPlan } from '@/lib/tiingo-plan';
 import { markFailure, markSuccess } from '@/lib/market/provider-health';
 import { reserveTiingoRequest } from '@/lib/market/tiingo';
@@ -204,7 +204,7 @@ export async function setTiingoPlan(plan: TiingoPlan): Promise<SetTiingoPlanResu
         console.error(`[api-keys] plan change failed provider=tiingo user=${userId}`);
         return { ok: false, error: 'failed' };
     }
-    forgetTrackedSymbols(); // the owner's plan sets how many symbols are tracked
+    forgetStoredSymbols(); // the owner's plan sets which symbols are stored (R54)
     console.log(`[api-keys] tiingo plan=${plan} user=${userId}`);
     revalidatePath('/profile');
     return { ok: true, plan };

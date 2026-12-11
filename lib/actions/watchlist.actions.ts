@@ -6,11 +6,27 @@ import { revalidatePath } from 'next/cache';
 import { requireUserId, requireUserIdForRead } from '@/lib/better-auth/auth';
 import { getTranslations } from 'next-intl/server';
 import { normalizeNote } from '@/lib/watchlist-note';
+import { ensureBars, forgetStoredSymbols, getStoreState } from '@/lib/market/daily-bars';
 
 // Tickers as Finnhub writes them (AAPL, BRK.B, RELIANCE.NS, M&M.NS, 0700.HK, BINANCE:BTCUSDT). Server actions take
 // untrusted input, and every symbol here becomes Finnhub calls on /watchlist.
 const SYMBOL_PATTERN = /^[A-Z0-9][A-Z0-9.&:-]{0,24}$/;
 const MAX_WATCHLIST = 50;
+
+// R54: a watchlist changes which symbols are stored on Starter (and adds one on Power). A symbol that becomes stored
+// (the one added, or on Starter the next one in line after a removal) gets its ten years at once, in the background,
+// instead of at the next sync-bars run.
+async function storedNow(): Promise<Set<string>> {
+    try {
+        return new Set((await getStoreState()).stored.keys());
+    } catch {
+        return new Set();
+    }
+}
+async function afterWatchlistChange(before: Set<string>) {
+    forgetStoredSymbols();
+    for (const s of await storedNow()) if (!before.has(s)) void ensureBars(s).catch(() => undefined);
+}
 
 // -- CRUD Operations --
 
@@ -27,18 +43,16 @@ export async function addToWatchlist(symbol: string, company: string) {
             return { error: t('watchlistFull', { max: MAX_WATCHLIST }) };
         }
 
+        const before = await storedNow();
         // Upsert to avoid duplicates/errors if it already exists
         const newItem = await Watchlist.findOneAndUpdate(
             { userId, symbol: ticker },
-            {
-                userId,
-                symbol: ticker,
-                company: name,
-                addedAt: new Date()
-            },
+            // addedAt only on the first add: it orders Starter's stored watchlist symbols (first come first served)
+            { $set: { company: name }, $setOnInsert: { userId, symbol: ticker, addedAt: new Date() } },
             { upsert: true, returnDocument: 'after' }
         );
 
+        await afterWatchlistChange(before);
         revalidatePath('/', 'layout'); // sidebar lists the watchlist on every page
         return JSON.parse(JSON.stringify(newItem));
     } catch (error) {
@@ -50,7 +64,10 @@ export async function addToWatchlist(symbol: string, company: string) {
 export async function removeFromWatchlist(symbol: string) {
     const userId = await requireUserId();
     try {
+        const before = await storedNow();
         await watchlistModel(await connectToDatabase()).findOneAndDelete({ userId, symbol: symbol.toUpperCase() });
+        // Its stored bars stay; on Starter it is no longer updated and the next symbol in line takes its place
+        await afterWatchlistChange(before);
         revalidatePath('/', 'layout'); // sidebar lists the watchlist on every page
         return { success: true };
     } catch (error) {

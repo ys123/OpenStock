@@ -35,17 +35,23 @@ export type TiingoLimits = {
     /** The app's own request caps, shared by every Tiingo REST call (bars, lookups, the Profile check). */
     hourly: number;
     daily: number;
-    /** Symbols whose daily bars are stored and kept up to date (held, then basket, then watchlists). */
-    maxTracked: number;
+    /** R54: symbols whose daily bars are stored and kept up to date. Starter: held and basket always, then watchlist
+     *  symbols first come first served, 30 in all. Power: every symbol looked at, a safety cap of 2,000. */
+    maxStored: number;
     /** Requests one background fill (POST /api/market/sync-bars) may make. */
     syncMaxRequests: number;
     /** ETF checks per user per ten minutes when changing the policy basket. */
     etfChecks: number;
 };
 
+/** R54 caps on stored symbols. docs/USER_GUIDE.md (#data-storage) quotes both numbers; a test keeps them equal. */
+export const STARTER_MAX_STORED = 30;
+export const POWER_MAX_STORED = 2_000;
+
 export const TIINGO_LIMITS: Record<TiingoPlan, TiingoLimits> = {
-    starter: { hourly: 40, daily: 200, maxTracked: 30, syncMaxRequests: 20, etfChecks: 20 },
-    power: { hourly: 8_000, daily: 80_000, maxTracked: 500, syncMaxRequests: 500, etfChecks: 200 },
+    starter: { hourly: 40, daily: 200, maxStored: STARTER_MAX_STORED, syncMaxRequests: 20, etfChecks: 20 },
+    // 2,000 symbols x one request a trading day = 2,000 a day, 2.5% of Power's 80,000; one run may update all of them
+    power: { hourly: 8_000, daily: 80_000, maxStored: POWER_MAX_STORED, syncMaxRequests: 2_000, etfChecks: 200 },
 };
 
 export const tiingoLimits = (plan: TiingoPlan): TiingoLimits => TIINGO_LIMITS[plan] ?? TIINGO_LIMITS.starter;

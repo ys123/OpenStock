@@ -169,7 +169,7 @@ export default function ApiKeysCard({ status }: { status: ApiKeyStatus }) {
                     </div>
                 </div>
                 <p className="text-[12px] text-faint num">
-                    {t('planLimits', { hourly: limits.hourly, daily: limits.daily, tracked: limits.maxTracked })}
+                    {t('planLimits', { hourly: limits.hourly, daily: limits.daily, stored: limits.maxStored })}
                     {row.planSource === 'server' && <> · {t('planFromEnv')}</>}
                     {!row.planSource && <> · {t('planNoKey')}</>}
                 </p>

@@ -21,7 +21,7 @@ import type { getWatchlistData } from "@/lib/actions/finnhub.actions";
 type Row = Awaited<ReturnType<typeof getWatchlistData>>[number];
 const SUGGESTIONS = ['AAPL', 'NVDA', 'MSFT', 'TSLA', 'AMZN'];
 
-export default function WatchlistTable({ initialRows, lists = [], dividends = {}, notes }: { initialRows: Row[]; lists?: { id: string; name: string }[]; dividends?: Record<string, DividendSnapshot>; notes?: Record<string, string> }) {
+export default function WatchlistTable({ initialRows, lists = [], dividends = {}, notes, memoryOnly = {} }: { initialRows: Row[]; lists?: { id: string; name: string }[]; dividends?: Record<string, DividendSnapshot>; notes?: Record<string, string>; memoryOnly?: Record<string, string> }) {
     const t = useTranslations('WatchlistTableRow');
     const th = useTranslations('WatchlistTable.headers');
     const tw = useTranslations('WatchlistTable');
@@ -90,6 +90,7 @@ export default function WatchlistTable({ initialRows, lists = [], dividends = {}
                                 </Link>
                                 {/* R21: only on the starred list, where the note is stored */}
                                 {notes && <WhyNote symbol={row.symbol} initial={notes[row.symbol]} />}
+                                {memoryOnly[row.symbol] && <p className="mt-0.5 text-[11.5px] text-faint" data-memory-only="">{memoryOnly[row.symbol]}</p>}
                             </td>
                             <td className="is-num font-semibold text-foreground">
                                 <PriceFlash value={row.price} className="px-1">{row.price ? formatPrice(row.price, row.currency) : '—'}</PriceFlash>

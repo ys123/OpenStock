@@ -401,7 +401,7 @@
     "schwabHow": "CSV import from History (Schwab has no usable API)",
     "schwabTraits": "ETFs only · fractional shares",
     "neverImported": "Not imported yet",
-    "marketDataHow": "Held, basket and watchlist symbols (up to 30) · last complete session {date}",
+    "marketDataHow": "Last complete session {date}",
     "lastBar": "{date} · close {close} · {bars} bars",
     "noHistory": "No bars stored yet",
     "okCount": "{ok}/{total} OK",
@@ -423,8 +423,6 @@
     "ibkrHow": "Flex Web Service: pulled every day at 09:00 Singapore time; no username or password stored",
     "ibkrOk": "Last pull OK",
     "ibkrFailed": "Last pull failed",
-    "barsSummary": "Daily bars {ok}/{total} OK",
-    "barsAll": "Show all {total} symbols",
     "waitingFill": "Waiting for the next fill",
     "barFailure": "Last failed: {reason}, {time}",
     "barReasons": {
@@ -450,7 +448,22 @@
       "test": "Tested"
     },
     "lastReconciled": "Last reconciled: {date}",
-    "neverReconciled": "No reconciliation yet"
+    "neverReconciled": "No reconciliation yet",
+    "storageRule_power": "Power: every symbol looked at is stored, updated after each close",
+    "storageRule_starter": "Starter: holdings and basket always, plus watchlist (up to {cap} in all), updated after each close",
+    "storageCounts": "{stored, number} symbols stored, {updated, number} updated today",
+    "storageFull": "Cap reached ({cap, number}): new symbols are shown, not stored",
+    "storageList": "Stored symbols ({total})",
+    "storageOrigin": {
+      "held": "held",
+      "basket": "basket",
+      "watchlist": "watchlist",
+      "viewed": "looked at"
+    },
+    "storedSince": "stored since {date}",
+    "pausedTag": "paused",
+    "memoryOnly_starter": "Starter stores at most {cap} symbols: this one is shown, not stored",
+    "memoryOnly_power": "Cap reached ({cap, number}): this one is shown, not stored"
   },
   "ProfileForm": {
     "nameLabel": "Name",
@@ -520,7 +533,7 @@
     "planLabel": "Plan",
     "plan_starter": "Starter (free)",
     "plan_power": "Power",
-    "planLimits": "This app's caps: {hourly, number} requests an hour · {daily, number} a day · {tracked} tracked symbols",
+    "planLimits": "This app's caps: {hourly, number} requests an hour · {daily, number} a day · up to {stored, number} stored symbols",
     "planFromEnv": "the server key's plan comes from TIINGO_PLAN in .env",
     "planNoKey": "choose after saving a key",
     "planSaved": "Switched to {plan}",

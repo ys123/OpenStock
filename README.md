@@ -77,7 +77,7 @@
 ```sh
 # IBKR Flex 每日拉取（美股收盘后）
 0 9 * * * /mnt/nvme0n1p1/openstock/scripts/ibkr-sync.sh >> /mnt/nvme0n1p1/openstock/backups/ibkr-sync.log 2>&1
-# 日线补齐：持仓、篮子和自选里的代码
+# 日线补齐：所有已存代码（规则见 docs/USER_GUIDE.md#data-storage）
 0 6 * * * /mnt/nvme0n1p1/openstock/scripts/sync-bars.sh >> /mnt/nvme0n1p1/openstock/backups/sync-bars.log 2>&1
 ```
 
@@ -85,7 +85,7 @@
   - 每次拉取最近 30 天的数据，已经入账的记录跳过。遇到账本没见过的 Cash Transactions 类型时，这一批先停，等你在 `/ledger` 归类后再入账。
   - 历史数据：在 Client Portal 按年导出 XML，在 `/ledger` → IBKR 上传。
   - 令牌到期前 14 天，总览会提示。
-- **日线补齐**：每次最多 20 个 Tiingo 请求，剩下的留给下一次。每个代码最近一次失败的原因显示在 Profile → 数据源。
+- **日线补齐**：更新所有已存代码。存哪些代码只有两条规则：**Power 查过的都存**（个股页、/market 对比、搜索里选中过的，加上自选、持仓、篮子；一直更新，安全上限 2,000 个）；**Starter 持仓和篮子必存，自选的才存**（合计最多 30 个，先加入的先存）。Starter 每次最多 20 个 Tiingo 请求，Power 每次最多 2,000 个，剩下的留给下一次。已存代码列表和每个代码最近一次失败的原因显示在 Profile → 数据来源。
 
 ## 备份和恢复演练 <a name="backups"></a>
 
@@ -115,7 +115,7 @@ docker exec -i openstock-mongodb sh -c 'mongorestore --archive --gzip --drop -u 
 
 | 数据源 | 用途 | 额度和做法 |
 |---|---|---|
-| **Tiingo**（主数据源） | 日线（含 `adjClose`、`divCash`、`splitFactor`）、派息、IEX WebSocket 实时价、盘中 5 分钟线 | 日线存在 `market_daily_bars`：每个代码先回填 10 年，以后每个交易日只取增量。Starter 计划下应用自己限制在每小时 40 次、每天 200 次；Power 计划按 `lib/tiingo-plan.ts` 的 80% 封顶。WebSocket 在服务端只开一条上游连接，用 SSE 转给浏览器 |
+| **Tiingo**（主数据源） | 日线（含 `adjClose`、`divCash`、`splitFactor`）、派息、IEX WebSocket 实时价、盘中 5 分钟线 | 日线存在 `market_daily_bars`（存哪些代码见上面“日线补齐”的两条规则）：每个代码先回填 10 年，以后每个交易日只取增量。Starter 计划下应用自己限制在每小时 40 次、每天 200 次；Power 计划按 `lib/tiingo-plan.ts` 的 80% 封顶。WebSocket 在服务端只开一条上游连接，用 SSE 转给浏览器 |
 | **Finnhub**（备用） | 代码搜索、公司资料、`/quote` 备用报价、财报日 | 免费 key 每分钟 60 次，响应会缓存。可以填多个 key 轮换 |
 | **Alpha Vantage** | ETF 持仓权重（`ETF_PROFILE`，每只每周最多请求一次）、个股年度利润表 | 每天 25 次。它返回的股息率不可靠，任何地方都不用它 |
 

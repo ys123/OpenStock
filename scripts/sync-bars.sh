@@ -4,9 +4,9 @@
 #
 #   0 6 * * * /mnt/nvme0n1p1/openstock/scripts/sync-bars.sh >> /mnt/nvme0n1p1/openstock/backups/sync-bars.log 2>&1
 #
-# Calls POST /api/market/sync-bars with CRON_SECRET, so every tracked symbol (held, basket, watchlists; at most 30) has
-# its daily bars stored even if no page has read them. At most 20 Tiingo requests a run; whatever is left is filled by
-# the next run. CRON_SECRET is read from the compose folder's .env (never from the command line, so it doesn't show
+# Calls POST /api/market/sync-bars with CRON_SECRET, so every stored symbol (R54: Starter = holdings, basket and
+# watchlists, 30 in all; Power = every symbol looked at, up to 2,000) has its daily bars updated even if no page has
+# read them. At most 20 Tiingo requests a run on Starter (2,000 on Power); whatever is left is filled by the next run. CRON_SECRET is read from the compose folder's .env (never from the command line, so it doesn't show
 # up in `ps` or the crontab). Prints the app's answer: counts only.
 #
 # Settings, all optional (environment variables):

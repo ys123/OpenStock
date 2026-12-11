@@ -46,7 +46,7 @@ export function volatility(values: readonly number[]): number | null {
 /**
  * Stats for one symbol over `window` (daily points of the chart's window, already cut). Total return, drawdown and
  * volatility on the after-tax total-return line; the distribution rate from cash amounts paid in the 12 months to the
- * window's end, after withholding `w`.
+ * window's end, after withholding: the share the ledger shows kept where it has one (R47), else 1 − `w`.
  */
 export function periodStats(symbol: string, window: readonly ChartPoint[], dividends: readonly DividendMarker[], w: number, splits: readonly SplitMarker[] = []): PeriodStats | null {
     if (window.length < 2) return null;
@@ -58,7 +58,7 @@ export function periodStats(symbol: string, window: readonly ChartPoint[], divid
     // Dividend markers are cash per share as paid then; the price is split-adjusted, so a payment before a split in the
     // window is restated in today's shares (a 2:1 split halves it), or the yield would double across the split
     const later = (date: string) => splits.reduce((f, x) => (x.date > date && x.date <= b.date && x.ratio > 0 ? f * x.ratio : f), 1);
-    const paid = dividends.filter((d) => d.date > since && d.date <= b.date).reduce((s, d) => s + (d.amount / later(d.date)) * (1 - w), 0);
+    const paid = dividends.filter((d) => d.date > since && d.date <= b.date).reduce((s, d) => s + (d.amount / later(d.date)) * (d.keep ?? 1 - w), 0);
     return {
         symbol,
         from: a.date,

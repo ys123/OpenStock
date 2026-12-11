@@ -94,6 +94,8 @@ export default function WatchChart({ data, peers = [], holdings }: { data: Watch
     const [note, setNote] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const w = Math.round(data.withholding * 100);
+    // R47: ex-dates the ledger paid on use what was actually kept; the legend says how many
+    const postLabel = data.keptCount > 0 ? t('trPostLedger', { n: data.keptCount, w }) : t('trPost', { w });
     const comparing = compare.length > 0;
     const setRange = (r: Range) => { setRangeState(r); if (r !== '1d') setIntervalKind(defaultInterval(r)); };
     const span: WatchRange = range === '1d' ? '1m' : range;
@@ -103,11 +105,11 @@ export default function WatchChart({ data, peers = [], holdings }: { data: Watch
         return watchSpec(data, {
             range: span, interval, line, candles,
             labels: {
-                trPost: t('trPost', { w }), trPre: t('trPre'), price: t('price'), dividend: t('dividend'),
+                trPost: postLabel, trPre: t('trPre'), price: t('price'), dividend: t('dividend'),
                 split: (r) => t('split', { ratio: r }), event: (type) => t(`events.${type as 'lockup_expiry'}`), earnings: t('earnings'),
             },
         });
-    }, [data, compare, comparing, span, interval, line, candles, t, w]);
+    }, [data, compare, comparing, span, interval, line, candles, t, postLabel]);
 
     // The period table: the same windows as the chart (a common first day when comparing)
     const stats = useMemo(() => {
@@ -186,7 +188,7 @@ export default function WatchChart({ data, peers = [], holdings }: { data: Watch
                     {note && <p className="text-[12px] text-warn">{note}</p>}
                     {intraday ? <IntradayChart symbol={data.symbol} points={data.points} /> : (
                         <>
-                            <p className="text-[12px] text-faint">{comparing ? t('compare.note', { w }) : line === 'post' ? t('trPost', { w }) : line === 'pre' ? t('trPre') : t('price')}</p>
+                            <p className="text-[12px] text-faint">{comparing ? t('compare.note', { w }) : line === 'post' ? postLabel : line === 'pre' ? t('trPre') : t('price')}</p>
                             <ChartBoundary fallback={empty}>
                                 <PriceChart spec={spec} height={WATCH_HEIGHT} locale={locale} />
                             </ChartBoundary>

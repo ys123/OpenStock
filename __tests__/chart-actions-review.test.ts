@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Review of R27-R31: the two chart lookups the browser makes on its own are rate-limited per account (an uncached
-// symbol spends the Tiingo budget every account shares), and the watch data reads nothing from the ledger.
+// symbol spends the Tiingo budget every account shares), and the watch data reads nothing from the ledger but the
+// symbol's cash flows (R47: the after-tax line uses the distributions actually kept); never its fills.
 
-const h = vi.hoisted(() => ({ limited: false, keys: [] as string[], ledgerReads: 0 }));
+const h = vi.hoisted(() => ({ limited: false, keys: [] as string[], ledgerReads: 0, flowReads: 0 }));
 vi.mock('@/lib/better-auth/auth', () => ({ requireUserIdForRead: vi.fn(async () => 'u1'), requireUserId: vi.fn(async () => 'u1') }));
 vi.mock('@/lib/rate-limit', () => ({ isRateLimited: vi.fn(async (key: string) => { h.keys.push(key); return h.limited; }) }));
 vi.mock('@/lib/market/tiingo', () => ({ getTiingoIntraday: vi.fn(async () => ({ bars: [], plan: 'power' })) }));
@@ -25,21 +26,23 @@ vi.mock('@/database/models/user-pref.model', () => ({ userPrefModel: () => ({ fi
 vi.mock('@/database/models/events-calendar.model', () => ({ calendarEventModel: () => ({ find: () => query([]) }) }));
 vi.mock('@/database/models/ledger.model', () => ({
     fillModel: () => ({ find: () => { h.ledgerReads++; return query([]); } }),
-    cashFlowModel: () => ({ find: () => { h.ledgerReads++; return query([]); } }),
+    cashFlowModel: () => ({ find: () => { h.flowReads++; return query([]); } }),
 }));
 vi.mock('server-only', () => ({}));
 
 import { getIntraday, getWatchData } from '@/lib/actions/chart.actions';
 
 describe('chart lookups from the browser', () => {
-    beforeEach(() => { h.limited = false; h.keys = []; h.ledgerReads = 0; });
+    beforeEach(() => { h.limited = false; h.keys = []; h.ledgerReads = 0; h.flowReads = 0; });
 
-    it('getWatchData counts against a per-account limit and reads no ledger', async () => {
+    it('getWatchData counts against a per-account limit and reads no fills, only the symbol’s cash flows', async () => {
         const got = await getWatchData('qqqi');
         expect(h.keys).toEqual(['watch-data:u1']);
         expect(got?.symbol).toBe('QQQI');
         expect(got?.withholding).toBe(0.15);
         expect(h.ledgerReads).toBe(0);
+        expect(h.flowReads).toBe(1);
+        expect(got?.keptCount).toBe(0);
         expect(got).not.toHaveProperty('fills');
         expect(got).not.toHaveProperty('avgCost');
         // Rounded for the page payload

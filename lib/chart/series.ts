@@ -4,7 +4,8 @@
 // Three lines, oldest first:
 //   price  - the close, adjusted for splits only (a 4:1 split doesn't show as a 75% drop), not for distributions;
 //   trPre  - total return: on each ex-date the whole cash distribution is reinvested at that day's close;
-//   trPost - after US withholding: only divCash × (1 − w) is reinvested, w = the user's withholding rate.
+//   trPost - after US withholding: on an ex-date the ledger has a payment for (R47), the share actually kept (k, from
+//            lib/review/withholding.ts); elsewhere divCash × (1 − w), w = the user's withholding rate.
 // Both total-return lines start at the price of the first point, in the same dollars, so the gap between the price
 // line and a total-return line is what the distributions added over the window.
 
@@ -63,9 +64,10 @@ export function splitAdjusted(bars: readonly SeriesBar[]): SeriesBar[] {
 
 /**
  * The three lines over the whole history. A distribution on the first bar is not counted (buying at that close
- * misses it). Bars with no positive close are skipped.
+ * misses it). Bars with no positive close are skipped. `kept`: the share actually kept per ex-date, from the ledger
+ * (R47); an ex-date without one uses 1 − `withholding`.
  */
-export function buildSeries(rawBars: readonly SeriesBar[], withholding: number): ChartPoint[] {
+export function buildSeries(rawBars: readonly SeriesBar[], withholding: number, kept: Readonly<Record<string, number>> = {}): ChartPoint[] {
     const bars = splitAdjusted([...rawBars].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))).filter((b) => b.close > 0);
     const keep = 1 - Math.min(Math.max(withholding, 0), 1);
     const out: ChartPoint[] = [];
@@ -75,7 +77,7 @@ export function buildSeries(rawBars: readonly SeriesBar[], withholding: number):
         const b = bars[i];
         if (i > 0 && b.divCash > 0) {
             pre *= 1 + b.divCash / b.close;
-            post *= 1 + (b.divCash * keep) / b.close;
+            post *= 1 + (b.divCash * (kept[b.date] ?? keep)) / b.close;
         }
         out.push({ date: b.date, open: b.open || b.close, high: b.high || b.close, low: b.low || b.close, price: b.close, trPre: pre * b.close, trPost: post * b.close });
     }
@@ -124,7 +126,7 @@ export function resample(points: readonly ChartPoint[], interval: Interval): Cha
 
 // ---- markers ----
 
-export type DividendMarker = { date: string; amount: number }; // per share as paid then (not split-restated)
+export type DividendMarker = { date: string; amount: number; keep?: number }; // per share as paid then (not split-restated); keep: R47's k
 export type SplitMarker = { date: string; ratio: number };
 
 export const dividendMarkers = (bars: readonly SeriesBar[]): DividendMarker[] =>

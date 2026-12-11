@@ -17,6 +17,7 @@ import {
     volatilityBand, withholdingCheck, type Band, type ChartPoint, type DistributionFlow, type DividendMarker, type SeriesBar, type SplitMarker,
 } from '@/lib/chart/series';
 import type { EventType } from '@/lib/events/types';
+import { keepByExDate, keptPayments } from '@/lib/review/withholding';
 
 export type FillMarker = { date: string; qty: number; price: number; account: string };
 export type EventMarker = { date: string; type: EventType; quote: string; url: string };
@@ -26,6 +27,7 @@ export type ChartData = {
     isFund: boolean;
     points: ChartPoint[];         // daily, whole stored history
     withholding: number;          // the user's rate, 0 to 0.3
+    keptCount: number;            // R47: ex-dates whose after-tax reinvestment is the ledger's actual k, not 1 − w
     fills: FillMarker[];          // buys, both accounts
     avgCost: number | null;       // dollars per share, held now
     heldQty: number;
@@ -44,10 +46,10 @@ export type ChartData = {
 
 /** R29: what the watch view gets. Nothing from the plan or the ledger (buys, cost, holdings, the normal range) reaches
  *  the browser on that view. */
-export type WatchData = Pick<ChartData, 'symbol' | 'isFund' | 'points' | 'withholding' | 'dividends' | 'splits' | 'events' | 'earnings' | 'source' | 'lastDate' | 'fetchedAt' | 'stale'>;
+export type WatchData = Pick<ChartData, 'symbol' | 'isFund' | 'points' | 'withholding' | 'keptCount' | 'dividends' | 'splits' | 'events' | 'earnings' | 'source' | 'lastDate' | 'fetchedAt' | 'stale'>;
 
 export const toWatchData = (d: ChartData): WatchData => ({
-    symbol: d.symbol, isFund: d.isFund, points: d.points, withholding: d.withholding, dividends: d.dividends, splits: d.splits,
+    symbol: d.symbol, isFund: d.isFund, points: d.points, withholding: d.withholding, keptCount: d.keptCount, dividends: d.dividends, splits: d.splits,
     events: d.events, earnings: d.earnings, source: d.source, lastDate: d.lastDate, fetchedAt: d.fetchedAt, stale: d.stale,
 });
 
@@ -84,28 +86,35 @@ const r4 = (x: number) => Math.round(x * 10_000) / 10_000;
 const compact = (points: ChartPoint[]): ChartPoint[] =>
     points.map((p) => ({ date: p.date, open: r4(p.open), high: r4(p.high), low: r4(p.low), price: r4(p.price), trPre: r4(p.trPre), trPost: r4(p.trPost) }));
 
-// What both views share: the bars and the market facts of the symbol, plus the user's withholding rate and confirmed
-// events. No ledger read here.
+// What both views share: the bars and the market facts of the symbol, plus the user's withholding rate, confirmed
+// events and (R47) the symbol's distributions and withholding in the ledger, so the after-tax line uses what was
+// actually kept. Nothing else from the ledger is read here.
 async function readMarketPart(userId: string, symbol: string) {
     const result = await getDailyBarsResult(symbol);
     if (!result || !result.bars.length) return null;
     const bars = result.bars.map(toSeries);
     const today = nowInNewYork().date;
     const db = await connectToDatabase();
-    const [withholding, events, fund] = await Promise.all([
+    const [withholding, events, fund, flows] = await Promise.all([
         readWithholding(userId),
         calendarEventModel(db).find({ userId, symbol }, { _id: 0, date: 1, type: 1, quote: 1, url: 1 }).sort({ date: 1 }).lean(),
         isFund(symbol).catch(() => false),
+        cashFlowModel(db).find({ userId, symbol }, { postedDate: 1, effectiveDate: 1, amountCents: 1, action: 1, type: 1 }).lean(),
     ]);
+    const distributions: DistributionFlow[] = flows.flatMap((c): DistributionFlow[] =>
+        c.type === 'distribution' ? [{ date: c.effectiveDate, amountCents: c.amountCents, kind: 'distribution' }]
+            : isWithholding(c.action ?? '') ? [{ date: c.effectiveDate, amountCents: c.amountCents, kind: 'withholding' }] : []);
+    const kept = keepByExDate(keptPayments(distributions), bars);
     const first = bars[0].date;
     const earnings = fund ? [] : await getEarningsDates(symbol, first < addDays(today, -365 * 5) ? addDays(today, -365 * 5) : first, addDays(today, 120));
     const last = result.bars[result.bars.length - 1];
     const watch: WatchData = {
         symbol,
         isFund: fund,
-        points: compact(buildSeries(bars, withholding)),
+        points: compact(buildSeries(bars, withholding, kept.keep)),
         withholding,
-        dividends: dividendMarkers(bars),
+        keptCount: kept.matched ? Object.keys(kept.keep).length : 0,
+        dividends: dividendMarkers(bars).map((d) => (d.date in kept.keep ? { ...d, keep: kept.keep[d.date] } : d)),
         splits: splitMarkers(bars),
         events: events.map((e) => ({ date: e.date, type: e.type, quote: e.quote, url: e.url })),
         earnings,
@@ -114,7 +123,7 @@ async function readMarketPart(userId: string, symbol: string) {
         fetchedAt: last.fetchedAt,
         stale: result.freshness.stale,
     };
-    return { bars, today, db, watch };
+    return { bars, today, db, watch, flows, distributions };
 }
 
 /** R29/R30: the watch view's data. Reads nothing from the ledger and works out no normal range, so a page with four
@@ -126,10 +135,9 @@ export async function readWatchData(userId: string, symbol: string): Promise<Wat
 export async function readChartData(userId: string, symbol: string): Promise<ChartData | null> {
     const part = await readMarketPart(userId, symbol);
     if (!part) return null;
-    const { bars, today, db, watch } = part;
-    const [fills, flows, estimate] = await Promise.all([
+    const { bars, today, db, watch, flows, distributions } = part;
+    const [fills, estimate] = await Promise.all([
         fillModel(db).find({ userId, symbol }, { account: 1, postedDate: 1, effectiveDate: 1, qty: 1, price: 1, amountCents: 1, action: 1 }).lean(),
-        cashFlowModel(db).find({ userId, symbol }, { postedDate: 1, effectiveDate: 1, amountCents: 1, action: 1, type: 1 }).lean(),
         bars.length > BAND_LOOKBACK ? Promise.resolve(undefined) : estimator(symbol),
     ]);
 
@@ -138,9 +146,6 @@ export async function readChartData(userId: string, symbol: string): Promise<Cha
         ...flows.map((c) => ({ kind: 'cash_flow' as const, postedDate: c.postedDate, effectiveDate: c.effectiveDate, amountCents: c.amountCents, action: c.action ?? '', symbol, type: c.type })),
     ];
     const position = valueLedger(entries, {}).positions.find((p) => p.symbol === symbol);
-    const distributions: DistributionFlow[] = flows.flatMap((c): DistributionFlow[] =>
-        c.type === 'distribution' ? [{ date: c.effectiveDate, amountCents: c.amountCents, kind: 'distribution' }]
-            : isWithholding(c.action ?? '') ? [{ date: c.effectiveDate, amountCents: c.amountCents, kind: 'withholding' }] : []);
 
     return {
         ...watch,

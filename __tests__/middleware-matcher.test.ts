@@ -22,4 +22,13 @@ describe('middleware (R35)', () => {
         const ok = await middleware(new NextRequest('http://localhost:3000/performance', { headers: { cookie: 'better-auth.session_token=x' } }));
         expect(ok.headers.get('location')).toBeNull();
     });
+
+    it('B183: /guide (outside the app shell) needs a session too', async () => {
+        expect(config.matcher).toContain('/guide/:path*');
+        const res = await middleware(new NextRequest('http://localhost:3000/guide'));
+        expect(res.status).toBe(307);
+        expect(res.headers.get('location')).toBe('http://localhost:3000/sign-in');
+        const ok = await middleware(new NextRequest('http://localhost:3000/guide', { headers: { cookie: 'better-auth.session_token=x' } }));
+        expect(ok.headers.get('location')).toBeNull();
+    });
 });

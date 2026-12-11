@@ -85,6 +85,12 @@ const Sidebar = ({ user, watchlist }: SidebarProps) => {
 
             <div className="mt-auto flex flex-col gap-0.5">
                 <LanguageSwitcher />
+                {/* R53: where upstream kept its Help / API docs links; opens the guide in a new tab (drop target and
+                    rel to open it in this tab instead) */}
+                <a href="/guide" target="_blank" rel="noopener" className="side-item h-8" data-guide-link>
+                    <BookOpen />
+                    <span className="flex-1">{t('guide')}</span>
+                </a>
             </div>
 
             <div className="flex items-center gap-2.5 border-t border-line pt-3 px-1">

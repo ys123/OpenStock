@@ -620,7 +620,8 @@
     "market": "看盘",
     "searchStocks": "搜索股票",
     "watching": "关注中",
-    "watchingEmpty": "给股票加星标即可固定在这里。"
+    "watchingEmpty": "给股票加星标即可固定在这里。",
+    "guide": "使用说明"
   },
   "TabBar": {
     "pages": {
@@ -1497,5 +1498,16 @@
     "failed": "暂时拿不到 {symbol} 的体检数据（不影响保存）",
     "pendingTitle": "待生效版本 v{version} 新加的 ETF",
     "pendingSub": "{date} 生效 · 用最新数据重算"
+  },
+  "Guide": {
+    "kicker": "使用说明",
+    "title": "OpenStock：每周一笔定投的记账、下单和复盘工具",
+    "sub": "每个页面为什么要有、怎么用、先后顺序，背后的公式，用户做过的决定和版本记录。看完这一页就知道整个系统。",
+    "version": "版本 {version} · {sha}",
+    "updated": "最后更新 {date}",
+    "plan": "Tiingo {plan}",
+    "toc": "目录",
+    "enNote": "本说明目前只有中文版。",
+    "back": "回到总览"
   }
 }

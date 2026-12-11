@@ -19,6 +19,10 @@ COPY . .
 ARG NEXT_PUBLIC_OPENSTOCK_DATA_MODE=cached
 ENV NEXT_PUBLIC_OPENSTOCK_DATA_MODE=$NEXT_PUBLIC_OPENSTOCK_DATA_MODE
 ENV NEXT_TELEMETRY_DISABLED=1
+# R53: the build's commit, shown on /guide next to the version. .git is not in the build context, so CI passes it
+# (docker-image.yml: GIT_SHA=${{ github.sha }}); a local build without it shows "dev".
+ARG GIT_SHA=dev
+ENV GIT_SHA=$GIT_SHA
 RUN npm run build
 
 # --- runner ------------------------------------------------------------------------------------------------------
@@ -32,6 +36,8 @@ ENV NODE_ENV=production \
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
+# R53: /guide reads the user guide from this file on every request (one source, docs/USER_GUIDE.md)
+COPY --from=build --chown=node:node /app/docs/USER_GUIDE.md ./docs/USER_GUIDE.md
 # Ops scripts run with `docker exec openstock node scripts/<name>` (README). Plain .mjs, no build step: they import
 # only node: built-ins, lib/market/tiingo-check.mjs and packages the standalone server already traced (mongodb).
 COPY --from=build --chown=node:node /app/scripts/check-tiingo.mjs ./scripts/

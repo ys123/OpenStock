@@ -620,7 +620,8 @@
     "market": "Watch",
     "searchStocks": "Search stocks",
     "watching": "Watching",
-    "watchingEmpty": "Star a stock to pin it here."
+    "watchingEmpty": "Star a stock to pin it here.",
+    "guide": "User guide"
   },
   "TabBar": {
     "pages": {
@@ -1497,5 +1498,16 @@
     "failed": "The check for {symbol} is not available right now (saving is not affected)",
     "pendingTitle": "ETFs added by pending version v{version}",
     "pendingSub": "In force from {date} · recomputed with the latest data"
+  },
+  "Guide": {
+    "kicker": "User guide",
+    "title": "OpenStock: a ledger, order card and review for one weekly buy",
+    "sub": "Why each page exists, how to use it and in what order, the formulas behind it, the decisions taken and the version history.",
+    "version": "Version {version} · {sha}",
+    "updated": "Last updated {date}",
+    "plan": "Tiingo {plan}",
+    "toc": "Contents",
+    "enNote": "This guide is written in Chinese; an English edition would live in docs/USER_GUIDE.en.md.",
+    "back": "Back to Overview"
   }
 }

@@ -53,7 +53,8 @@ export async function getReviewProtocol(input: { cycles: CycleReview | null; ann
     const userId = await requireUserIdForRead();
     const [versions, setting] = await Promise.all([syncProtocolSnapshot(userId), readWithholding(userId)]);
 
-    const done = (input.cycles?.rows ?? []).filter((r) => r.status === 'done' && r.avgA !== null && r.avgB !== null && r.p1 !== null && r.avgA > 0 && r.avgB > 0);
+    // Questions 1 and 2 are about the plan's weekly buys, which happen at Schwab; IBKR series are not the plan's cycles
+    const done = (input.cycles?.rows ?? []).filter((r) => r.account === 'schwab' && r.status === 'done' && r.avgA !== null && r.avgB !== null && r.p1 !== null && r.avgA > 0 && r.avgB > 0);
     const years = input.annual?.years ?? [];
     const gross = years.reduce((s, y) => s + y.distributionsGrossCents, 0);
     const withheld = years.reduce((s, y) => s + y.withheldCents, 0);

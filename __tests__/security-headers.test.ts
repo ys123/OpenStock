@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl/plugin', () => ({ default: () => (c: unknown) => c }));
 
-import nextConfig, { CONTENT_SECURITY_POLICY } from '@/next.config';
+import nextConfig, { CONTENT_SECURITY_POLICY, FINNHUB_LOGO_HOST } from '@/next.config';
 
 describe('security headers (R35, B109)', () => {
     it('every path gets the five headers', async () => {
@@ -17,10 +17,11 @@ describe('security headers (R35, B109)', () => {
         expect(keys['Content-Security-Policy']).toBe(CONTENT_SECURITY_POLICY);
     });
 
-    it("the CSP keeps everything on this origin", () => {
+    it("the CSP keeps everything on this origin except Finnhub's company logos", () => {
         expect(CONTENT_SECURITY_POLICY).toContain("default-src 'self'");
         expect(CONTENT_SECURITY_POLICY).toContain("connect-src 'self'");
-        expect(CONTENT_SECURITY_POLICY).toContain("img-src 'self' data:");
-        expect(CONTENT_SECURITY_POLICY).not.toMatch(/https?:/);
+        expect(CONTENT_SECURITY_POLICY).toContain(`img-src 'self' data: ${FINNHUB_LOGO_HOST}`);
+        // the logo host is the only remote origin, and only for images
+        expect(CONTENT_SECURITY_POLICY.replace(FINNHUB_LOGO_HOST, '')).not.toMatch(/https?:/);
     });
 });

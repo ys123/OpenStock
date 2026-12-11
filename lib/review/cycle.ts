@@ -88,7 +88,9 @@ export function reviewOneCycle(c: CycleBounds, account: LedgerAccount, symbol: s
     const days = cycleTradingDays(c, schedule.closed);
     const inCycle = bars.filter((b) => b.date >= c.d1 && b.date < c.next);
     const byDate = new Map(inCycle.map((b) => [b.date, b]));
-    const planned = c.key >= FIRST_CYCLE ? new Set(buyDates(c.year, c.month, schedule.closed, schedule.funding)) : null;
+    // The plan buys at Schwab; IBKR trades are a separate account and never off-plan buys of this plan (R10, as
+    // lib/behavior-review.ts counts them)
+    const planned = account === 'schwab' && c.key >= FIRST_CYCLE ? new Set(buyDates(c.year, c.month, schedule.closed, schedule.funding)) : null;
 
     let qty = 0;
     let gross = 0;
@@ -287,7 +289,7 @@ export function idleCash(entries: readonly CashEntry[], schedule: PlanSchedule, 
             while (p >= startCycle.d1 && !isTradingDay(p, schedule.closed)) p = addDays(p, -1);
             return cash.get(p) ?? 0;
         };
-        for (let c = startCycle; c.d1 <= today; c = cycleOf(c.next, schedule)) {
+        for (let c = startCycle; c.d1 <= today; ) {
             const end = c.next <= today ? addDays(c.next, -1) : today;
             let dollarDays = 0;
             let days = 0;
@@ -302,6 +304,10 @@ export function idleCash(entries: readonly CashEntry[], schedule: PlanSchedule, 
                 waitAmountCents: waitAmount,
                 opportunityUsd: opportunityCost(cash, tdays, returns, prevClose),
             });
+            // The cycles tile the calendar, so the next one starts later; stop rather than loop if a schedule ever breaks that
+            const following = cycleOf(c.next, schedule);
+            if (following.d1 <= c.d1) break;
+            c = following;
         }
     }
     return rows.sort((a, b) => b.key.localeCompare(a.key) || a.account.localeCompare(b.account));

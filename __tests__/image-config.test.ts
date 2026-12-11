@@ -15,6 +15,9 @@ describe('slim image and memory caps (R33)', () => {
         // B104: the ops script and its one import are in the image
         expect(df).toContain('/app/scripts/check-tiingo.mjs');
         expect(df).toContain('/app/lib/market/tiingo-check.mjs');
+        // R41: the total return check and its module
+        expect(df).toContain('/app/scripts/check-total-return.mjs');
+        expect(df).toContain('/app/lib/market/total-return-check.mjs');
     });
 
     it('compose caps both containers and the WiredTiger cache, overridable from .env; the port line is unchanged', () => {

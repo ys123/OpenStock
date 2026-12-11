@@ -59,14 +59,14 @@ const ImportSchema = new Schema<ILedgerImport>({
 
 // What the broker shows on a date: shares per symbol and cash. The ledger is reconciled against the latest one.
 export interface ILedgerStatement {
-    userId: string; account: LedgerAccount; source?: 'manual' | 'ibkr_flex'; asOf: string; positions: { symbol: string; qty: number }[]; cashCents: number; createdAt: Date;
+    userId: string; account: LedgerAccount; source?: 'manual' | 'ibkr_flex'; asOf: string; positions: { symbol: string; qty: number; markPrice?: number }[]; cashCents: number; createdAt: Date;
 }
 const StatementSchema = new Schema<ILedgerStatement>({
     userId: { type: String, required: true, index: true },
     account: { type: String, enum: [...LEDGER_ACCOUNTS], required: true },
     source: { type: String, enum: ['manual', 'ibkr_flex'], default: 'manual' },
     asOf: { type: String, required: true },
-    positions: { type: [{ symbol: String, qty: Number, _id: false }], default: [] },
+    positions: { type: [{ symbol: String, qty: Number, markPrice: Number, _id: false }], default: [] },
     cashCents: { type: Number, required: true, validate: Number.isInteger },
 }, { timestamps: { createdAt: true, updatedAt: false }, collection: 'ledger_statements' });
 

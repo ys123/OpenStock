@@ -257,7 +257,18 @@
     },
     "ibkrPullTitle": "Automatic pull",
     "ibkrPullSub": "Flex Web Service, every day at 09:00 Singapore time",
-    "ibkrNotConnected": "Not connected: add the Flex token and Query ID in Profile → Broker connection"
+    "ibkrNotConnected": "Not connected: add the Flex token and Query ID in Profile → Broker connection",
+    "reconcileTitleIbkr": "Check against IBKR",
+    "notReconciledThisMonth": "Not reconciled this month: nothing imported and no statement entered this month.",
+    "reconcileAsOf": "The ledger is taken as of the statement's date (entries effective on or before it).",
+    "markGapTitle": "Statement price more than 0.1% from the stored close:",
+    "markGapRow": "{symbol}: statement ${mark}, close ${close}, {diff}% apart",
+    "historyTitle": "Last {count} reconciliations",
+    "historyDate": "Statement date",
+    "historyShares": "Shares",
+    "historyCash": "Cash difference",
+    "historySharesOk": "Match",
+    "historySharesBad": "Differ"
   },
   "Calculator": {
     "metaTitle": "This week's order",
@@ -437,7 +448,9 @@
       "update": "Changed Query ID / expiry",
       "delete": "Removed",
       "test": "Tested"
-    }
+    },
+    "lastReconciled": "Last reconciled: {date}",
+    "neverReconciled": "No reconciliation yet"
   },
   "ProfileForm": {
     "nameLabel": "Name",

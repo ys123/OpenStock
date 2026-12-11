@@ -1,5 +1,5 @@
 # Multi-stage build for the router (NanoPi R5S, arm64): the final image holds only the Next.js standalone server,
-# its static files and the two ops scripts, runs as the unprivileged `node` user, and has no dev dependencies.
+# its static files and the ops scripts, runs as the unprivileged `node` user, and has no dev dependencies.
 
 # --- deps: exactly what package-lock.json pins -----------------------------------------------------------------
 FROM node:22-alpine AS deps
@@ -36,6 +36,8 @@ COPY --from=build --chown=node:node /app/public ./public
 # only node: built-ins, lib/market/tiingo-check.mjs and packages the standalone server already traced (mongodb).
 COPY --from=build --chown=node:node /app/scripts/check-tiingo.mjs ./scripts/
 COPY --from=build --chown=node:node /app/lib/market/tiingo-check.mjs ./lib/market/tiingo-check.mjs
+COPY --from=build --chown=node:node /app/scripts/check-total-return.mjs ./scripts/
+COPY --from=build --chown=node:node /app/lib/market/total-return-check.mjs ./lib/market/total-return-check.mjs
 USER node
 EXPOSE 3000
 # /api/health answers 200 without touching the database, so a slow MongoDB start doesn't mark the app unhealthy

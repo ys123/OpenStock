@@ -29,20 +29,52 @@ type Translate = Awaited<ReturnType<typeof getTranslations<'LedgerPage'>>>;
 
 function ReconcileTable({ view, t, auto }: { view: LedgerView; t: Translate; auto: boolean }) {
     const r = view.reconcile;
-    if (!r) return <p className="p-4 text-[13px] text-faint">{auto ? t('reconcileHelpIbkr') : t('reconcileHelp')}</p>;
     return (
-        <div className="p-4 text-[13px] tabular-nums">
-            <p className={`mb-2 font-semibold ${r.ok ? 'text-up' : 'text-down'}`}>{r.ok ? t('reconcileOk') : t('reconcileBad')}</p>
-            <table className="w-full">
-                <thead className="text-faint"><tr><th className="text-start font-medium">{t('symbol')}</th><th className="text-end font-medium">{t('ledger')}</th><th className="text-end font-medium">{auto ? 'IBKR' : t('statement')}</th><th className="text-end font-medium">{t('diff')}</th></tr></thead>
-                <tbody>
-                    {r.positions.map((p) => (
-                        <tr key={p.symbol} className={p.diff ? 'text-down' : ''}><td>{p.symbol}</td><td className="text-end">{p.ledger}</td><td className="text-end">{p.statement}</td><td className="text-end">{p.diff}</td></tr>
-                    ))}
-                    <tr className={Math.abs(r.cash.diff) > 1 ? 'text-down' : ''}><td>{t('cash')}</td><td className="text-end">{formatCents(r.cash.ledger)}</td><td className="text-end">{formatCents(r.cash.statement)}</td><td className="text-end">{formatCents(r.cash.diff)}</td></tr>
-                </tbody>
-            </table>
-        </div>
+        <>
+            {!view.reconciledThisMonth && <p className="px-4 pt-3 text-[13px] font-semibold text-down" data-not-reconciled>{t('notReconciledThisMonth')}</p>}
+            {!r ? <p className="p-4 text-[13px] text-faint">{auto ? t('reconcileHelpIbkr') : t('reconcileHelp')}</p> : (
+                <div className="p-4 text-[13px] tabular-nums">
+                    <p className={`mb-2 font-semibold ${r.ok ? 'text-up' : 'text-down'}`}>{r.ok ? t('reconcileOk') : t('reconcileBad')}</p>
+                    <table className="w-full">
+                        <thead className="text-faint"><tr><th className="text-start font-medium">{t('symbol')}</th><th className="text-end font-medium">{t('ledger')}</th><th className="text-end font-medium">{auto ? 'IBKR' : t('statement')}</th><th className="text-end font-medium">{t('diff')}</th></tr></thead>
+                        <tbody>
+                            {r.positions.map((p) => (
+                                <tr key={p.symbol} className={p.diff ? 'text-down' : ''}><td>{p.symbol}</td><td className="text-end">{p.ledger}</td><td className="text-end">{p.statement}</td><td className="text-end">{p.diff}</td></tr>
+                            ))}
+                            <tr className={Math.abs(r.cash.diff) > 1 ? 'text-down' : ''}><td>{t('cash')}</td><td className="text-end">{formatCents(r.cash.ledger)}</td><td className="text-end">{formatCents(r.cash.statement)}</td><td className="text-end">{formatCents(r.cash.diff)}</td></tr>
+                        </tbody>
+                    </table>
+                    <p className="mt-1 text-[12px] text-faint">{t('reconcileAsOf')}</p>
+                </div>
+            )}
+            {view.markGaps.length > 0 && (
+                <div className="px-4 pb-3 text-[13px] tabular-nums" data-mark-gaps>
+                    <p className="font-semibold text-down">{t('markGapTitle')}</p>
+                    <ul className="text-down">
+                        {view.markGaps.map((g) => (
+                            <li key={g.symbol} data-mark-gap={g.symbol}>{t('markGapRow', { symbol: g.symbol, mark: g.mark.toFixed(4), close: g.close.toFixed(4), diff: `${g.diffPct > 0 ? '+' : ''}${g.diffPct.toFixed(2)}` })}</li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+            {view.history.length > 0 && (
+                <div className="px-4 pb-4 text-[13px] tabular-nums">
+                    <p className="mb-1 font-semibold">{t('historyTitle', { count: view.history.length })}</p>
+                    <table className="w-full" data-reconcile-history>
+                        <thead className="text-[12px] text-faint"><tr><th className="text-start font-medium">{t('historyDate')}</th><th className="text-start font-medium">{t('historyShares')}</th><th className="text-end font-medium">{t('historyCash')}</th></tr></thead>
+                        <tbody>
+                            {view.history.map((h) => (
+                                <tr key={`${h.asOf}-${h.recordedAt}`} className="border-t border-line" data-history-row={h.asOf}>
+                                    <td className="py-1">{h.asOf}</td>
+                                    <td className={`py-1 ${h.sharesOk ? '' : 'text-down'}`}>{h.sharesOk ? t('historySharesOk') : t('historySharesBad')}</td>
+                                    <td className={`py-1 text-end ${Math.abs(h.cashDiffCents) > 1 ? 'text-down' : ''}`}>{`${h.cashDiffCents > 0 ? '+' : ''}${formatCents(h.cashDiffCents)}`}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </>
     );
 }
 
@@ -89,7 +121,7 @@ export default async function LedgerPage() {
             <Panel title={t('holdingsTitle')} sub={t('holdingsSub')}>
                 <ValueTable value={value} prices={p} nextEx={nextExOf(v)} />
             </Panel>
-            <Panel title={t('reconcileTitle')} sub={v.statement ? t('reconcileSub', { date: v.statement.asOf }) : t('reconcileNone')}>
+            <Panel id={`reconcile-${v.account}`} title={auto ? t('reconcileTitleIbkr') : t('reconcileTitle')} sub={v.statement ? t('reconcileSub', { date: v.statement.asOf }) : t('reconcileNone')}>
                 <ReconcileTable view={v} t={t} auto={auto} />
             </Panel>
             <Panel title={t('audit.title')} sub={t('audit.sub')}>

@@ -11,7 +11,7 @@
 import { isCashFlowType, type CashFlowRow, type CashFlowType, type FillRow } from '@/lib/ledger/types';
 
 export type FlexRow = FillRow | CashFlowRow;
-export type FlexStatementSnapshot = { asOf: string; positions: Record<string, number>; cashCents: number | null };
+export type FlexStatementSnapshot = { asOf: string; positions: Record<string, number>; cashCents: number | null; marks: Record<string, number> };
 export type IbkrRules = Record<string, CashFlowType>; // keyed "ibkr:<type>"
 
 export type FlexParse =
@@ -166,16 +166,19 @@ export function parseFlexXml(xml: string, rules: IbkrRules = {}): FlexParse {
     const last = statements.at(-1);
     const asOf = flexDate(last?.toDate) || rows.map((r) => r.effectiveDate).sort().at(-1) || '';
     const positions: Record<string, number> = {};
+    const marks: Record<string, number> = {}; // R41: the statement's period-end price, checked against the stored close
     const openPositions = elements(xml, 'OpenPosition').filter((p) => detailOk(p, ['SUMMARY']));
     for (const p of openPositions) {
         const q = num(p.position);
         const s = String(p.symbol ?? '').trim().toUpperCase();
         if (s && Number.isFinite(q) && q !== 0) positions[s] = (positions[s] ?? 0) + q;
+        const m = num(p.markPrice);
+        if (s && Number.isFinite(m) && m > 0) marks[s] = m;
     }
     const usd = elements(xml, 'CashReportCurrency').find((c) => c.currency === 'USD');
     const ending = usd ? num(usd.endingCash) : NaN;
     const hasSnapshot = /<OpenPositions[\s>/]/.test(xml) || Number.isFinite(ending);
-    const statement = asOf && hasSnapshot ? { asOf, positions, cashCents: Number.isFinite(ending) ? cents(ending) : null } : null;
+    const statement = asOf && hasSnapshot ? { asOf, positions, cashCents: Number.isFinite(ending) ? cents(ending) : null, marks } : null;
 
     return { ok: true, rows, statement, warnings, accountIds };
 }

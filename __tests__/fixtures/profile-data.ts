@@ -2,7 +2,7 @@ import { DEFAULT_POLICY } from '@/lib/policy';
 import type { ProfileData } from '@/components/profile/ProfileColumns';
 import type { SymbolDataStatus } from '@/lib/market/data-status';
 
-// A full Profile as the user had it on 2026-12-06 (R16): IBKR connected, 19 tracked symbols with 6 not stored yet,
+// A full Profile as the user had it on 2026-12-06 (R16): IBKR connected, 19 stored symbols with 6 without bars yet,
 // one saved policy version, email + password sign-in.
 const EMPTY = ['IEF', 'QQQ', 'SCHD', 'TLT', 'VGT', 'VOO'];
 const OK = ['AAPL', 'AMZN', 'GOOGL', 'JEPI', 'JEPQ', 'META', 'MSFT', 'NVDA', 'QQQI', 'SPY', 'TSLA', 'VTI', 'XLK'];
@@ -11,7 +11,7 @@ export const symbols: SymbolDataStatus[] = [...OK, ...EMPTY].sort().map((symbol)
     ? symbol === 'SCHD'
         ? { symbol, state: 'empty', requested: true, failure: { reason: 'rateLimited', at: '2026-12-05T22:00:00Z' } }
         : { symbol, state: 'empty', requested: false }
-    : { symbol, state: 'ok', bars: 85, lastDate: '2026-12-04', lastClose: 52.31, fetchedAt: '2026-12-05T01:00:00Z' });
+    : { symbol, state: 'ok', bars: 85, lastDate: '2026-12-04', lastClose: 52.31, fetchedAt: '2026-12-05T01:00:00Z', origin: symbol === 'QQQI' ? 'basket' : 'watchlist', storedSince: '2026-12-05' });
 
 const at = '2026-12-05T01:00:00.000Z';
 export const profileData: ProfileData = {
@@ -35,6 +35,7 @@ export const profileData: ProfileData = {
     },
     marketData: {
         checkedAt: at, expected: '2026-12-04', symbols,
+        storage: { plan: 'starter', cap: 30, stored: 19, updatedToday: 13, full: false },
         health: {
             tiingo: { lastSuccessAt: at, lastFailureAt: null, lastError: null },
             finnhub: { lastSuccessAt: at, lastFailureAt: null, lastError: null },

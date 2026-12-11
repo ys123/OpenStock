@@ -20,7 +20,7 @@ const h = vi.hoisted(() => ({
 const sorted = (rows: Row[], dir: 1 | -1) => [...rows].sort((a, b) => (a.date < b.date ? -dir : dir));
 vi.mock('@/database/mongoose', () => ({ connectToDatabase: async () => ({}) }));
 vi.mock('@/database/models/ledger.model', () => ({ fillModel: () => ({ distinct: async () => h.held }) }));
-vi.mock('@/database/models/watchlist.model', () => ({ watchlistModel: () => ({ distinct: async () => h.watched }) }));
+vi.mock('@/database/models/watchlist.model', () => ({ watchlistModel: () => ({ find: () => ({ lean: async () => h.watched.map((symbol, i) => ({ symbol, addedAt: new Date(i) })) }) }) }));
 vi.mock('@/lib/policy-store', () => ({ readPolicySymbols: async () => h.basket }));
 vi.mock('@/database/models/market-daily-bar.model', () => ({
     marketDailyBarModel: () => ({
@@ -39,14 +39,18 @@ vi.mock('@/database/models/market-daily-bar.model', () => ({
 }));
 vi.mock('@/database/models/market-bar-status.model', () => ({
     marketBarStatusModel: () => ({
-        updateOne: async (f: { symbol: string }, u: { $set: Record<string, unknown> }) => { h.status.set(f.symbol, { ...h.status.get(f.symbol), ...u.$set }); },
+        updateOne: async (f: { symbol: string; storedSince?: null }, u: { $set: Record<string, unknown> }) => {
+            if (f.storedSince === null && h.status.get(f.symbol)?.storedSince) return;
+            h.status.set(f.symbol, { ...h.status.get(f.symbol), ...u.$set });
+        },
+        find: () => ({ lean: async () => [] }),
     }),
 }));
 vi.mock('@/database/models/provider-event.model', () => ({ providerEventModel: () => ({ create: async (r: Record<string, unknown>) => { h.events.push(r); } }) }));
 vi.mock('@/lib/secrets/api-keys', () => ({ getBackgroundTiingoKey: async () => h.key, getBackgroundTiingoCredentials: async () => ({ key: h.key, plan: h.plan ?? 'starter' }) }));
 vi.mock('@/lib/market/tiingo', () => ({ fetchTiingoHistory: h.fetchHistory, getUnstoredDailyBars: vi.fn() }));
 
-import { resetDailyBarsState, syncTrackedBars, SYNC_MAX_REQUESTS } from '@/lib/market/daily-bars';
+import { resetDailyBarsState, syncStoredBars, SYNC_MAX_REQUESTS } from '@/lib/market/daily-bars';
 import { POST } from '@/app/api/market/sync-bars/route';
 
 const NOW = new Date('2026-12-07T23:00:00Z'); // Monday 18:00 New York: Monday's session is complete
@@ -69,11 +73,11 @@ describe('daily-bar fill (R18)', () => {
         h.watched = ['VOO'];
         h.rows = [bar('2026-12-07')].map((b) => ({ ...b, symbol: 'QQQI' }));
         h.fetchHistory.mockImplementation(async () => ok());
-        const r = await syncTrackedBars(NOW);
+        const r = await syncStoredBars(NOW);
         expect(h.fetchHistory).toHaveBeenCalledTimes(1); // QQQI is current
         expect(h.fetchHistory.mock.calls[0]).toEqual(['VOO', expect.any(String), true]); // the fill's key path (no session)
         expect(h.rows.filter((x) => x.symbol === 'VOO')).toHaveLength(2);
-        expect(r).toMatchObject({ tracked: 2, behind: 1, added: 1, failed: 0, remaining: 0, requests: 1 });
+        expect(r).toMatchObject({ stored: 2, behind: 1, added: 1, failed: 0, remaining: 0, requests: 1 });
         expect(h.events).toEqual([expect.objectContaining({ provider: 'tiingo', job: 'sync-bars', ok: true, added: 1, failed: 0, request: false })]);
 
         vi.stubEnv('CRON_SECRET', 'a-long-cron-secret-value');
@@ -81,21 +85,21 @@ describe('daily-bar fill (R18)', () => {
         expect((await POST(new Request('http://x/api/market/sync-bars', { method: 'POST', headers: { 'x-cron-secret': 'wrong-secret-value-123' } }))).status).toBe(401);
     });
 
-    it('tracks up to 500 symbols and fills them in one run when the background key is on Power', async () => {
+    it('stores watchlist symbols past 30 and fills them in one run when the background key is on Power', async () => {
         h.plan = 'power';
         h.watched = symbolsN(60);
         h.fetchHistory.mockImplementation(async () => ok());
-        const r = await syncTrackedBars(NOW);
-        expect(r).toMatchObject({ tracked: 60, behind: 60, added: 60, remaining: 0, requests: 60 });
+        const r = await syncStoredBars(NOW);
+        expect(r).toMatchObject({ stored: 60, behind: 60, added: 60, remaining: 0, requests: 60 });
     });
 
     it('makes at most 20 requests a run and continues next run; stops when Tiingo\'s budget is spent (B47)', async () => {
         h.watched = symbolsN(25);
         h.fetchHistory.mockImplementation(async () => ok());
-        const first = await syncTrackedBars(NOW);
+        const first = await syncStoredBars(NOW);
         expect(h.fetchHistory).toHaveBeenCalledTimes(SYNC_MAX_REQUESTS);
         expect(first).toMatchObject({ behind: 25, added: 20, remaining: 5, requests: 20 });
-        const second = await syncTrackedBars(NOW);
+        const second = await syncStoredBars(NOW);
         expect(h.fetchHistory).toHaveBeenCalledTimes(25);
         expect(second).toMatchObject({ behind: 5, added: 5, remaining: 0 });
 
@@ -105,11 +109,11 @@ describe('daily-bar fill (R18)', () => {
         h.watched = symbolsN(6);
         let calls = 0;
         h.fetchHistory.mockImplementation(async () => (++calls > 3 ? { ok: false, error: 'budget' } : ok()));
-        const spent = await syncTrackedBars(NOW);
+        const spent = await syncStoredBars(NOW);
         expect(spent).toMatchObject({ added: 3, failed: 0, remaining: 3 });
         expect(calls).toBe(4);
         h.fetchHistory.mockImplementation(async () => ok());
-        const next = await syncTrackedBars(NOW);
+        const next = await syncStoredBars(NOW);
         expect(next).toMatchObject({ behind: 3, added: 3, remaining: 0 });
         expect(h.status.size).toBe(6);
         for (const s of h.status.values()) expect(s.lastError).toBeNull();
@@ -118,7 +122,7 @@ describe('daily-bar fill (R18)', () => {
     it('remembers why a symbol failed (B48)', async () => {
         h.watched = ['VOO', 'TLT', 'XYZQ'];
         h.fetchHistory.mockImplementation(async (s: string) => (s === 'XYZQ' ? { ok: false, error: 'quota' } : s === 'TLT' ? { ok: false, error: 'other' } : { ok: false, error: 'no-data' }));
-        const r = await syncTrackedBars(NOW);
+        const r = await syncStoredBars(NOW);
         expect(r).toMatchObject({ failed: 3, added: 0 });
         expect(h.status.get('XYZQ')).toMatchObject({ lastError: 'rateLimited', lastErrorAt: NOW });
         expect(h.status.get('TLT')).toMatchObject({ lastError: 'network' });
@@ -132,7 +136,7 @@ describe('daily-bar fill (R18)', () => {
             h.rows = []; h.status.clear(); h.fetchHistory.mockReset();
             h.watched = symbolsN(6);
             h.fetchHistory.mockImplementation(async () => ({ ok: false, error }));
-            const r = await syncTrackedBars(NOW);
+            const r = await syncStoredBars(NOW);
             expect(h.fetchHistory).toHaveBeenCalledTimes(1);
             expect(r).toMatchObject({ failed: 1, remaining: 5, requests: 1, stoppedBy: error === 'quota' ? 'rateLimited' : 'invalidKey' });
             expect(Object.values(r.failures)).toEqual([error === 'quota' ? 'rateLimited' : 'invalidKey']);
@@ -142,7 +146,7 @@ describe('daily-bar fill (R18)', () => {
     it('without any Tiingo key it sends nothing and says so (router run without a session)', async () => {
         h.watched = symbolsN(3);
         h.key = '';
-        const r = await syncTrackedBars(NOW);
+        const r = await syncStoredBars(NOW);
         expect(h.fetchHistory).not.toHaveBeenCalled();
         expect(r).toMatchObject({ requests: 0, remaining: 3, failed: 0, stoppedBy: 'invalidKey' });
     });
@@ -150,13 +154,13 @@ describe('daily-bar fill (R18)', () => {
     it('a budget refusal takes nothing from the run\'s 20 requests; concurrent runs share one (review)', async () => {
         h.watched = symbolsN(3);
         h.fetchHistory.mockImplementation(async () => ({ ok: false, error: 'budget' }));
-        const r = await syncTrackedBars(NOW);
+        const r = await syncStoredBars(NOW);
         expect(r).toMatchObject({ requests: 0, remaining: 3, stoppedBy: 'budget', failures: {} });
 
         resetDailyBarsState();
         h.fetchHistory.mockReset();
         h.fetchHistory.mockImplementation(async () => ok());
-        const [a, b] = await Promise.all([syncTrackedBars(NOW), syncTrackedBars(NOW)]);
+        const [a, b] = await Promise.all([syncStoredBars(NOW), syncStoredBars(NOW)]);
         expect(a).toBe(b);
         expect(h.fetchHistory).toHaveBeenCalledTimes(3);
     });
@@ -173,5 +177,25 @@ describe('daily-bar fill (R18)', () => {
         expect(html).toContain('上次失败：429 请求过多，');
         expect(html).toContain('等待下次补齐');
         expect(html).not.toContain('还没有存储日线'); // only for a symbol asked about with no failure noted
+        // R54: the rule in force, the counts, and the stored list with origin and since when
+        expect(html).toContain('Starter：持仓和篮子必存，自选的才存（合计最多 30 个），每个交易日收盘后更新');
+        expect(html).toContain('已存 19 个代码，今天已更新 13 个');
+        expect(html.replace(/<!-- -->/g, '')).toContain('篮子 · 2026-12-05 起存');
+        const paused = renderToString(
+            <NextIntlClientProvider locale="zh" messages={messages} timeZone="Asia/Singapore">
+                <DataSourcesCard status={{
+                    ...profileData.marketData,
+                    storage: { plan: 'power', cap: 2000, stored: 2000, updatedToday: 1990, full: true },
+                    symbols: [
+                        { symbol: 'NVDA', state: 'stale', bars: 2500, lastDate: '2026-11-02', lastClose: 1, fetchedAt: '2026-11-03T00:00:00Z', origin: 'viewed', paused: true },
+                        { symbol: 'VOO', state: 'memory' },
+                    ],
+                }} />
+            </NextIntlClientProvider>,
+        );
+        expect(paused).toContain('Power：查过的代码都存');
+        expect(paused).toContain('已达上限（2,000 个）');
+        expect(paused).toContain('停更');
+        expect(paused).toContain('这个只临时显示、不入库');
     });
 });

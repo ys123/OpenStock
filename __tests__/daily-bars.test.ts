@@ -16,7 +16,9 @@ const query = (rows: Row[]) => ({
 });
 vi.mock('@/database/mongoose', () => ({ connectToDatabase: async () => ({}) }));
 vi.mock('@/database/models/ledger.model', () => ({ fillModel: () => ({ distinct: async () => h.held }) }));
-vi.mock('@/database/models/watchlist.model', () => ({ watchlistModel: () => ({ distinct: async () => h.watched }) }));
+vi.mock('@/database/models/watchlist.model', () => ({ watchlistModel: () => ({ find: () => ({ lean: async () => h.watched.map((symbol, i) => ({ symbol, addedAt: new Date(i) })) }) }) }));
+vi.mock('@/database/models/market-bar-status.model', () => ({ marketBarStatusModel: () => ({ find: () => ({ lean: async () => [] }), updateOne: async () => undefined }) }));
+vi.mock('@/lib/policy-store', () => ({ readPolicySymbols: async () => ['QQQI'] }));
 vi.mock('@/database/models/market-daily-bar.model', () => ({
     marketDailyBarModel: () => ({
         findOne: (f: { symbol: string }) => ({
@@ -36,7 +38,7 @@ vi.mock('@/database/models/market-daily-bar.model', () => ({
 }));
 vi.mock('@/lib/market/tiingo', () => ({ fetchTiingoHistory: h.fetchHistory, getUnstoredDailyBars: h.unstored }));
 
-import { getDailyBarsResult, pickTracked, resetDailyBarsState } from '@/lib/market/daily-bars';
+import { getDailyBarsResult, pickStored, resetDailyBarsState } from '@/lib/market/daily-bars';
 
 const bar = (date: string, close: number, splitFactor = 1) => ({
     date, open: close, high: close, low: close, close, adjClose: close, divCash: 0, splitFactor, source: 'tiingo' as const, fetchedAt: '2026-12-04T22:00:00.000Z',
@@ -65,13 +67,16 @@ describe('freshness', () => {
     });
 });
 
-describe('tracked symbols', () => {
-    it('takes held, then the basket, then watchlists, without repeats, at most 30', () => {
-        expect(pickTracked(['qqqi', 'AAPL'], ['QQQI', 'JEPQ'], ['MSFT', 'BINANCE:BTCUSDT'])).toEqual(['QQQI', 'AAPL', 'JEPQ', 'MSFT']);
+describe('stored symbols (R54)', () => {
+    it('Starter: held and basket, then watchlist first come first served, without repeats, at most 30', () => {
+        const pick = pickStored('starter', { held: ['qqqi', 'AAPL'], basket: ['QQQI', 'JEPQ'], watched: ['MSFT', 'BINANCE:BTCUSDT'], storedBefore: ['NVDA'] });
+        expect([...pick.stored.keys()]).toEqual(['QQQI', 'AAPL', 'JEPQ', 'MSFT']);
+        expect(pick.stored.get('JEPQ')).toBe('basket');
         const many = Array.from({ length: 40 }, (_, i) => `W${i}`);
-        const picked = pickTracked(['QQQI'], ['JEPQ'], many);
-        expect(picked).toHaveLength(30);
-        expect(picked.slice(0, 2)).toEqual(['QQQI', 'JEPQ']);
+        const picked = pickStored('starter', { held: ['QQQI'], basket: ['JEPQ'], watched: many, storedBefore: [] });
+        expect(picked.stored.size).toBe(30);
+        expect([...picked.stored.keys()].slice(0, 2)).toEqual(['QQQI', 'JEPQ']);
+        expect(picked.overflow).toEqual(many.slice(28));
     });
 });
 

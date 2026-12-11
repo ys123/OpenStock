@@ -32,7 +32,7 @@ export const HOURLY_BUDGET = tiingoLimits('starter').hourly;
 export const DAILY_BUDGET = tiingoLimits('starter').daily;
 const MAX_CACHE_ENTRIES = 500;
 
-// Bars for a symbol outside the tracked set (not held, not in the basket or a watchlist) aren't stored; they are
+// Bars for a symbol outside the stored set (R54: on Starter, not held, in the basket or stored from a watchlist) aren't stored; they are
 // kept in memory for six hours instead.
 const EOD_TTL_MS = 6 * 3600_000;
 const IEX_TTL_MS = 10 * 60_000;

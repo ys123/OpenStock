@@ -401,7 +401,7 @@
     "schwabHow": "从 History 导入 CSV（Schwab 没有可用的 API）",
     "schwabTraits": "仅 ETF · 可碎股",
     "neverImported": "还没有导入",
-    "marketDataHow": "持仓、篮子和自选里的代码（最多 30 个）· 最近完整交易日 {date}",
+    "marketDataHow": "最近完整交易日 {date}",
     "lastBar": "{date} · 收盘 {close} · {bars} 根日线",
     "noHistory": "还没有存储日线",
     "okCount": "{ok}/{total} 正常",
@@ -423,8 +423,6 @@
     "ibkrHow": "Flex Web Service：每天新加坡时间 09:00 自动拉取；不保存用户名和密码",
     "ibkrOk": "上次拉取成功",
     "ibkrFailed": "上次拉取失败",
-    "barsSummary": "日线 {ok}/{total} 正常",
-    "barsAll": "查看全部 {total} 个代码",
     "waitingFill": "等待下次补齐",
     "barFailure": "上次失败：{reason}，{time}",
     "barReasons": {
@@ -450,7 +448,22 @@
       "test": "测试"
     },
     "lastReconciled": "最近一次对账：{date}",
-    "neverReconciled": "还没有对账记录"
+    "neverReconciled": "还没有对账记录",
+    "storageRule_power": "Power：查过的代码都存，每个交易日收盘后更新",
+    "storageRule_starter": "Starter：持仓和篮子必存，自选的才存（合计最多 {cap} 个），每个交易日收盘后更新",
+    "storageCounts": "已存 {stored, number} 个代码，今天已更新 {updated, number} 个",
+    "storageFull": "已达上限（{cap, number} 个）：新代码照常显示，不入库",
+    "storageList": "已存代码（{total} 个）",
+    "storageOrigin": {
+      "held": "持仓",
+      "basket": "篮子",
+      "watchlist": "自选",
+      "viewed": "查过"
+    },
+    "storedSince": "{date} 起存",
+    "pausedTag": "停更",
+    "memoryOnly_starter": "Starter 最多存 {cap} 个代码，这个只临时显示、不入库",
+    "memoryOnly_power": "已达上限（{cap, number} 个），这个只临时显示、不入库"
   },
   "ProfileForm": {
     "nameLabel": "姓名",
@@ -520,7 +533,7 @@
     "planLabel": "套餐",
     "plan_starter": "Starter（免费）",
     "plan_power": "Power",
-    "planLimits": "本系统上限：每小时 {hourly, number} 次 · 每天 {daily, number} 次 · 跟踪 {tracked} 个代码",
+    "planLimits": "本系统上限：每小时 {hourly, number} 次 · 每天 {daily, number} 次 · 最多存 {stored, number} 个代码",
     "planFromEnv": "服务器 key 的套餐由 .env 的 TIINGO_PLAN 决定",
     "planNoKey": "保存 key 后可选择",
     "planSaved": "已切换到 {plan}",

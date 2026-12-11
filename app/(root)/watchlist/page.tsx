@@ -17,6 +17,7 @@ import { LocalizedDataFreshness } from '@/components/DataFreshness';
 import { SearchButton } from '@/components/SearchCommand';
 import FocusNotice from '@/components/FocusNotice';
 import { getFocusMode } from '@/lib/actions/behavior.actions';
+import { getStoreState } from '@/lib/market/daily-bars';
 
 const RowsSkeleton = ({ rows = 4 }: { rows?: number }) => (
     <div className="row-list" aria-busy="true">
@@ -31,8 +32,13 @@ const RowsSkeleton = ({ rows = 4 }: { rows?: number }) => (
 );
 
 async function Symbols({ symbols, lists, notes }: { symbols: string[]; lists: { id: string; name: string }[]; notes: Record<string, string> }) {
-    const [rows, dividends] = await Promise.all([getWatchlistData(symbols), getDividendSnapshots(symbols)]);
-    return <WatchlistTable initialRows={rows} lists={lists} dividends={dividends} notes={notes} />;
+    const [rows, dividends, storage, tb] = await Promise.all([
+        getWatchlistData(symbols), getDividendSnapshots(symbols), getStoreState().catch(() => null), getTranslations('BrokerConnectionCard'),
+    ]);
+    // R54: watchlist symbols past the plan's cap are shown but not stored; say so on their row
+    const memoryOnly: Record<string, string> = {};
+    if (storage) for (const s of storage.overflow) if (symbols.includes(s)) memoryOnly[s] = tb(`memoryOnly_${storage.plan}`, { cap: storage.cap });
+    return <WatchlistTable initialRows={rows} lists={lists} dividends={dividends} notes={notes} memoryOnly={memoryOnly} />;
 }
 
 // DB reads render first; everything from Finnhub streams in behind skeletons.

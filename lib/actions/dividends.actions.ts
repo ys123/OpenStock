@@ -10,7 +10,7 @@ import { summarizeDividends, type DividendSnapshot, type DividendSummary, type P
 
 const FIVE_YEARS_DAYS = 5 * 366;
 
-// Five years of ex-dates and cash amounts from Tiingo, and the last complete close for the yield. A tracked symbol
+// Five years of ex-dates and cash amounts from Tiingo, and the last complete close for the yield. A stored symbol
 // reads the stored bars (no request); any other US symbol makes one request, cached six hours.
 async function history(symbol: string, allowUnstored: boolean): Promise<{ price: number | null; payouts: Payout[] } | null> {
     if (!hasFinnhubCompanyData(symbol)) return null;
@@ -29,8 +29,8 @@ export async function getDividendSummary(symbol: string): Promise<DividendSummar
     return h ? summarizeDividends({ source: 'tiingo', currency: 'USD', price: h.price, payouts: h.payouts }) : null;
 }
 
-// Watchlist rows: tracked symbols only (stored bars, no requests). A watchlist past the 30-symbol cap shows only
-// live prices for the rest.
+// Watchlist rows: stored symbols only (stored bars, no requests). Watchlist symbols past the plan's cap (R54: Starter
+// 30 with holdings and basket) show only live prices.
 export async function getDividendSnapshots(symbols: string[]): Promise<Record<string, DividendSnapshot>> {
     const entries = await Promise.all(
         [...new Set(symbols.map((s) => s.toUpperCase()))].map(async (symbol) => {

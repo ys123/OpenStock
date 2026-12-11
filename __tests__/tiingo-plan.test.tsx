@@ -11,7 +11,7 @@ vi.mock('@/lib/actions/api-keys.actions', () => ({
 import ApiKeysCard from '@/components/profile/ApiKeysCard';
 import type { ApiKeyStatus } from '@/lib/actions/api-keys.actions';
 import { parseTiingoPlan, tiingoLimits } from '@/lib/tiingo-plan';
-import { pickTracked } from '@/lib/market/daily-bars';
+import { pickStored } from '@/lib/market/daily-bars';
 
 const render = (tiingo: ApiKeyStatus['providers'][number]) => renderToString(
     <NextIntlClientProvider locale="zh" messages={zh}>
@@ -24,17 +24,18 @@ describe('Tiingo plan (Starter / Power)', () => {
         expect(parseTiingoPlan(undefined)).toBe('starter');
         expect(parseTiingoPlan(' POWER ')).toBe('power');
         expect(parseTiingoPlan('pro')).toBe('starter');
-        expect(tiingoLimits('starter')).toMatchObject({ hourly: 40, daily: 200, maxTracked: 30 });
+        expect(tiingoLimits('starter')).toMatchObject({ hourly: 40, daily: 200, maxStored: 30 });
         const power = tiingoLimits('power');
         expect(power.hourly).toBeLessThan(10_000);
         expect(power.daily).toBeLessThan(100_000);
-        expect(power.maxTracked).toBeGreaterThan(30);
+        expect(power.maxStored).toBe(2_000);
     });
 
-    it('caps the tracked set by plan', () => {
+    it('caps the stored set by plan', () => {
         const many = Array.from({ length: 80 }, (_, i) => `W${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + (i % 26))}`);
-        expect(pickTracked([], [], many)).toHaveLength(30);
-        expect(pickTracked([], [], many, tiingoLimits('power').maxTracked)).toHaveLength(80);
+        const none = { held: [], basket: [], storedBefore: [] };
+        expect(pickStored('starter', { ...none, watched: many }).stored.size).toBe(30);
+        expect(pickStored('power', { ...none, watched: many }).stored.size).toBe(80);
     });
 
     it('shows the plan switch for a saved key, and the .env plan read-only for the server key', () => {

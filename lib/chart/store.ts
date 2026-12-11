@@ -90,7 +90,8 @@ const compact = (points: ChartPoint[]): ChartPoint[] =>
 // events and (R47) the symbol's distributions and withholding in the ledger, so the after-tax line uses what was
 // actually kept. Nothing else from the ledger is read here.
 async function readMarketPart(userId: string, symbol: string) {
-    const result = await getDailyBarsResult(symbol);
+    // A person is looking at the symbol (stock page, /market compare): on Power that stores it from now on (R54)
+    const result = await getDailyBarsResult(symbol, undefined, { viewedBy: userId });
     if (!result || !result.bars.length) return null;
     const bars = result.bars.map(toSeries);
     const today = nowInNewYork().date;

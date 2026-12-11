@@ -72,7 +72,7 @@ export async function getReviewProtocol(input: { cycles: CycleReview | null; ann
         regretMean: scores ? scored.reduce((s, b) => s + (b.regretMean ?? 0) * b.regretCount, 0) / scores : null,
         focus: { on: side(summary?.on), off: side(summary?.off) },
         withholding: { actual: gross > 0 ? withheld / gross : null, setting },
-        idle: { waitDays: null },
+        idle: { waitDays: input.cycles?.idleTotals.waitDays ?? null },
     });
     return { reviewDate: REVIEW_DATE, version: versions.at(-1)?.version ?? PROTOCOL_VERSION, questions, versions };
 }

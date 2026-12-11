@@ -14,6 +14,7 @@
 import { cycleEnd, cycleStart, FIRST_CYCLE, isTradingDay, addDays, buyDates, shiftMonth } from '@/lib/nyse-calendar';
 import type { PlanSchedule } from '@/lib/plan-dates';
 import type { LedgerAccount } from '@/lib/ledger/types';
+import type { AnnualEntry } from '@/lib/review/annual';
 
 export type CycleFill = { account: LedgerAccount; symbol: string; date: string; qty: number; amountCents: number; feesCents: number };
 export type CycleBar = { date: string; open: number; close: number; splitFactor?: number };
@@ -154,5 +155,169 @@ export function cycleTotals(rows: readonly CycleRow[]): CycleTotals {
         feesCents: rows.reduce((s, r) => s + r.feesCents, 0),
         meanTimingUsd: done.length ? timingUsd / done.length : null,
         meanSplitVsLumpUsd: done.length ? splitVsLumpUsd / done.length : null,
+    };
+}
+
+// ---- R50: idle cash. How long money waits in the account between arriving and being spent ----
+//
+// Per account, the ledger's cash (Σ of every fill's and cash flow's amount, as on /ledger) at each trading day's close,
+// counted from 0 when negative. Calendar days take the latest trading day's close (a weekend carries Friday's).
+//   dollar-days      = Σ over the cycle's calendar days of that cash
+//   average idle     = dollar-days ÷ calendar days counted
+//   wait             = deposits and distributions are lots, spent first in first out by buys; each spent piece waits
+//                      from its arrival to the buy, in calendar days, weighted by amount. A lot belongs to the cycle it
+//                      arrived in. Other outflows (withdrawals, withholding, fees) use up lots without a wait, same-day
+//                      lots first (a distribution's withholding); other
+//                      inflows (sells, interest) are lots that are never counted.
+//   opportunity cost = Σ over the cycle's trading days of the previous close's cash × the basket's after-tax total
+//                      return that day: an estimate, as if the money had been invested the day it arrived.
+// Whole-share remainders (under one share, kept for the next buy) are idle within the rule and are counted the same.
+
+export type CashEntry = { account: LedgerAccount; date: string; amountCents: number; kind: 'deposit' | 'distribution' | 'buy' | 'other' };
+
+/** The ledger as cash movements: buys, deposits and distributions, and everything else. */
+export function cashEntries(entries: readonly AnnualEntry[]): CashEntry[] {
+    return entries.map((e) => ({
+        account: e.account, date: e.date, amountCents: e.amountCents,
+        kind: e.kind === 'fill' ? ((e.qty ?? 0) > 0 && e.amountCents < 0 ? 'buy' : 'other')
+            : e.type === 'deposit' && e.amountCents > 0 ? 'deposit'
+                : e.type === 'distribution' && e.amountCents > 0 ? 'distribution' : 'other',
+    }));
+}
+
+/** Cash at each calendar day's close, [from, to], with non-trading days carrying the last trading day's close. */
+export function dailyCash(entries: readonly CashEntry[], from: string, to: string, closed: ReadonlySet<string>): Map<string, number> {
+    const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+    const out = new Map<string, number>();
+    let i = 0;
+    let bal = 0;
+    while (i < sorted.length && sorted[i].date < from) bal += sorted[i++].amountCents;
+    // a non-trading first day: the last close before it
+    let shown = bal;
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+        while (i < sorted.length && sorted[i].date <= d) bal += sorted[i++].amountCents;
+        if (isTradingDay(d, closed)) shown = bal;
+        out.set(d, Math.max(0, shown));
+    }
+    return out;
+}
+
+export type WaitPiece = { arrived: string; spent: string; amountCents: number; days: number; kind: 'deposit' | 'distribution' };
+
+/** First in, first out: which deposit or distribution each buy spent, and how long it waited. */
+export function fifoWaits(entries: readonly CashEntry[]): WaitPiece[] {
+    // same day: money in before money out
+    const order = (e: CashEntry) => (e.amountCents > 0 ? 0 : 1);
+    const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date) || order(a) - order(b));
+    const lots: { date: string; left: number; kind: CashEntry['kind'] }[] = [];
+    const out: WaitPiece[] = [];
+    for (const e of sorted) {
+        if (e.amountCents > 0) { lots.push({ date: e.date, left: e.amountCents, kind: e.kind }); continue; }
+        let need = -e.amountCents;
+        // withholding and fees go with what arrived that day (a distribution's withholding), then oldest first
+        if (e.kind !== 'buy') {
+            for (const lot of lots) {
+                if (lot.date !== e.date || need === 0) continue;
+                const take = Math.min(lot.left, need);
+                lot.left -= take;
+                need -= take;
+            }
+            for (let k = lots.length - 1; k >= 0; k--) if (lots[k].left === 0) lots.splice(k, 1);
+        }
+        while (need > 0 && lots.length) {
+            const lot = lots[0];
+            const take = Math.min(lot.left, need);
+            if (e.kind === 'buy' && (lot.kind === 'deposit' || lot.kind === 'distribution')) {
+                out.push({ arrived: lot.date, spent: e.date, amountCents: take, days: daysBetween(lot.date, e.date), kind: lot.kind });
+            }
+            lot.left -= take;
+            need -= take;
+            if (lot.left === 0) lots.shift();
+        }
+    }
+    return out;
+}
+
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
+/** Σ cash at the previous close (cents) × that day's return, in dollars. `returns`: trading day → after-tax daily return. */
+export function opportunityCost(cash: ReadonlyMap<string, number>, tradingDays: readonly string[], returns: ReadonlyMap<string, number>, before: (d: string) => number): number | null {
+    let sum = 0;
+    let any = false;
+    for (const d of tradingDays) {
+        const r = returns.get(d);
+        if (r === undefined) continue;
+        any = true;
+        sum += (before(d) / 100) * r;
+    }
+    return any ? sum : null;
+}
+
+export type IdleRow = {
+    key: string;
+    d1: string;
+    next: string;
+    account: LedgerAccount;
+    status: 'done' | 'running';
+    days: number;                    // calendar days counted
+    dollarDaysCents: number;         // cent-days
+    avgIdleCents: number;
+    waitDays: number | null;         // amount-weighted, over the lots that arrived in this cycle and are spent
+    waitAmountCents: number;
+    opportunityUsd: number | null;
+};
+
+/**
+ * Idle cash per cycle and account, from the account's first ledger entry to `today`, newest first. `returns`: the
+ * basket's after-tax daily return by trading day (missing days add nothing).
+ */
+export function idleCash(entries: readonly CashEntry[], schedule: PlanSchedule, today: string, returns: ReadonlyMap<string, number>): IdleRow[] {
+    const rows: IdleRow[] = [];
+    const accounts = [...new Set(entries.map((e) => e.account))].sort();
+    for (const account of accounts) {
+        const mine = entries.filter((e) => e.account === account);
+        const first = mine.reduce((m, e) => (e.date < m ? e.date : m), today);
+        if (first > today) continue;
+        const startCycle = cycleOf(first, schedule);
+        const cash = dailyCash(mine, startCycle.d1, today, schedule.closed);
+        const pieces = fifoWaits(mine);
+        // the cash at the close before a trading day
+        const prevClose = (d: string) => {
+            let p = addDays(d, -1);
+            while (p >= startCycle.d1 && !isTradingDay(p, schedule.closed)) p = addDays(p, -1);
+            return cash.get(p) ?? 0;
+        };
+        for (let c = startCycle; c.d1 <= today; c = cycleOf(c.next, schedule)) {
+            const end = c.next <= today ? addDays(c.next, -1) : today;
+            let dollarDays = 0;
+            let days = 0;
+            for (let d = c.d1; d <= end; d = addDays(d, 1)) { dollarDays += cash.get(d) ?? 0; days++; }
+            const tdays = cycleTradingDays({ d1: c.d1, next: addDays(end, 1) }, schedule.closed);
+            const mineWaits = pieces.filter((p) => p.arrived >= c.d1 && p.arrived < c.next);
+            const waitAmount = mineWaits.reduce((s, p) => s + p.amountCents, 0);
+            rows.push({
+                key: c.key, d1: c.d1, next: c.next, account, status: today < c.next ? 'running' : 'done',
+                days, dollarDaysCents: dollarDays, avgIdleCents: days ? dollarDays / days : 0,
+                waitDays: waitAmount ? mineWaits.reduce((s, p) => s + p.amountCents * p.days, 0) / waitAmount : null,
+                waitAmountCents: waitAmount,
+                opportunityUsd: opportunityCost(cash, tdays, returns, prevClose),
+            });
+        }
+    }
+    return rows.sort((a, b) => b.key.localeCompare(a.key) || a.account.localeCompare(b.account));
+}
+
+export type IdleTotals = { cycles: number; avgIdleCents: number | null; waitDays: number | null; opportunityUsd: number };
+
+/** Over the finished cycles: dollar-days ÷ days, the amount-weighted wait, and the summed estimate. */
+export function idleTotals(rows: readonly IdleRow[]): IdleTotals {
+    const done = rows.filter((r) => r.status === 'done');
+    const days = done.reduce((s, r) => s + r.days, 0);
+    const waitAmount = done.reduce((s, r) => s + r.waitAmountCents, 0);
+    return {
+        cycles: done.length,
+        avgIdleCents: days ? done.reduce((s, r) => s + r.dollarDaysCents, 0) / days : null,
+        waitDays: waitAmount ? done.reduce((s, r) => s + (r.waitDays ?? 0) * r.waitAmountCents, 0) / waitAmount : null,
+        opportunityUsd: done.reduce((s, r) => s + (r.opportunityUsd ?? 0), 0),
     };
 }

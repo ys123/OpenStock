@@ -963,7 +963,12 @@
     "protocolIdlePending": "No idle-cash numbers yet",
     "protocolHow": "Interval = mean ± t(0.975, n−1) × sd ÷ √n; under n = {min} only \"too few\". MDE (smallest detectable difference, 80% power, two-sided 5%) ≈ {factor} × sd ÷ √n. An interval wider than {precision}% on either side is marked too few: no rule changes on it.",
     "protocolVersion": "Review protocol v{version}, in force from {date}",
-    "protocolChanged": "Changed: {keys}"
+    "protocolChanged": "Changed: {keys}",
+    "cycleIdle": "Average idle cash",
+    "cycleWait": "Average wait (days)",
+    "cycleOpportunity": "Estimated opportunity cost",
+    "cycleNoBuys": "No buy in this cycle",
+    "cycleIdleHow": "Idle cash is per account: the ledger's cash at each close (0 when negative; weekends carry the last trading day), average = dollar-days ÷ days; wait = days from each deposit or distribution to the buy that spent it, first in first out, weighted by amount, in the cycle it arrived; the opportunity cost is an estimate, as if the money had bought the basket ({basket}) after tax the day it arrived. Remainders under one share are idle within the rule and are counted the same."
   },
   "FocusMode": {
     "label": "Focus mode",

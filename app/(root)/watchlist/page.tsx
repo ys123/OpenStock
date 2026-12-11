@@ -78,26 +78,24 @@ export default async function WatchlistPage({ searchParams }: { searchParams: Pr
                 <SearchButton className="btn btn-primary"><Plus /> {t('addSymbol')}</SearchButton>
             </header>
 
-            <Panel
-                title={t('listsTitle')}
-                sub={t('listsSub')}
-                action={active ? <AddToListButton listId={active.id} listName={active.name} /> : undefined}
-                className="mb-3"
-            >
-                <NamedListTabs lists={lists} activeId={active?.id ?? null} starredCount={symbols.length} />
-                {active && (
-                    <Suspense fallback={<RowsSkeleton rows={Math.max(1, Math.min(active.count, 6))} />}>
-                        <NamedListTable listId={active.id} listName={active.name} symbols={active.symbols} />
-                    </Suspense>
-                )}
-            </Panel>
-
+            {/* R52: the list switch is the header of the symbol table (one block), then alerts */}
             <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
                 <div className="flex min-w-0 flex-col gap-3">
-                    <Panel title={t('symbolsTitle')} sub={t('symbolsSub')}>
-                        <Suspense fallback={<RowsSkeleton rows={Math.max(1, Math.min(symbols.length, 6))} />}>
-                            <Symbols symbols={symbols} lists={listOptions} notes={notes} />
-                        </Suspense>
+                    <Panel
+                        title={t('symbolsTitle')}
+                        sub={t('symbolsSub')}
+                        action={active ? <AddToListButton listId={active.id} listName={active.name} /> : undefined}
+                    >
+                        <NamedListTabs lists={lists} activeId={active?.id ?? null} starredCount={symbols.length} />
+                        {active ? (
+                            <Suspense fallback={<RowsSkeleton rows={Math.max(1, Math.min(active.count, 6))} />}>
+                                <NamedListTable listId={active.id} listName={active.name} symbols={active.symbols} />
+                            </Suspense>
+                        ) : (
+                            <Suspense fallback={<RowsSkeleton rows={Math.max(1, Math.min(symbols.length, 6))} />}>
+                                <Symbols symbols={symbols} lists={listOptions} notes={notes} />
+                            </Suspense>
+                        )}
                     </Panel>
                 </div>
 

@@ -18,7 +18,6 @@ import { basketInForce } from '@/lib/market/is-fund';
 import { formatCents } from '@/lib/ledger/money';
 import { getLedgerPrices } from '@/lib/ledger/prices';
 import { sumTotals, valueLedger } from '@/lib/ledger/value';
-import type { LedgerPrices } from '@/lib/ledger/prices';
 import { getDividendSnapshots } from '@/lib/actions/dividends.actions';
 
 export async function generateMetadata() {
@@ -117,26 +116,35 @@ export default async function LedgerPage() {
     const signed = (n: number | null) => (n === null ? '—' : `${n > 0 ? '+' : ''}${formatCents(n)}`);
     const tone = (n: number | null) => (!n ? '' : n > 0 ? 'text-up' : 'text-down');
 
-    const holdings = (v: LedgerView, value: typeof schwabValue, p: LedgerPrices, audit: typeof schwabAudit, stockAudit: typeof schwabAudit | null, auto: boolean) => (
-        <div className="flex min-w-0 flex-col gap-3">
-            <Panel title={t('holdingsTitle')} sub={t('holdingsSub')} info={t('value.closeNote')} guide="ledger">
-                <ValueTable value={value} prices={p} nextEx={nextExOf(v)} />
-            </Panel>
-            <Panel id={`reconcile-${v.account}`} title={auto ? t('reconcileTitleIbkr') : t('reconcileTitle')} sub={v.statement ? t('reconcileSub', { date: v.statement.asOf }) : t('reconcileNone')} info={t('reconcileAsOf')} guide="reconcile">
-                <ReconcileTable view={v} t={t} auto={auto} />
-            </Panel>
-            <Panel title={t('audit.title')} sub={t('audit.sub')} info={t('audit.note')} guide="entry-audit">
-                <EntryAuditCard audit={audit} />
-            </Panel>
-            {stockAudit && (
-                <Panel title={t('audit.stockTitle')} sub={t('audit.stockSub')} info={<><TipText>{t('audit.stockInfo')}</TipText><TipText>{t('audit.note')}</TipText></>} guide="entry-audit">
-                    <EntryAuditCard audit={stockAudit} />
-                </Panel>
-            )}
+    // R52: each account reads top to bottom as "result → data in → check → records": holdings and cash, then how its
+    // data comes in (IBKR pulls itself; Schwab is imported, with its classification rules right after the import and
+    // the numbers Schwab shows), the reconciliation that checks it, the entries, and the two entry audits together.
+    const holdingsPanel = (v: LedgerView, value: typeof schwabValue) => (
+        <Panel title={t('holdingsTitle')} sub={t('holdingsSub')} info={t('value.closeNote')} guide="ledger">
+            <ValueTable value={value} prices={prices} nextEx={nextExOf(v)} />
+        </Panel>
+    );
+    const reconcilePanel = (v: LedgerView, auto: boolean) => (
+        <Panel id={`reconcile-${v.account}`} title={auto ? t('reconcileTitleIbkr') : t('reconcileTitle')} sub={v.statement ? t('reconcileSub', { date: v.statement.asOf }) : t('reconcileNone')} info={t('reconcileAsOf')} guide="reconcile">
+            <ReconcileTable view={v} t={t} auto={auto} />
+        </Panel>
+    );
+    const recordPanels = (v: LedgerView, audit: typeof schwabAudit, stockAudit: typeof schwabAudit | null) => (
+        <>
             <Panel title={t('entriesTitle')} sub={t('entriesSub', { count: v.entries.length })}>
                 <EntryList entries={v.entries} />
             </Panel>
-        </div>
+            <div className="grid items-start gap-3 xl:grid-cols-2">
+                <Panel title={t('audit.title')} sub={t('audit.sub')} info={t('audit.note')} guide="entry-audit">
+                    <EntryAuditCard audit={audit} />
+                </Panel>
+                {stockAudit && (
+                    <Panel title={t('audit.stockTitle')} sub={t('audit.stockSub')} info={<><TipText>{t('audit.stockInfo')}</TipText><TipText>{t('audit.note')}</TipText></>} guide="entry-audit">
+                        <EntryAuditCard audit={stockAudit} />
+                    </Panel>
+                )}
+            </div>
+        </>
     );
 
     return (
@@ -154,20 +162,20 @@ export default async function LedgerPage() {
             </section>
 
             <h2 id="ibkr" className="section-title mt-2 px-1">IBKR</h2>
-            <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
-                {holdings(ibkr, ibkrValue, prices, ibkrAudit, ibkrStockAudit, true)}
-                <div className="flex min-w-0 flex-col gap-3">
-                    <Panel title={t('ibkrPullTitle')} sub={ibkrStatus.connected ? t('ibkrPullSub') : t('ibkrNotConnected')} info={<><TipText>{t('ibkrPullInfo')}</TipText><TipText>{tIbkr('uploadHelp')}</TipText></>} guide="ibkr">
-                        <div className="p-4">
-                            <IbkrSyncControls status={ibkrStatus} upload />
-                        </div>
-                    </Panel>
-                </div>
+            {holdingsPanel(ibkr, ibkrValue)}
+            <div className="grid items-start gap-3 xl:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
+                <Panel title={t('ibkrPullTitle')} sub={ibkrStatus.connected ? t('ibkrPullSub') : t('ibkrNotConnected')} info={<><TipText>{t('ibkrPullInfo')}</TipText><TipText>{tIbkr('uploadHelp')}</TipText></>} guide="ibkr">
+                    <div className="p-4">
+                        <IbkrSyncControls status={ibkrStatus} upload />
+                    </div>
+                </Panel>
+                {reconcilePanel(ibkr, true)}
             </div>
+            {recordPanels(ibkr, ibkrAudit, ibkrStockAudit)}
 
             <h2 id="schwab" className="section-title mt-2 px-1">Charles Schwab</h2>
-            <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
-                {holdings(schwab, schwabValue, prices, schwabAudit, schwabStockAudit, false)}
+            {holdingsPanel(schwab, schwabValue)}
+            <div className="grid items-start gap-3 xl:grid-cols-[minmax(320px,420px)_minmax(0,1fr)]">
                 <div className="flex min-w-0 flex-col gap-3">
                     <Panel
                         title={t('importTitle')}
@@ -176,12 +184,6 @@ export default async function LedgerPage() {
                         guide="schwab-import"
                     >
                         <LedgerImport />
-                    </Panel>
-                    <Panel title={t('statementTitle')} info={t('statementHelp')} guide="reconcile">
-                        <StatementForm symbols={symbolsOf(schwab).length ? symbolsOf(schwab) : await basketInForce()} />
-                    </Panel>
-                    <Panel title={t('manualTitle')} sub={t('manualSub')}>
-                        <ManualEntryForm />
                     </Panel>
                     {schwab.rules.length > 0 && (
                         <Panel title={t('rulesTitle')}>
@@ -192,10 +194,22 @@ export default async function LedgerPage() {
                             </ul>
                         </Panel>
                     )}
-                    <Panel title={t('pendingEventsTitle')} sub={t('pendingEventsSub', { count: pendingEvents.length })}>
-                        <PendingEventsCard events={pendingEvents} />
+                    <Panel title={t('statementTitle')} info={t('statementHelp')} guide="reconcile">
+                        <StatementForm symbols={symbolsOf(schwab).length ? symbolsOf(schwab) : await basketInForce()} />
                     </Panel>
                 </div>
+                {reconcilePanel(schwab, false)}
+            </div>
+            {recordPanels(schwab, schwabAudit, schwabStockAudit)}
+
+            {/* Low-frequency: a hand-entered row, and events waiting for a yes (the Overview status bar says when) */}
+            <div className="mt-2 grid items-start gap-3 xl:grid-cols-2">
+                <Panel title={t('manualTitle')} sub={t('manualSub')}>
+                    <ManualEntryForm />
+                </Panel>
+                <Panel id="pending-events" title={t('pendingEventsTitle')} sub={t('pendingEventsSub', { count: pendingEvents.length })}>
+                    <PendingEventsCard events={pendingEvents} />
+                </Panel>
             </div>
         </div>
     );

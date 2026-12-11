@@ -138,7 +138,9 @@
     "basedOn": "Based on OpenStock",
     "sourceCode": "Source code",
     "apiKeysInfo": "Saved encrypted and never shown again.",
-    "dataSourcesInfo": "Tiingo daily bars are stored by two rules. Power: every symbol looked at (stock page, /market compare, picked in search) plus watchlists, holdings and basket; ten years on first sight, then each close, for good; safety cap 2,000. Starter: holdings and basket always (even past 30); watchlist symbols, first added first, up to 30 in all; everything else is shown from memory for six hours. Switching plans deletes nothing; after Power → Starter the extra symbols are marked paused."
+    "dataSourcesInfo": "Tiingo daily bars are stored by two rules. Power: every symbol looked at (stock page, /market compare, picked in search) plus watchlists, holdings and basket; ten years on first sight, then each close, for good; safety cap 2,000. Starter: holdings and basket always (even past 30); watchlist symbols, first added first, up to 30 in all; everything else is shown from memory for six hours. Switching plans deletes nothing; after Power → Starter the extra symbols are marked paused.",
+    "columnPlan": "Buying plan",
+    "columnData": "Data and account"
   },
   "LedgerPage": {
     "metaTitle": "Ledger",
@@ -554,17 +556,16 @@
     "nextBuyTitle": "Next buy date",
     "nextBuyToday": "Today, before the close",
     "nextBuyIn": "Buy {index} of {count} for {month}",
-    "freshnessTitle": "Data freshness",
-    "freshnessSub": "Stored Tiingo daily bars",
-    "freshnessOk": "Up to date: last close {date}",
     "freshnessStale": "More than one session behind: {symbols}. The order card hides the limit for these.",
-    "freshnessNone": "no data",
     "accounts": {
       "ibkr": "IBKR",
       "schwab": "Schwab"
     },
     "ibkrTokenExpiring": "The IBKR Flex token expires in {days, plural, one {# day} other {# days}}. Generate a new one in Client Portal and save it in Profile.",
-    "ibkrTokenExpired": "The IBKR Flex token has expired: the daily pull has stopped. Save a new token in Profile."
+    "ibkrTokenExpired": "The IBKR Flex token has expired: the daily pull has stopped. Save a new token in Profile.",
+    "statusLabel": "Needs attention",
+    "statusIbkrNotConnected": "IBKR is not connected: add the Flex token and Query ID in Profile → Broker connection",
+    "statusPendingEvents": "{count, plural, one {# event waits} other {# events wait}} for you to confirm: open the ledger"
   },
   "DataFreshness": {
     "live": "Live · 15s",
@@ -704,7 +705,9 @@
     "historyPayDate": "Paid",
     "historyAmount": "Amount",
     "noDividends": "No dividends paid in the last five years.",
-    "payDatesHint": "Tiingo lists ex-dates only, not pay dates."
+    "payDatesHint": "Tiingo lists ex-dates only, not pay dates.",
+    "referenceTitle": "Reference: fund facts, holdings, financials",
+    "referenceShow": "Show"
   },
   "StockHeader": {
     "alertsHint": "Price alerts need a quote source we can check every 5 minutes",
@@ -736,9 +739,7 @@
     "symbolsSub": "Click a row for charts, technicals and financials",
     "alertsTitle": "Alerts",
     "alertsSubActive": "{count} active · checked every 5 minutes",
-    "alertsSubPaused": "Paused",
-    "listsTitle": "My lists",
-    "listsSub": "Group the stocks you watch into named lists"
+    "alertsSubPaused": "Paused"
   },
   "WatchlistTableRow": {
     "today": "Today",
@@ -1010,7 +1011,13 @@
     "protocolInfo": "The questions, metrics and criteria for {date}, written down beforehand and not changed afterwards. Read only here: a change is a new version.",
     "shadowInfo": "Recorded every buy week, never traded. Gates fixed in advance: {weeks} weeks, at least {edge}% cheaper a week than the rule, t above the bar for {tests, plural, one {# test} other {# tests}}.",
     "watchInfo": "Shown beside off-plan trades and policy changes, to see whether watching led to off-plan actions.",
-    "yearInfo": "XIRR: money in is negative, the end value positive; distributions stay in the account and are not external flows. Valued at the last full session’s close."
+    "yearInfo": "XIRR: money in is negative, the end value positive; distributions stay in the account and are not external flows. Valued at the last full session’s close.",
+    "groups": {
+      "review": "What the review answers",
+      "behavior": "What you did",
+      "rules": "Rule changes",
+      "shadow": "Shadow signals"
+    }
   },
   "FocusMode": {
     "label": "Focus mode",

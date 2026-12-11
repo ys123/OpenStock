@@ -138,7 +138,9 @@
     "basedOn": "基于 OpenStock",
     "sourceCode": "源代码",
     "apiKeysInfo": "加密保存，保存后不再显示。",
-    "dataSourcesInfo": "Tiingo 日线存储只有两条规则。Power：查过的都存（个股页、/market 对比、搜索里选中过的代码，加上自选、持仓、篮子），第一次回补 10 年，之后每个交易日收盘后更新，一直更新，安全上限 2,000 个。Starter：持仓和篮子必存（即使超过 30 个）；自选的才存，与持仓和篮子合计最多 30 个，先加入的先存；其他代码只临时显示 6 小时。切换计划不删已存的日线，降到 Starter 时多出来的标“停更”。"
+    "dataSourcesInfo": "Tiingo 日线存储只有两条规则。Power：查过的都存（个股页、/market 对比、搜索里选中过的代码，加上自选、持仓、篮子），第一次回补 10 年，之后每个交易日收盘后更新，一直更新，安全上限 2,000 个。Starter：持仓和篮子必存（即使超过 30 个）；自选的才存，与持仓和篮子合计最多 30 个，先加入的先存；其他代码只临时显示 6 小时。切换计划不删已存的日线，降到 Starter 时多出来的标“停更”。",
+    "columnPlan": "定投",
+    "columnData": "数据和账户"
   },
   "LedgerPage": {
     "metaTitle": "账本",
@@ -554,17 +556,16 @@
     "nextBuyTitle": "下次买入日",
     "nextBuyToday": "今天，收盘前",
     "nextBuyIn": "{month}第 {index}/{count} 次买入",
-    "freshnessTitle": "数据新鲜度",
-    "freshnessSub": "已存储的 Tiingo 日线",
-    "freshnessOk": "已是最新：最近收盘 {date}",
     "freshnessStale": "落后超过一个交易日：{symbols}。下单卡不显示这些代码的限价。",
-    "freshnessNone": "无数据",
     "accounts": {
       "ibkr": "IBKR",
       "schwab": "嘉信"
     },
     "ibkrTokenExpiring": "IBKR Flex 令牌还有 {days, plural, other {# 天}}到期。请在 Client Portal 生成新令牌，再到 Profile 保存。",
-    "ibkrTokenExpired": "IBKR Flex 令牌已过期，每天的自动拉取已停止。请在 Profile 保存新令牌。"
+    "ibkrTokenExpired": "IBKR Flex 令牌已过期，每天的自动拉取已停止。请在 Profile 保存新令牌。",
+    "statusLabel": "需要处理",
+    "statusIbkrNotConnected": "IBKR 没有连接：到 Profile → 券商连接填入 Flex 令牌和 Query ID",
+    "statusPendingEvents": "{count, plural, other {# 条事件}}等你确认：去账本处理"
   },
   "DataFreshness": {
     "live": "实时 · 15 秒",
@@ -704,7 +705,9 @@
     "historyPayDate": "派发日",
     "historyAmount": "金额",
     "noDividends": "过去五年没有派息。",
-    "payDatesHint": "Tiingo 只列除息日，不列派发日。"
+    "payDatesHint": "Tiingo 只列除息日，不列派发日。",
+    "referenceTitle": "参考资料：基金概况、持仓、财务",
+    "referenceShow": "展开"
   },
   "StockHeader": {
     "alertsHint": "价格提醒需要每 5 分钟能查询一次的报价来源",
@@ -736,9 +739,7 @@
     "symbolsSub": "点一行查看图表、技术指标和财务",
     "alertsTitle": "提醒",
     "alertsSubActive": "{count} 个生效中 · 每 5 分钟检查",
-    "alertsSubPaused": "已暂停",
-    "listsTitle": "我的列表",
-    "listsSub": "把关注的股票分组成命名列表"
+    "alertsSubPaused": "已暂停"
   },
   "WatchlistTableRow": {
     "today": "今日",
@@ -1010,7 +1011,13 @@
     "protocolInfo": "事先写下 {date} 要回答的问题、指标和判据，跑完不改。这一节只读：要改协议，只能写新版本。",
     "shadowInfo": "每个买入周都记录，但从不实际交易。门槛事先固定：{weeks} 周，每周至少比规则便宜 {edge}%，t 值超过 {tests, plural, other {# 项检验}}的标准。",
     "watchInfo": "和计划外交易、策略改动放在一起看，用来判断看盘有没有带来计划外操作。",
-    "yearInfo": "XIRR：入金为负、期末市值为正，分配留在账户里不算外部现金流。估值日是最近一个完整交易日的收盘。"
+    "yearInfo": "XIRR：入金为负、期末市值为正，分配留在账户里不算外部现金流。估值日是最近一个完整交易日的收盘。",
+    "groups": {
+      "review": "复盘结论",
+      "behavior": "行为记录",
+      "rules": "规则变更记录",
+      "shadow": "影子信号"
+    }
   },
   "FocusMode": {
     "label": "专注模式",

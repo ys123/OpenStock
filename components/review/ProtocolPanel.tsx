@@ -6,6 +6,7 @@ import type { ProtocolView } from '@/lib/review/protocol-store';
 
 const signed = (x: number | null, d = 3) => (x === null ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}%`);
 const rate = (x: number | null) => (x === null ? '—' : `${(x * 100).toFixed(1)}%`);
+const money = (c: number | null) => (c === null ? '—' : `${c > 0 ? '+' : c < 0 ? '−' : ''}$${(Math.abs(c) / 100).toFixed(2)}`);
 const num = (x: number | null, d = 1) => (x === null ? '—' : x.toFixed(d));
 
 // /performance → "Review protocol (2027-06-07)" (R49). Read only: the questions, criteria and constants live in
@@ -67,6 +68,11 @@ export default async function ProtocolPanel({ view }: { view: ProtocolView | nul
                                     <>
                                         <td className="px-3.5 py-2.5 text-end">—</td>
                                         <td className="px-3.5 py-2.5 text-end" colSpan={3}>{q.waitDays === null ? t('protocolIdlePending') : t('protocolIdle', { days: q.waitDays.toFixed(1) })}</td>
+                                    </>
+                                ) : q.id === 'limitNet' ? (
+                                    <>
+                                        <td className="px-3.5 py-2.5 text-end">{q.cycles}</td>
+                                        <td className="px-3.5 py-2.5 text-end" colSpan={3}>{q.netCents === null ? t('protocolLimitNetPending') : t('protocolLimitNet', { net: money(q.netCents), savings: money(q.savingsCents), missed: money(q.missedCents), pending: q.pending })}</td>
                                     </>
                                 ) : null}
                                 <td className="px-3.5 py-2.5">

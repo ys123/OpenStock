@@ -12,7 +12,7 @@ import { getFundingChanges } from '@/lib/actions/funding.actions';
 import { policyDiff, type PolicyChange, type PolicySettings } from '@/lib/policy';
 import type { StockPlan } from '@/lib/stock-plan';
 import { getStockHistory } from '@/lib/actions/stock-plan.actions';
-import { getAnnualReview, getCycleReview } from '@/lib/review/store';
+import { getAnnualReview, getCycleReview, getFillQuality } from '@/lib/review/store';
 import AnnualReviewPanel from '@/components/review/AnnualReviewPanel';
 import CycleReviewPanel from '@/components/review/CycleReviewPanel';
 import ProtocolPanel from '@/components/review/ProtocolPanel';
@@ -29,7 +29,8 @@ const pct = (x: number | null, digits = 2) => (x === null ? '—' : `${x > 0 ? '
 export default async function PerformancePage() {
     const t = await getTranslations('Performance');
     const [cycles, annual, progress, behavior, policy, fundingChanges, boundary, stocks] = await Promise.all([getCycleReview().catch(() => null), getAnnualReview().catch(() => null), getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges(), getBoundaryReview().catch(() => null), getStockHistory()]);
-    const protocol = await getReviewProtocol({ cycles, annual, behavior }).catch(() => null);
+    const quality = await getFillQuality().catch(() => null);
+    const protocol = await getReviewProtocol({ cycles, annual, behavior, quality }).catch(() => null);
     const tp = await getTranslations('PolicyCard');
     const fieldValue = (field: Exclude<PolicyChange['field'], 'etfTargets' | 'stockPlans'>, value: string | number) =>
         field === 'orderType' ? tp(`orderTypes.${value as 'single' | 'ladder'}`)
@@ -53,7 +54,7 @@ export default async function PerformancePage() {
             {/* R52 ① what the review answers */}
             <h2 className="section-title mt-2 px-1" id="review">{t('groups.review')}</h2>
             <ProtocolPanel view={protocol} />
-            <CycleReviewPanel review={cycles} />
+            <CycleReviewPanel review={cycles} quality={quality} />
             <AnnualReviewPanel review={annual} />
             {/* ② what you did: behaviour records */}
             <h2 className="section-title mt-2 px-1" id="behavior">{t('groups.behavior')}</h2>

@@ -7,7 +7,7 @@ import { readWithholding } from '@/lib/chart/store';
 import { nowInNewYork } from '@/lib/nyse-calendar';
 import type { AnnualReview } from '@/lib/review/annual';
 import { evaluateProtocol, PROTOCOL, PROTOCOL_VERSION, protocolKey, REVIEW_DATE, type ProtocolConstants, type ProtocolQuestion } from '@/lib/review/protocol';
-import type { CycleReview } from '@/lib/review/store';
+import type { CycleReview, FillQualityView } from '@/lib/review/store';
 
 export type ProtocolVersion = { version: number; at: string; constants: ProtocolConstants; changed: string[] };
 export type ProtocolView = { reviewDate: string; version: number; questions: ProtocolQuestion[]; versions: ProtocolVersion[] };
@@ -51,7 +51,7 @@ export async function syncProtocolSnapshot(userId: string, constants: unknown = 
 }
 
 /** /performance → "Review protocol" (R49), from the numbers the page has already read. */
-export async function getReviewProtocol(input: { cycles: CycleReview | null; annual: AnnualReview | null; behavior: BehaviorReview | null }): Promise<ProtocolView> {
+export async function getReviewProtocol(input: { cycles: CycleReview | null; annual: AnnualReview | null; behavior: BehaviorReview | null; quality?: FillQualityView | null }): Promise<ProtocolView> {
     const userId = await requireUserIdForRead();
     const [versions, setting] = await Promise.all([syncProtocolSnapshot(userId), readWithholding(userId)]);
 
@@ -76,6 +76,10 @@ export async function getReviewProtocol(input: { cycles: CycleReview | null; ann
         focus: { on: side(summary?.on), off: side(summary?.off) },
         withholding: { actual: gross > 0 ? withheld / gross : null, setting },
         idle: { waitDays: input.cycles?.idleTotals.waitDays ?? null },
+        limitNet: input.quality && (input.quality.rows.length || input.quality.missed.length) ? {
+            netCents: input.quality.total.netCents, savingsCents: input.quality.total.savingsCents, missedCents: input.quality.total.missedCents,
+            pending: input.quality.total.pending, cycles: input.quality.cycles.length,
+        } : null,
     });
     return { reviewDate: REVIEW_DATE, version: versions.at(-1)?.version ?? PROTOCOL_VERSION, questions, versions };
 }

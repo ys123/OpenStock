@@ -1,7 +1,8 @@
 import { getTranslations } from 'next-intl/server';
 import Panel from '@/components/Panel';
 import { TipText } from '@/components/ui/info-tip';
-import type { CycleReview } from '@/lib/review/store';
+import type { CycleReview, FillQualityView } from '@/lib/review/store';
+import FillQualityTable from '@/components/review/FillQualityTable';
 import type { CycleRow, IdleRow } from '@/lib/review/cycle';
 
 const usd = (x: number | null) => (x === null ? '—' : `${x > 0 ? '+' : x < 0 ? '−' : ''}$${Math.abs(x).toFixed(2)}`);
@@ -28,7 +29,7 @@ function groupsOf(rows: readonly CycleRow[], idle: readonly IdleRow[]): Group[] 
 // /performance → "Each cycle" (R36): one row per cycle, account and symbol, newest first. Sums and means of the finished
 // cycles sit under the header. Formulas: lib/review/cycle.ts (requirements §10). R50 adds idle cash per cycle and
 // account (spanning that account's symbol rows), and cycles with cash but no buy.
-export default async function CycleReviewPanel({ review }: { review: CycleReview | null }) {
+export default async function CycleReviewPanel({ review, quality = null }: { review: CycleReview | null; quality?: FillQualityView | null }) {
     const t = await getTranslations('Performance');
     const rows = review?.rows ?? [];
     const totals = review?.totals;
@@ -121,6 +122,7 @@ export default async function CycleReviewPanel({ review }: { review: CycleReview
                     ))}
                 </ul>
             )}
+            <FillQualityTable view={quality} />
             <p className="px-3.5 pb-3 pt-2 text-[12px] text-faint" data-below-note>
                 {t('cycleBelowNote', { rate: Math.round((review?.touch21?.rate ?? 0.8) * 100), symbol: review?.touch21?.symbol ?? 'QQQ' })}
             </p>

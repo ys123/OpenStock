@@ -36,14 +36,14 @@ describe('protocol snapshots (B163)', () => {
         expect((await syncProtocolSnapshot('user-a')).map((v) => v.version)).toEqual([2]);
     });
 
-    it('the panel view: five questions, the ledger withholding rate against the setting', async () => {
+    it('the panel view: six questions (R56 adds limitNet), the ledger withholding rate against the setting', async () => {
         const view = await getReviewProtocol({
             cycles: null, behavior: null,
             annual: { valuationDate: '2026-12-09', sinceOpen: { schwab: null, ibkr: null, all: null }, years: [
                 { distributionsGrossCents: 10_000, withheldCents: 0 }, { distributionsGrossCents: 10_000, withheldCents: 0 },
             ] as never },
         });
-        expect(view.questions.map((q) => q.id)).toEqual(['timing', 'splitVsLump', 'focus', 'withholding', 'idle']);
+        expect(view.questions.map((q) => q.id)).toEqual(['timing', 'splitVsLump', 'focus', 'withholding', 'idle', 'limitNet']);
         const w = view.questions[3];
         expect(w.id === 'withholding' && [w.actual, w.setting, w.status]).toEqual([0, 0.3, 'met']);
         expect(view.versions).toHaveLength(1);

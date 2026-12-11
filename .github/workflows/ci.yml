@@ -1,0 +1,41 @@
+# Runs on every pull request into strip-marketing and on every push to it. The arm64 image (docker-image.yml) is
+# only built after this workflow succeeds on strip-marketing, so a commit that fails type checks, lint, tests or
+# the build never reaches ghcr.io.
+name: CI
+
+on:
+  pull_request:
+    branches: [strip-marketing]
+  push:
+    branches: [strip-marketing]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # __tests__/profile-layout.test.tsx measures the Profile columns in a real browser (R16)
+      - name: Chromium for the layout test
+        run: npx playwright install --with-deps chromium
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Tests with coverage (no threshold yet; summary only)
+        run: npx vitest run --coverage --coverage.reporter=text-summary
+      - name: Build
+        run: npm run build

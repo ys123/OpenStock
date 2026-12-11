@@ -1459,5 +1459,43 @@
   "InfoTip": {
     "label": "About: {label}",
     "more": "More in the user guide"
+  },
+  "EtfPreCheck": {
+    "title": "Pre-add check: {symbol}",
+    "summary": "Pre-add check ({symbol})",
+    "info": "Facts to read before this ETF joins the basket: holdings shared with the basket's ETFs, drawdowns of the after-tax total return, how steady the last 24 months of distributions were, cost and size. No score, no recommendation; it never stops a save and the cooling-off period is unchanged.",
+    "infoData": "Drawdowns use the after-tax total return (distributions reinvested after the {rate}% withholding set in Profile); holdings and cost come from Alpha Vantage ETF_PROFILE (at most once a week per fund); daily bars from Tiingo, kept in memory for six hours when not stored.",
+    "factsOnly": "Facts only: no score, no recommendation, saving is not blocked; the cooling-off period is unchanged.",
+    "overlapTitle": "Holdings shared with the basket",
+    "overlapWith": "{pct} shared with {symbol}",
+    "noHoldings": "No holdings data",
+    "noHoldingsShort": "no holdings data",
+    "commonList": "The 10 largest shared holdings:",
+    "drawdownTitle": "Drawdowns of the after-tax total return",
+    "lastYear": "Max drawdown, last year",
+    "allHistory": "Max drawdown, all history",
+    "longest": "Longest high to recovery",
+    "days": "{days} days",
+    "daysOngoing": "{days} days (not recovered yet)",
+    "sameWindow": "{symbol} (same window)",
+    "shortHistory": "only {years} years of history",
+    "noBars": "No daily bars",
+    "distTitle": "Distributions (last 24 months)",
+    "distLine": "paid in {paid} of {months} months, {frequency}; {min} to {max} each, median {median}",
+    "distLine2": "coefficient of variation {cv}; last 12 months {last}, the 12 before {prev}, change {yoy}",
+    "frequency": {
+      "monthly": "monthly",
+      "quarterly": "quarterly",
+      "other": "irregular",
+      "none": "none in the last 12 months"
+    },
+    "noDist": "No distributions in the last 24 months",
+    "costTitle": "Cost and size",
+    "costLine": "expense ratio {expense} · net assets {assets}",
+    "asOf": "daily bars through {date}",
+    "loading": "Reading the check for {symbol}…",
+    "failed": "The check for {symbol} is not available right now (saving is not affected)",
+    "pendingTitle": "ETFs added by pending version v{version}",
+    "pendingSub": "In force from {date} · recomputed with the latest data"
   }
 }

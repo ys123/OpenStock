@@ -1459,5 +1459,43 @@
   "InfoTip": {
     "label": "说明：{label}",
     "more": "详见说明文档"
+  },
+  "EtfPreCheck": {
+    "title": "加新 ETF 前体检：{symbol}",
+    "summary": "加新 ETF 前体检（{symbol}）",
+    "info": "把这只 ETF 加进篮子之前可以看的事实：和篮子里现有 ETF 的持仓重叠、税后总回报的历史回撤、近 24 个月的分红是否稳定、费率和规模。不打分、不推荐，不影响保存，冷静期规则不变。",
+    "infoData": "回撤用税后总回报（分红按 Profile 的预扣 {rate}% 再投入）；持仓和费率来自 Alpha Vantage ETF_PROFILE（每只每周最多取一次）；日线来自 Tiingo，没入库时只放内存 6 小时。",
+    "factsOnly": "只列事实：不打分，不推荐，不影响保存；冷静期规则不变。",
+    "overlapTitle": "与现有篮子的持仓重叠",
+    "overlapWith": "与 {symbol} 重叠 {pct}",
+    "noHoldings": "没有持仓数据",
+    "noHoldingsShort": "没有持仓数据",
+    "commonList": "共同持仓最多的 10 个：",
+    "drawdownTitle": "税后总回报的回撤",
+    "lastYear": "近 1 年最大回撤",
+    "allHistory": "全部历史最大回撤",
+    "longest": "最长从高点到收复",
+    "days": "{days} 天",
+    "daysOngoing": "{days} 天（还没收复）",
+    "sameWindow": "{symbol}（同期）",
+    "shortHistory": "只有 {years} 年历史",
+    "noBars": "没有日线数据",
+    "distTitle": "分红稳定性（近 24 个月）",
+    "distLine": "{paid}/{months} 个月有派息，{frequency}；每次 {min} 到 {max}，中位数 {median}",
+    "distLine2": "变异系数 {cv}；近 12 个月合计 {last}，之前 12 个月 {prev}，变化 {yoy}",
+    "frequency": {
+      "monthly": "按月",
+      "quarterly": "按季",
+      "other": "不规则",
+      "none": "近 12 个月没有派息"
+    },
+    "noDist": "近 24 个月没有派息记录",
+    "costTitle": "成本和规模",
+    "costLine": "费率 {expense} · 净资产 {assets}",
+    "asOf": "日线截至 {date}",
+    "loading": "正在读取 {symbol} 的体检数据…",
+    "failed": "暂时拿不到 {symbol} 的体检数据（不影响保存）",
+    "pendingTitle": "待生效版本 v{version} 新加的 ETF",
+    "pendingSub": "{date} 生效 · 用最新数据重算"
   }
 }

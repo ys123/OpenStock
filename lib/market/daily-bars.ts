@@ -27,7 +27,7 @@ import { watchlistModel } from '@/database/models/watchlist.model';
 import { readPolicySymbols } from '@/lib/policy-store';
 import { addDays } from '@/lib/nyse-calendar';
 import { assessFreshness, lastCompleteSession, type Freshness } from '@/lib/market/freshness';
-import { fetchTiingoHistory, getUnstoredDailyBars } from '@/lib/market/tiingo';
+import { fetchTiingoHistory, getUnstoredDailyBars, getUnstoredLongBars } from '@/lib/market/tiingo';
 import { tiingoTicker, type TiingoError } from '@/lib/tiingo';
 import { getBackgroundTiingoCredentials } from '@/lib/secrets/api-keys';
 import { DEFAULT_TIINGO_PLAN, tiingoLimits, type TiingoPlan } from '@/lib/tiingo-plan';
@@ -412,7 +412,7 @@ export type BarsResult = { bars: DailyBar[]; stored: boolean; freshness: Freshne
 // storedOnly: never make a Tiingo request for a symbol outside the stored set (null instead), for callers that would
 // throw an unstored answer away. viewed: a person is looking at the symbol (stock page, /market compare), so on Power
 // it is stored from now on (R54); pass the account so Profile can list it for them.
-export async function getDailyBarsResult(rawSymbol: string, sinceDate?: string, opts: { storedOnly?: boolean; viewedBy?: string } = {}): Promise<BarsResult | null> {
+export async function getDailyBarsResult(rawSymbol: string, sinceDate?: string, opts: { storedOnly?: boolean; viewedBy?: string; longHistory?: boolean } = {}): Promise<BarsResult | null> {
     const symbol = normalize(rawSymbol);
     if (!tiingoTicker(symbol)) return null;
     const stored = opts.viewedBy !== undefined
@@ -435,8 +435,9 @@ export async function getDailyBarsResult(rawSymbol: string, sinceDate?: string, 
         }
     }
     if (opts.storedOnly) return null;
-    // Not stored (Starter outside watchlist/holdings/basket, or past a cap): from memory, six hours
-    const bars = await getUnstoredDailyBars(symbol);
+    // Not stored (Starter outside watchlist/holdings/basket, or past a cap): from memory, six hours. R57's pre-add check
+    // asks for ten years instead of the usual 400 days (still one request, still not stored).
+    const bars = opts.longHistory ? await getUnstoredLongBars(symbol) : await getUnstoredDailyBars(symbol);
     if (!bars) return null;
     const since = sinceDate ? bars.filter((b) => b.date >= sinceDate) : bars;
     return { bars: since, stored: false, freshness: assessFreshness(bars.at(-1)?.date ?? null) };

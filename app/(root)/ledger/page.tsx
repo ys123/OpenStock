@@ -84,9 +84,8 @@ export default async function LedgerPage() {
     const t = await getTranslations('LedgerPage');
     const tIbkr = await getTranslations('Ibkr');
     const locale = await getLocale();
-    const [schwab, ibkr, ibkrStatus, pendingEvents, stockSymbols] = await Promise.all([getLedger('schwab'), getLedger('ibkr'), getIbkrStatus(), getPendingEvents(), getStockSymbols().catch(() => [] as string[])]);
-    // R56: the fill quality marker on each buy (the same numbers as /performance)
-    const quality = await getFillQuality().catch(() => null);
+    // R56: the fill quality marker on each buy (the same numbers as /performance; stored IEX averages only, no fetch)
+    const [schwab, ibkr, ibkrStatus, pendingEvents, stockSymbols, quality] = await Promise.all([getLedger('schwab'), getLedger('ibkr'), getIbkrStatus(), getPendingEvents(), getStockSymbols().catch(() => [] as string[]), getFillQuality(false).catch(() => null)]);
     const marks: Record<string, FillMark> = Object.fromEntries((quality?.rows ?? []).map((r) => [r.id, { vsOpenPct: r.vsOpenPct, vsTypicalPct: r.vsTypicalPct, vsIexPct: r.vsIexPct, limit: r.limit, withinLimit: r.withinLimit, savingsCents: r.savingsCents }]));
     const symbolsOf = (v: LedgerView) => Object.keys(v.holdings.positions).sort();
     const allSymbols = [...new Set([...symbolsOf(schwab), ...symbolsOf(ibkr)])];

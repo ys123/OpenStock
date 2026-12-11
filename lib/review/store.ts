@@ -217,7 +217,10 @@ async function iexAverages(userId: string, fills: readonly QualityFill[], power:
     const todo = fills.filter((f) => f.qty > 0 && !out.has(f.id) && f.date <= done && f.date >= since).slice(0, IEX_FETCHES_PER_LOAD);
     for (const f of todo) {
         const bars = await getTiingoIexDay(f.symbol, f.date).catch(() => null);
-        const iexVwap = bars ? vwapFromIntraday(bars) : null;
+        // null = the request failed (budget, 429, network, no key): nothing is written, so the next load tries again.
+        // Only an answer is final, and an answer with no volume stores null ("tried, nothing").
+        if (bars === null) break;
+        const iexVwap = vwapFromIntraday(bars);
         await Quality.updateOne(
             { userId, fillId: f.id },
             { $setOnInsert: { userId, fillId: f.id, symbol: f.symbol, date: f.date, iexVwap, attemptedAt: new Date() } },
@@ -228,8 +231,9 @@ async function iexAverages(userId: string, fills: readonly QualityFill[], power:
     return out;
 }
 
-/** /performance → "Each cycle" → fill quality, and the markers on /ledger (R56). Cached per request. */
-export const getFillQuality = cache(async (): Promise<FillQualityView> => {
+/** /performance → "Each cycle" → fill quality, and the markers on /ledger (R56). Cached per request. fetchIex false
+ *  (/ledger) only reads the stored IEX averages, so the ledger never waits on Tiingo. */
+export const getFillQuality = cache(async (fetchIex: boolean = true): Promise<FillQualityView> => {
     const userId = await requireUserIdForRead();
     const db = await connectToDatabase();
     const [raw, schedule, settings, versions, creds] = await Promise.all([
@@ -257,7 +261,7 @@ export const getFillQuality = cache(async (): Promise<FillQualityView> => {
     const symbols = [...new Set([...fills.map((f) => f.symbol), ...plannedDates.map(plannedSymbol)])];
     const earliest = [firstBuy, ...fills.map((f) => f.date)].reduce((m, d) => (d < m ? d : m), today);
     const bars = await readQualityBars(symbols, addDays(earliest, -MARKUP_HISTORY_DAYS));
-    const iex = await iexAverages(userId, fills, creds.plan === 'power' && !!creds.key, today);
+    const iex = await iexAverages(userId, fills, fetchIex && creds.plan === 'power' && !!creds.key, today);
 
     const rows = qualityRows(fills, bars, iex, (s) => (baskets.has(s) || schwab.some((f) => f.symbol === s) ? 'etf' : 'stock'));
     const plannedAmount = (date: string, limitCents: number) => {

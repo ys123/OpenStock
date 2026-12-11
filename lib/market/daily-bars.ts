@@ -176,6 +176,7 @@ export async function noteViewed(rawSymbol: string, userId?: string, now = new D
     const last = viewNoted.get(key);
     const startStoring = state.plan === 'power' && !state.stored.has(symbol) && state.stored.size < state.cap;
     if (!startStoring && last && now.getTime() - last < VIEW_NOTE_MS) return state.stored.has(symbol);
+    if (viewNoted.size >= 5_000) viewNoted.clear(); // a throttle only: forgetting it costs one extra write per symbol
     viewNoted.set(key, now.getTime());
     try {
         const db = await connectToDatabase();
@@ -260,6 +261,17 @@ async function noteAttempt(symbol: string, at: Date, reason: BarFailureReason | 
     } catch { /* status only */ }
 }
 
+// A symbol stored only because someone looked at it (Power) that Tiingo has no bars for (a typo, a delisted or
+// non-US ticker): it leaves the stored set again, so it doesn't take one of the 2,000 places and one request every
+// sync-bars run for good. Held, basket and watchlist symbols are picked again from their own lists.
+async function forgetUnknownViewed(symbol: string) {
+    try {
+        const db = await connectToDatabase();
+        const r = await marketBarStatusModel(db).updateOne({ symbol, origin: 'viewed', lastSuccessAt: null }, { $set: { storedSince: null, origin: null } });
+        if (r.modifiedCount) forgetStoredSymbols();
+    } catch { /* status only */ }
+}
+
 // Brings a stored symbol's bars up to the last complete session. Ten years on first sight; afterwards from the day
 // after the newest stored bar. A split in the new rows changes every older adjClose, so the whole history is
 // fetched again and replaced. Failures leave the store as it was and are noted with their reason.
@@ -299,6 +311,7 @@ async function syncSymbol(symbol: string, limit?: RequestLimit, now = new Date()
         }
         const reason = reasonOf(error);
         await noteAttempt(symbol, now, reason);
+        if (!latest && (reason === 'notFound' || reason === 'noData')) await forgetUnknownViewed(symbol);
         return { status: 'failed', reason };
     };
     const history = await fetch(latest ? addDays(latest, 1) : backfillFrom);
@@ -315,6 +328,7 @@ async function syncSymbol(symbol: string, limit?: RequestLimit, now = new Date()
     }
     await storeBars(symbol, fresh, false);
     await noteAttempt(symbol, now, latest || fresh.length ? null : 'noData', fresh.at(-1)?.date ?? latest);
+    if (!latest && !fresh.length) await forgetUnknownViewed(symbol);
     if (fresh.some((b) => b.date >= expected)) lastAttempt.delete(symbol);
     return latest || fresh.length ? { status: 'stored' } : { status: 'failed', reason: 'noData' };
 }
@@ -364,7 +378,7 @@ const STOPS_RUN: ReadonlySet<BarFailureReason> = new Set(['rateLimited', 'invali
 
 async function syncStoredBarsOnce(now: Date): Promise<SyncBarsResult> {
     const symbols = await getStoredSymbols();
-    const latest = await getStoredLatest(symbols);
+    const latest = await getStoredLatest(symbols, { count: false });
     const expected = lastCompleteSession(now);
     const behind = symbols
         .filter((s) => !latest[s] || latest[s]!.date < expected)
@@ -464,15 +478,17 @@ export async function getDailyBars(symbol: string, sinceDate?: string): Promise<
 export const daysAgo = (days: number, now = new Date()) => addDays(now.toISOString().slice(0, 10), -days);
 
 // Newest stored bar per symbol, for Profile's data-sources card. No fetching.
-export async function getStoredLatest(symbols: readonly string[]): Promise<Record<string, { date: string; close: number; fetchedAt: string; count: number } | null>> {
+// count: false skips counting each symbol's rows (sync-bars only needs the date; on Power that is up to 2,000 counts).
+export async function getStoredLatest(symbols: readonly string[], opts: { count?: boolean } = {}): Promise<Record<string, { date: string; close: number; fetchedAt: string; count: number } | null>> {
     const out: Record<string, { date: string; close: number; fetchedAt: string; count: number } | null> = {};
     try {
         const db = await connectToDatabase();
         const Bars = marketDailyBarModel(db);
+        const withCount = opts.count !== false;
         await Promise.all(symbols.map(async (s) => {
             const [row, count] = await Promise.all([
                 Bars.findOne({ symbol: s }, { date: 1, close: 1, fetchedAt: 1 }).sort({ date: -1 }).lean(),
-                Bars.countDocuments({ symbol: s }),
+                withCount ? Bars.countDocuments({ symbol: s }) : Promise.resolve(0),
             ]);
             out[s] = row ? { date: row.date, close: row.close, fetchedAt: new Date(row.fetchedAt).toISOString(), count } : null;
         }));

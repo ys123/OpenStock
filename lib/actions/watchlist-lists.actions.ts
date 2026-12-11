@@ -129,7 +129,7 @@ export async function addSymbolToList(
                 symbols: { $not: { $size: MAX_LIST_SYMBOLS } },
             },
             { $push: { symbols: entry } },
-            { new: true }
+            { returnDocument: 'after' }
         );
         if (pushed) {
             revalidate();
@@ -141,7 +141,7 @@ export async function addSymbolToList(
         const replaced = await WatchlistList.findOneAndUpdate(
             { _id: listId, userId, 'symbols.symbol': ticker },
             { $set: { 'symbols.$.company': entry.company } },
-            { new: true }
+            { returnDocument: 'after' }
         );
         if (replaced) {
             revalidate();
@@ -172,7 +172,7 @@ export async function removeSymbolFromList(
         const updated = await WatchlistList.findOneAndUpdate(
             { _id: listId, userId },
             { $pull: { symbols: { symbol: ticker } } },
-            { new: true }
+            { returnDocument: 'after' }
         );
         if (!updated) return notFound();
         revalidate();

@@ -112,7 +112,7 @@ describe('named list writes are scoped and atomic', () => {
         expect(findOneAndUpdate).toHaveBeenCalledWith(
             { _id: LIST_ID, userId: USER },
             { $pull: { symbols: { symbol: 'MSFT' } } },
-            { new: true }
+            { returnDocument: 'after' }
         );
         expect(updateOne).not.toHaveBeenCalled();
     });

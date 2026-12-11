@@ -901,7 +901,24 @@
     "accounts": {
       "schwab": "Schwab",
       "ibkr": "IBKR"
-    }
+    },
+    "yearTitle": "Each year",
+    "yearSub": "XIRR: money in is negative, the end value positive; distributions stay in the account and are not external flows. Valued at {date} (the last full session’s close)",
+    "yearNone": "No ledger entries yet",
+    "year": "Year",
+    "yearXirr": "XIRR {scope}",
+    "scopes": {
+      "schwab": "Schwab",
+      "ibkr": "IBKR",
+      "all": "Both"
+    },
+    "yearDeposits": "Money in",
+    "yearEnd": "Year-end value",
+    "yearDistributions": "Distributions (after tax)",
+    "yearSells": "Sells and reasons",
+    "sinceOpen": "Since opening",
+    "ytd": "Year to date (annualised)",
+    "yearHow": "Each full year: the value at the previous year’s last session (none in the opening year) is negative, money in and out during the year, the year-end value positive. Value = shares × close + ledger cash."
   },
   "FocusMode": {
     "label": "Focus mode",

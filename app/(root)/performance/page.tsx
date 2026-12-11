@@ -11,7 +11,8 @@ import { getFundingChanges } from '@/lib/actions/funding.actions';
 import { policyDiff, type PolicyChange, type PolicySettings } from '@/lib/policy';
 import type { StockPlan } from '@/lib/stock-plan';
 import { getStockHistory } from '@/lib/actions/stock-plan.actions';
-import { getCycleReview } from '@/lib/review/store';
+import { getAnnualReview, getCycleReview } from '@/lib/review/store';
+import AnnualReviewPanel from '@/components/review/AnnualReviewPanel';
 import CycleReviewPanel from '@/components/review/CycleReviewPanel';
 
 export async function generateMetadata() {
@@ -24,7 +25,7 @@ const pct = (x: number | null, digits = 2) => (x === null ? '—' : `${x > 0 ? '
 // Review page. T9: shadow signals and their pre-registered gates. A signal's suggested price is not shown until it passes.
 export default async function PerformancePage() {
     const t = await getTranslations('Performance');
-    const [cycles, progress, behavior, policy, fundingChanges, boundary, stocks] = await Promise.all([getCycleReview().catch(() => null), getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges(), getBoundaryReview().catch(() => null), getStockHistory()]);
+    const [cycles, annual, progress, behavior, policy, fundingChanges, boundary, stocks] = await Promise.all([getCycleReview().catch(() => null), getAnnualReview().catch(() => null), getShadowProgress().catch(() => []), getBehaviorReview().catch(() => null), getPolicyState(), getFundingChanges(), getBoundaryReview().catch(() => null), getStockHistory()]);
     const tp = await getTranslations('PolicyCard');
     const fieldValue = (field: Exclude<PolicyChange['field'], 'etfTargets' | 'stockPlans'>, value: string | number) =>
         field === 'orderType' ? tp(`orderTypes.${value as 'single' | 'ladder'}`)
@@ -46,6 +47,7 @@ export default async function PerformancePage() {
     return (
         <div className="mx-auto flex w-full max-w-[900px] flex-col gap-3">
             <CycleReviewPanel review={cycles} />
+            <AnnualReviewPanel review={annual} />
             <Panel title={t('shadowTitle')} sub={t('shadowSub', { weeks: MIN_WEEKS, edge: (MIN_EDGE * 100).toFixed(1), tests: SHADOW_TESTS })}>
                 {progress.length === 0 ? <p className="p-4 text-[13px] text-faint">{t('shadowNone')}</p> : (
                     <div className="overflow-x-auto">

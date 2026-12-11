@@ -107,12 +107,25 @@ export function demoData(userId: string, now: Date) {
         cashFlows.push({ ...stamp, account: 'schwab', postedDate: pay, effectiveDate: pay, type: 'other', symbol: 'QQQI', amountCents: -Math.round(gross * DEMO_WITHHOLDING), action: 'NRA Tax Adj', description: 'DEMO QQQI NRA WITHHOLDING', sourceRef: `demo:nra:${pay}`, source: 'manual' });
     }
     const lastSession = bars.at(-1)!.date;
-    const statements = [{ userId, account: 'ibkr', source: 'ibkr_flex', asOf: lastSession, positions: [{ symbol: 'NVDA', qty: 4 }, { symbol: 'MSFT', qty: 1 }], cashCents: 25_000, createdAt: now }];
+    // R46: the Schwab numbers typed in at each of the last two month ends, matching the ledger as of that day, so
+    // /ledger shows a reconciliation record (R41)
+    const sessionOnOrBefore = (d: string) => { let x = d; while (!isTradingDay(x)) x = addDays(x, -1); return x; };
+    const schwabStatements = months.map(([cy, cm]) => sessionOnOrBefore(addDays(ymd(...shiftMonth(cy, cm, 1), 1), -1)))
+        .filter((asOf) => asOf < today)
+        .map((asOf) => {
+            const qty = fills.filter((f) => f.effectiveDate <= asOf).reduce((sum, f) => sum + f.qty, 0);
+            const cashCents = [...fills, ...cashFlows].filter((e) => e.effectiveDate <= asOf).reduce((sum, e) => sum + e.amountCents, 0);
+            return { userId, account: 'schwab', source: 'manual', asOf, positions: qty ? [{ symbol: 'QQQI', qty }] : [], cashCents, createdAt: new Date(`${asOf}T22:00:00Z`) };
+        });
+    const statements = [{ userId, account: 'ibkr', source: 'ibkr_flex', asOf: lastSession, positions: [{ symbol: 'NVDA', qty: 4 }, { symbol: 'MSFT', qty: 1 }], cashCents: 25_000, createdAt: now }, ...schwabStatements];
     const watchlist = [
         { symbol: 'QQQI', company: 'NEOS Nasdaq-100 High Income ETF', note: 'The plan ETF: income while I wait.' },
         { symbol: 'VOO', company: 'Vanguard S&P 500 ETF' },
         { symbol: 'NVDA', company: 'NVIDIA Corp', note: 'Data-center demand; check the 10-Q each quarter.' },
         { symbol: 'MSFT', company: 'Microsoft Corp' },
+        // R46: watched, not in the plan: their bars are stored, so SCHD's watch view and /market's QQQ line draw
+        { symbol: 'SCHD', company: 'Schwab US Dividend Equity ETF' },
+        { symbol: 'QQQ', company: 'Invesco QQQ Trust' },
     ].map((w, i) => ({ userId, ...w, addedAt: new Date(now.getTime() - i * 60_000) }));
     const effective = new Date(now.getTime() - 90 * 86_400_000);
     const policy = [{ userId, version: 1, settings: { symbol: 'QQQI', orderType: 'single', shares: 'whole', coolingDays: 7, singleStockLimit: 0.15, etfTargets: [{ symbol: 'QQQI', weight: 10_000 }] }, reason: 'Demo: QQQI 100%, one order a week.', createdAt: effective, effectiveAt: effective }];

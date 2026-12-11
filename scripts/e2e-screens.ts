@@ -9,6 +9,7 @@
 // when a watch page shows order information, or when a stock page opens on the wrong view.
 
 import { spawn, type ChildProcess } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
 import { MongoClient } from 'mongodb';
@@ -32,6 +33,11 @@ export const PAGES = [
 // is navigation, not part of the page)
 const WATCH_PAGES = new Set(['/stocks/SCHD', '/market']);
 const ORDER_WORDS = /限价|股数|本周下单|下单卡/;
+// R46: parts batch 8 added (R49 protocol, R47/R50 cycle review, annual review, R41 reconcile history)
+const PAGE_PARTS: Record<string, string[]> = {
+    '/performance': ['[data-protocol]', '[data-cycle-review]', '[data-annual-review]'],
+    '/ledger': ['[data-reconcile-history]'],
+};
 export const WIDTHS = [375, 1280, 1440] as const;
 const PORT = Number(process.env.E2E_PORT || 3123);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -66,7 +72,10 @@ async function main() {
 
     const env: NodeJS.ProcessEnv = { ...process.env, MONGODB_URI: uri, BETTER_AUTH_SECRET: 'e2e-screens-secret-0123456789abcdef0123', BETTER_AUTH_URL: BASE, PORT: String(PORT), NODE_ENV: 'production' };
     for (const k of UNSET) delete env[k];
-    const server = spawn('npx', ['next', 'start', '-p', String(PORT), '-H', '127.0.0.1'], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    // R46: run the next binary directly in its own process group, so stopping it stops next-server too (through npx
+    // the SIGTERM reached only npx and next-server kept running)
+    const nextBin = createRequire(import.meta.url).resolve('next/dist/bin/next');
+    const server = spawn(process.execPath, [nextBin, 'start', '-p', String(PORT), '-H', '127.0.0.1'], { env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     const serverLog: string[] = [];
     server.stdout?.on('data', (b) => serverLog.push(String(b)));
     server.stderr?.on('data', (b) => serverLog.push(String(b)));
@@ -110,6 +119,11 @@ async function main() {
                     if (!(await body.locator('[data-chart="watch"]').count())) problems.push(`${name}@${width}: no watch chart`);
                 }
                 if (path === '/stocks/QQQI' && !(await page.locator('main [data-chart="decision"]').count())) problems.push(`${name}@${width}: no decision chart`);
+                // R46: batch 8's review numbers and checks are on their pages
+                for (const sel of PAGE_PARTS[path] ?? []) {
+                    if (!(await page.locator(`main ${sel}`).count())) problems.push(`${name}@${width}: missing ${sel}`);
+                }
+                if (path === '/stocks/QQQI' && !(await page.locator('main').innerText()).includes('按账本实际到账')) problems.push(`${name}@${width}: decision chart legend does not use the ledger's distributions`);
                 for (const u of chartCalls.splice(0)) problems.push(`${name}@${width}: outside chart request: ${u}`);
                 console.log(`[e2e:screens] ${file}${over > 0 ? ` (overflow ${over}px)` : ''}${errors.length ? ` (${errors.length} console errors)` : ''}`);
             }
@@ -117,7 +131,7 @@ async function main() {
         }
     } finally {
         await browser.close();
-        server.kill('SIGTERM');
+        try { if (server.pid) process.kill(-server.pid, 'SIGTERM'); } catch { server.kill('SIGTERM'); }
         await mongo.stop();
     }
     if (problems.length) {
